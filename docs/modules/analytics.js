@@ -21,6 +21,7 @@ export const ANALYTICS_EVENTS = Object.freeze({
   share_tapped: Object.freeze({ method: Object.freeze(["webshare", "copy"]) }),
   t_opened: Object.freeze({ drift: Object.freeze(["yes", "no"]) }),
   league_connected: Object.freeze({}),
+  player_profile_viewed: Object.freeze({}),
   counteroffer_started: Object.freeze({}),
   counteroffer_checked: Object.freeze({}),
   // Describe-a-trade box. The kind of message only, never the words typed.
@@ -29,6 +30,7 @@ export const ANALYTICS_EVENTS = Object.freeze({
   }),
 });
 
+export const ENGAGEMENT_EVENTS = Object.freeze(["trade_checked", "league_connected", "player_profile_viewed"]);
 export const UTM_KEYS = Object.freeze(["utm_source", "utm_medium", "utm_campaign"]);
 const UTM_VALUE = /^[a-z0-9][a-z0-9._-]{0,39}$/;
 
@@ -248,7 +250,25 @@ export function trackTradeLinkOpened({ drift = false } = {}) {
 
 // First-party beacon adapter. Payload: { e, p, r?, u?, props? } where p is the
 // route template, r the referrer host (first pageview only) and u utm_source.
-// No cookie, no id, no storage. Without navigator.sendBeacon it is the no-op.
+// Only qualifying engagement carries a random first-party browser ID.
+const ENGAGEMENT_STORAGE_KEY = "dt-engagement-id-v1";
+const ENGAGEMENT_OPTOUT_KEY = "dt-engagement-opt-out";
+const BROWSER_ID_RE = /^[a-f0-9]{32}$/;
+
+function engagementBrowserId() {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage || storage.getItem(ENGAGEMENT_OPTOUT_KEY) === "1") return "";
+    const current = storage.getItem(ENGAGEMENT_STORAGE_KEY);
+    if (BROWSER_ID_RE.test(current || "")) return current;
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    storage.setItem(ENGAGEMENT_STORAGE_KEY, id);
+    return id;
+  } catch {
+    return ""; // Don't count ephemeral IDs if persistent storage is unavailable.
+  }
+}
 export const COLLECT_URL = "/api/collect";
 
 export function createBeaconAdapter({
@@ -274,6 +294,10 @@ export function createBeaconAdapter({
     event(name, props = {}, context = {}) {
       const payload = { e: name, p: context.route || currentRoute() };
       if (props && Object.keys(props).length) payload.props = props;
+      if (ENGAGEMENT_EVENTS.includes(name)) {
+        const browserId = engagementBrowserId();
+        if (browserId) payload.b = browserId;
+      }
       send(payload);
     },
   });
