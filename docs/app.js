@@ -10,6 +10,7 @@ import { renderTradeLog, renderTradeLogRows, showTradeDateGrade } from "./module
 import { restoreRivalryComparison, updateRivalryComparison } from "./modules/league-rivalries-page.js";
 import { renderArchiveLoading, renderLeagueHistory } from "./modules/league-history-page.js";
 import { renderTradeFairness, renderTradeScale, tradeValueExplanation } from "./modules/trade-fairness.js";
+import { sharedPackages, renderSharedPackages, renderSharedBreakdown } from "./modules/shared-trade-glance.js";
 import { readDatedValueSnapshot } from "./modules/trade-date-price.js";
 import { safeStorage } from "./modules/safe-storage.js";
 import { forgetLastLeague, readLastLeague, writeLastLeague } from "./modules/last-league.js";
@@ -245,7 +246,7 @@ import {
 } from "./modules/verdict-copy.js";
 import { bestRowIsPick, bestRowName, starsPremiumMarkup } from "./modules/verdict-bars.js";
 import { bindInfoTips, infoTipMarkup } from "./modules/info-tip.js";
-import { SHARE_MAX_SIDE, decodeTradeShare, encodeTradeShare, shareAssetIdFor, missingBoardNote, priceStamp, sameVerdict, shareMessage, sharePath, sharedSideTitle, sharedVerdictLine, shareSummary, snapshotPath, stampLabel } from "./modules/trade-share.js";
+import { SHARE_MAX_SIDE, decodeTradeShare, encodeTradeShare, shareAssetIdFor, missingBoardNote, priceStamp, sameVerdict, shareMessage, sharePath, sharedVerdictLine, shareSummary, snapshotPath, stampLabel } from "./modules/trade-share.js";
 import { chooseBestLineup, positionalStarterCutoff } from "./modules/lineup.js";
 import { createPageRenderQueue, isTextEntry } from "./modules/page-render.js";
 import {
@@ -2482,9 +2483,9 @@ function sharedVerdictFor(view) {
     trackTradeLinkOpened({ drift: moved });
   }
   return {
-    today,
-    shared: moved || shared?.sourceValueScale === 10000 ? shared : null,
-    date: stampLabel(entry.decoded.stamp),
+    shared: shared || (!legacy && sharedOnCurrentPrices(entry.decoded.stamp) ? today : null),
+    historicalVerdictChanged: moved || Boolean(shared?.historicalPricesOnly),
+    date: stampLabel(entry.decoded.stamp, { year: true }),
     legacy,
     // A link shared on today's prices is current, not "no longer saved".
     missing: !legacy && (entry.snapshotState === "missing" || (entry.snapshotState === "ready" && !shared)) && !sharedOnCurrentPrices(entry.decoded.stamp),
@@ -5289,37 +5290,16 @@ function paintTradeDraft() {
   }
   dropUnknownDraftPlayers();
   const view = buildDraftView();
-  // Cold /t/<code>: the recipient sees what was sent first (M1). A "Shared
-  // trade" header, the full verdict, then the sides; the model notes fold away.
-  const shared = Boolean(activeSharedTrade(view.draft));
-  const priceNotes = `<details class="shared-trade-about"><summary>${shared ? "How today’s values work" : "How values work"}</summary>
+  const shared = activeSharedTrade(view.draft);
+  host.dataset.sharedView = shared ? "1" : "";
+  if (shared) {
+    paintSharedTrade(host, view, shared);
+    return;
+  }
+  const priceNotes = `<details class="shared-trade-about"><summary>How values work</summary>
     <p>Player values estimate production above a replacement starter through the next two seasons. Rookie pick values estimate the return from past draft classes with a discount for waiting. <a href="/terms#values-and-odds">Data sources and methodology</a></p>
     <p>When one team gets the best asset and the other gets more value in supporting pieces, the first team gets a roster-space credit. It equals 10% of the smaller of those two value gaps.</p>
   </details>`;
-  host.dataset.sharedView = shared ? "1" : "";
-  if (shared) {
-    host.innerHTML = `
-      <div class="shared-trade-head">
-        <span class="eyebrow">Shared trade</span>
-        <h1 id="shared-trade-title">${escapeHtml(sharedTradeTitle(view))}</h1>
-        <div class="draft-basis" id="draft-basis">${renderDraftBasis(view)}</div>
-        ${renderValuesFreshness(valuesFreshness())}
-      </div>
-      <div id="draft-notice">${renderBadShareNotice()}${renderDroppedPlayerNotice()}${renderDraftNotice()}</div>
-      <div id="value-calc-verdict" class="calc-verdict">${renderDraftVerdict(view)}</div>
-      <section class="trade-receipts" aria-label="Comparable trades"></section>
-      <div id="draft-actions" class="calc-actions">${renderDraftActions(view, true)}</div>
-      <div class="calc-grid">
-        ${renderDraftPane("right", view)}
-        ${renderDraftPane("left", view)}
-      </div>
-      ${priceNotes}
-      <div id="draft-team" class="draft-team">${renderDraftTeam(view)}</div>
-    `;
-    void updateTradeReceipts(host.querySelector(".trade-receipts"), view, state.valueBundles.players);
-    syncTradeStickyTop();
-    return;
-  }
   const talk = snapshotTradeTalkInput(host);
   host.innerHTML = `
     <div class="panel-heading calc-heading">
@@ -5348,6 +5328,80 @@ function paintTradeDraft() {
     pendingTradeTalk = "";
     queueMicrotask(() => runTradeTalk(say));
   }
+}
+
+// Keep disclosure elements, action buttons and the receipt host stable while
+// archived prices or player names load. Only replace content that changed.
+const sharedFragmentHtml = new WeakMap();
+function fillSharedPart(host, selector, html) {
+  const node = host.querySelector(selector);
+  if (sharedFragmentHtml.get(node) === html) return;
+  const focused = node.contains(document.activeElement) ? document.activeElement : null;
+  node.innerHTML = html;
+  sharedFragmentHtml.set(node, html);
+  if (focused?.dataset.assetId) {
+    node.querySelector(`[data-asset-id="${CSS.escape(focused.dataset.assetId)}"]`)?.focus({ preventScroll: true });
+  } else if (focused?.dataset.uid) {
+    node.querySelector(`[data-uid="${CSS.escape(focused.dataset.uid)}"]`)?.focus({ preventScroll: true });
+  } else if (focused?.matches("a[href]")) {
+    node.querySelector(`a[href="${CSS.escape(focused.getAttribute("href"))}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+function paintSharedTrade(host, view, entry) {
+  const disclosure = (key, title) => `<details class="shared-detail" data-detail="${key}" hidden><summary>${title}</summary><div class="shared-detail-body"></div></details>`;
+  if (host.querySelector(".shared-glance")?.dataset.code !== entry.code) {
+    host.innerHTML = `<article class="shared-glance" data-code="${escapeHtml(entry.code)}">
+      <header class="shared-glance-head" id="value-calc-verdict">
+        <p class="shared-model-label">DT trade value</p>
+        <h1 id="shared-trade-title"></h1><p class="shared-format">12-team Superflex · Full PPR</p>
+        <div class="shared-price-notes"></div>
+      </header>
+      <div class="shared-packages"></div>
+      <div id="draft-actions" class="calc-actions">${renderDraftActions(view, true)}</div>
+      <div id="draft-notice"></div>
+      <div class="shared-details">
+        <section class="trade-receipts" aria-label="Comparable trades"></section>
+        ${disclosure("values", "Value breakdown")}
+        ${disclosure("picks", "Change pick range")}
+        ${disclosure("counter", "How to even it up")}
+        ${disclosure("history", "Prices when shared")}
+      </div></article>`;
+  }
+  const names = withPlayerDirectoryNames(view.basis.nameMap, state.players);
+  const rows = side => view.draft[side].map(item => {
+    const pick = isGenericPickAssetId(item.assetId);
+    const name = pick ? formatGenericPickAssetLabel(item.assetId) : draftItemDisplayName(item, names);
+    if (!name) requestDraftPlayerNames();
+    return { assetId: item.assetId, name: name || `Player ${playerIdFromAssetId(item.assetId)}`, value: view.priceOf(item), unpriced: view.priced.get(item.uid)?.estimated };
+  });
+  const comparison = sharedPackages({ left: rows("left"), right: rows("right"), model: view.model });
+  const shared = sharedVerdictFor(view);
+  if (!comparison.incomplete) noteTradeChecked(view.draft);
+  const freshness = valuesFreshness();
+  const title = host.querySelector("#shared-trade-title");
+  if (title.textContent !== comparison.headline) title.textContent = comparison.headline;
+  const dated = entry.decoded.stamp && (shared?.historicalVerdictChanged || shared?.missing || shared?.legacy);
+  host.querySelector(".shared-model-label").textContent = dated ? "Current DT trade value" : "DT trade value";
+  const notes = [comparison.incomplete && missingDraftPrices(view), shared?.legacy && "1QB link, repriced for Superflex.", freshness?.stale && freshness.label].filter(Boolean);
+  fillSharedPart(host, ".shared-price-notes", notes.map(line => `<p>${escapeHtml(line)}</p>`).join(""));
+  fillSharedPart(host, ".shared-packages", renderSharedPackages(comparison));
+  fillSharedPart(host, "#draft-notice", renderDraftNotice(true));
+  const detail = (key, html) => {
+    const selector = `[data-detail="${key}"]`;
+    host.querySelector(selector).hidden = !html;
+    fillSharedPart(host, `${selector} .shared-detail-body`, html);
+  };
+  const credit = !comparison.incomplete && view.model.adjustment ? "<p>The top asset earns a roster-space credit when the other package has more supporting value.</p>" : "";
+  detail("values", `${renderSharedBreakdown(comparison, view.model)}${credit}
+    ${renderValuesFreshness(freshness)}<a href="/terms#values-and-odds">Value methodology</a>`);
+  detail("picks", renderPickSlotControls(view));
+  const verdict = view.model.verdict;
+  const evenUp = !comparison.incomplete && comparison.leading ? findEvenUpOptions(view) : null;
+  const labels = { Give: `${draftSideLabel("left", view)} receives`, Get: `${draftSideLabel("right", view)} receives` };
+  detail("counter", evenUp ? `<p>${escapeHtml(evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), labels))}</p>` : "");
+  detail("history", sharedHistoryHtml(shared));
+  void updateTradeReceipts(host.querySelector(".trade-receipts"), view, state.valueBundles.players);
 }
 
 // Side headers stick under whatever page chrome is pinned at this width.
@@ -5846,7 +5900,7 @@ function handleTradeTalkSubmit(event) {
 // keyboard stays up on phones and iPads.
 function patchTradeDraft(listSides = []) {
   const host = el.calculatorShell;
-  if (!host?.querySelector(".calc-grid") || !draftValuesReady()) {
+  if (!host?.querySelector(".calc-grid, .shared-glance") || !draftValuesReady()) {
     renderTradeDraft();
     return;
   }
@@ -5860,6 +5914,10 @@ function patchTradeDraft(listSides = []) {
   // Editing a shared trade (or landing on one) switches layout: full render.
   if ((host.dataset.sharedView === "1") !== Boolean(activeSharedTrade(view.draft))) {
     renderTradeDraft();
+    return;
+  }
+  if (host.dataset.sharedView === "1") {
+    paintSharedTrade(host, view, activeSharedTrade(view.draft));
     return;
   }
   ["left", "right"].forEach((side) => {
@@ -5879,8 +5937,6 @@ function patchTradeDraft(listSides = []) {
   });
   const search = host.querySelector("#trade-talk-input");
   if (search) search.placeholder = tradeSearchPlaceholder();
-  const sharedTitle = host.querySelector("#shared-trade-title");
-  if (sharedTitle) sharedTitle.textContent = sharedTradeTitle(view);
   void updateTradeReceipts(host.querySelector(".trade-receipts"), view, state.valueBundles.players);
   const basisEl = host.querySelector("#draft-basis");
   if (basisEl) basisEl.innerHTML = renderDraftBasis(view);
@@ -5891,7 +5947,7 @@ function patchTradeDraft(listSides = []) {
   const team = host.querySelector("#draft-team");
   if (team) team.innerHTML = renderDraftTeam(view);
   const actions = host.querySelector("#draft-actions");
-  if (actions) actions.innerHTML = renderDraftActions(view, host.dataset.sharedView === "1");
+  if (actions) actions.innerHTML = renderDraftActions(view);
   if (tradeAdviceOpen()) {
     if (tradeAdviceReady(view)) openTradeAdvice(renderTradeAdvicePanel(tradeAdviceSections(view)));
     else closeTradeAdvice();
@@ -5983,15 +6039,6 @@ function renderDraftBasis(view) {
     ${legacy ? `<p class="muted">1QB link · Repriced with the current Superflex football model.</p>` : ""}</div>`;
 }
 
-function sharedTradeTitle(view) {
-  const names = withPlayerDirectoryNames(view.basis.nameMap, state.players);
-  const title = items => {
-    const rows = items.map(item => ({ name: draftItemDisplayName(item, names) }));
-    return rows.every(row => row.name) ? sharedSideTitle(rows, 2) : pieceCount(items);
-  };
-  return `${title(view.draft.left)} for ${title(view.draft.right)}`;
-}
-
 function renderBadShareNotice() {
   if (!state.badShareLink) return "";
   return `
@@ -6003,7 +6050,7 @@ function renderBadShareNotice() {
   `;
 }
 
-function renderDraftNotice() {
+function renderDraftNotice(compact = false) {
   const text = draftNoticeText({
     note: draftReplaced?.note || "",
     saved: draftReplaced?.draft,
@@ -6012,7 +6059,7 @@ function renderDraftNotice() {
   if (!text) return "";
   return `
     <div class="draft-notice" role="status">
-      <p>${escapeHtml(text)}</p>
+      <p>${escapeHtml(compact ? "Previous trade saved." : text)}</p>
       <div class="draft-notice-actions">
         <button type="button" class="ghost-btn" data-action="draft-restore">Restore draft</button>
         <button type="button" class="ghost-btn" data-action="draft-dismiss">Keep new</button>
@@ -6048,22 +6095,6 @@ function renderDraftPaneTitle(side, view) {
   return lead
     ? `<small>${escapeHtml(team)} receives</small><h3>${escapeHtml(lead)} side</h3>`
     : `<h3>${escapeHtml(team)} receives</h3>`;
-}
-
-// "1 player", "2 picks", "1 player & 1 pick". Players first, then picks.
-function pieceCount(items) {
-  const list = Array.isArray(items) ? items : [];
-  const players = list.filter((item) => {
-    if (item?.assetType === "pick") return false;
-    if (item?.assetType === "player") return true;
-    return String(item?.assetId || "").startsWith("player:");
-  }).length;
-  const picks = list.length - players;
-  const bit = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
-  const parts = [];
-  if (players) parts.push(bit(players, "player", "players"));
-  if (picks) parts.push(bit(picks, "pick", "picks"));
-  return parts.join(" & ");
 }
 
 function renderDraftTotal(side, view) {
@@ -6141,7 +6172,7 @@ function requestDraftPlayerNames() {
     .catch(() => {})
     .finally(() => {
       draftNamesSettled = true;
-      if (el.calculatorShell?.querySelector(".calc-grid")) patchTradeDraft();
+      if (el.calculatorShell?.querySelector(".calc-grid, .shared-glance")) patchTradeDraft();
     });
 }
 
@@ -6519,11 +6550,7 @@ function renderDraftVerdict(view) {
   const { draft, model } = view;
   if (!draft.left.length && !draft.right.length) return "";
   if (view.missingPrices) {
-    const shared = sharedVerdictFor(view);
-    const history = shared?.shared
-      ? `<p>${escapeHtml(shared.date)} · ${escapeHtml(sharedVerdictLine(shared.shared))}</p>${renderArchivedTradePrices(shared.shared)}`
-      : shared?.missing ? `<p>${escapeHtml(missingBoardNote(shared.date))}</p>` : "";
-    return `<section class="calc-summary"><h3>Current verdict unavailable</h3><p>${escapeHtml(missingDraftPrices(view))}</p>${history}</section>`;
+    return `<section class="calc-summary"><h3>Current verdict unavailable</h3><p>${escapeHtml(missingDraftPrices(view))}</p></section>`;
   }
   const bothSides = draft.left.length > 0 && draft.right.length > 0;
   if (!bothSides) return `<p class="sr-only" role="status">Add a player or pick to ${escapeHtml(draftReceivingTeam(draft.right.length ? "left" : "right", view))} for a verdict.</p>`;
@@ -6532,7 +6559,6 @@ function renderDraftVerdict(view) {
   const copy = verdictCopy(verdict);
   const receivers = { team1: draftSideLabel("right", view), team2: draftSideLabel("left", view) };
   const teamNames = { Give: `${receivers.team2} receives`, Get: `${receivers.team1} receives` };
-  const sharedView = sharedVerdictFor(view);
   const evenUp = copy.more == null || copy.more > EVEN_UP_OFFER_ABOVE ? findEvenUpOptions(view) : null;
   const rows = (side) => draft[side].map(item => ({
     name: (isGenericPickAssetId(item.assetId) ? formatGenericPickAssetLabel(item.assetId) : draftItemDisplayName(item, view.basis.nameMap)) || "Player",
@@ -6549,7 +6575,6 @@ function renderDraftVerdict(view) {
       ${renderTradeFairness(verdict, receivers)}
       <p class="calc-value-drivers">${escapeHtml(tradeValueExplanation(model, give, get))}</p>
       ${renderPickSlotControls(view)}
-      ${sharedView ? renderSharedVerdictHead(sharedView) : ""}
       ${evenUp ? `<p class="calc-even"><strong>Even it up</strong> ${escapeHtml(evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), teamNames))}</p>` : ""}
       ${renderVerdictFinePrint(`
         ${renderTradeScale(verdict, { team1: draftReceivingTeam("right", view), team2: draftReceivingTeam("left", view) })}
@@ -6559,33 +6584,22 @@ function renderDraftVerdict(view) {
   `;
 }
 
-// "Lopsided · Give side…": the dot gets real space on screen (the face's
-// word space is narrow), while the text stays the plain " · " line.
-function verdictLineHtml(line) {
-  return String(line || "").split(" · ").map(escapeHtml).join(` <span class="verdict-dot">·</span> `);
-}
-
-function renderArchivedTradePrices(summary) {
-  const side = (rows) => rows.map((piece) =>
-    `${escapeHtml(piece.name)} (${piece.unpriced ? "unavailable" : formatNumber(piece.value)})`
-  ).join(", ");
-  const units = summary.sourceValueScale === 10000 ? "<p>Original prices divided by 100 for display.</p>" : "";
-  const total = (rows, value) => rows.some(piece => piece.unpriced) ? "" : ` · total ${formatNumber(value)}`;
-  return `<details class="calc-method"><summary>Prices when shared</summary><p>Team 1 received ${side(summary.get)}${total(summary.get, summary.getTotal)}.</p><p>Team 2 received ${side(summary.give)}${total(summary.give, summary.giveTotal)}.</p>${units}</details>`;
-}
-
-// The current verdict is already visible. Add the earlier one when it changed.
-function renderSharedVerdictHead(shared) {
-  if (!shared.shared) {
-    return shared.missing ? `<p class="calc-shared-note">${escapeHtml(missingBoardNote(shared.date))}</p>` : "";
-  }
-  if (shared.shared.historicalPricesOnly) return `<p class="calc-shared-note">When shared · ${escapeHtml(shared.date)}. The original package adjustment is unavailable. The verdict above uses current values.</p>${renderArchivedTradePrices(shared.shared)}`;
-  return `
-    <dl class="calc-shared">
-      <div><dt>When shared · ${escapeHtml(shared.date)}</dt><dd>${verdictLineHtml(sharedVerdictLine(shared.shared))}</dd></div>
-    </dl>
-    ${renderArchivedTradePrices(shared.shared)}
-  `;
+function sharedHistoryHtml(shared) {
+  if (!shared || shared.legacy || !shared.date) return "";
+  const archive = shared.shared;
+  if (!archive) return shared.missing ? `<p>${escapeHtml(missingBoardNote(shared.date))}</p>` : "";
+  const line = archive.historicalPricesOnly ? "The original package adjustment is unavailable." : sharedVerdictLine(archive);
+  const packageLine = key => {
+    const pieces = archive[key];
+    const prices = pieces.map(row => `${escapeHtml(row.name)} (${row.unpriced ? "unavailable" : formatNumber(row.value)})`);
+    const credit = !archive.unpriced.length && archive.credit?.side === key ? archive.credit.amount : 0;
+    if (credit) prices.push(`${formatNumber(credit)} roster-space credit`);
+    const total = archive[`${key}Total`] + credit;
+    return prices.join(" + ") + (pieces.some(row => row.unpriced) ? "" : ` = ${formatNumber(total)}`);
+  };
+  return `<p><strong>${escapeHtml(shared.date)}</strong> · ${escapeHtml(line)}</p>
+    <p>${packageLine("give")}</p><p>${packageLine("get")}</p>
+    ${archive.sourceValueScale === 10000 ? "<p>Original prices divided by 100 for display.</p>" : ""}`;
 }
 
 function setVerdictInfoOpen(button, open) {
