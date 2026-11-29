@@ -91,6 +91,9 @@ export function staticDeployProblems(root) {
   if (want.functions.includes("trade-page") && !includedFiles.includes("docs/data/nfl_players_slim.json")) {
     problems.push("included_files lacks docs/data/nfl_players_slim.json for archived player names");
   }
+  if (want.functions.includes("market") && !includedFiles.includes("docs/data/trade-receipts.json")) {
+    problems.push("included_files lacks docs/data/trade-receipts.json for the market function");
+  }
   const files = [...listFiles(join(root, "docs"), root), ...listFiles(join(root, "netlify"), root), ...listFiles(join(root, "node_modules/@resvg"), root)];
   for (const glob of includedFiles) {
     const re = globToRegExp(glob);

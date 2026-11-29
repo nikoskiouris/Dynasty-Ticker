@@ -100,3 +100,27 @@ jobs:
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
           MARKET_PUBLISH: ${{ vars.MARKET_PUBLISH }}
         run: node scripts/publish_market_blobs.mjs
+
+  receipts:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect recent completed Sleeper trades
+        run: python3 scripts/refresh_trade_receipts.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Publish the verified receipt sample
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          MARKET_PUBLISH: ${{ vars.MARKET_PUBLISH }}
+        run: node scripts/publish_market_blobs.mjs --receipts-only

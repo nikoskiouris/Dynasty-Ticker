@@ -18,9 +18,9 @@ def milliseconds(date):
     return int(datetime.fromisoformat(date.replace("Z", "+00:00")).timestamp() * 1000)
 
 
-def league_eligible(league):
+def league_eligible(league, season="2026"):
     scoring, slots, settings = league["scoring_settings"], league["roster_positions"], league["settings"]
-    return (league["season"] == "2026" and league["total_rosters"] == 12 and settings["type"] == 2
+    return (league["season"] == season and league["total_rosters"] == 12 and settings["type"] == 2
             and not settings.get("best_ball") and slots.count("QB") == slots.count("SUPER_FLEX") == 1
             and not IDP.intersection(slots) and scoring.get("rec") == 1 and scoring.get("pass_td") == 4
             and not any(scoring.get(key) for key in ("bonus_rec_te", "bonus_rec_rb", "bonus_rec_wr")))

@@ -6,6 +6,7 @@
 // function serves (netlify/lib/market-data.js): player_values.json, the price
 // history index, and any dated snapshot the store does not have yet.
 //
+// --receipts-only publishes the dated Sleeper sample independently of prices.
 // --check-only verifies the local files without credentials or network writes.
 // --check-live ORIGIN compares the served board and its dated share snapshot.
 // --archive-only preserves the release board's immutable share snapshot.
@@ -14,7 +15,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { getStore } from "@netlify/blobs";
-import { MARKET_STORE, SLIM_FILE, isPublishableMarketFile, matchesVerifiedArchive, verifiedArchives } from "../netlify/lib/market-data.js";
+import { MARKET_STORE, RECEIPTS_FILE, SLIM_FILE, isPublishableMarketFile, matchesVerifiedArchive, verifiedArchives } from "../netlify/lib/market-data.js";
 import { priceStamp, snapshotPath } from "../docs/modules/trade-share.js";
 import { PLAYER_VALUE_MODEL_VERSION } from "../docs/modules/values.js";
 
@@ -39,15 +40,24 @@ function sameDatedBoard(board, archive) {
     archive.asOf === board.asOf && isDeepStrictEqual(archive.sf, board.sf);
 }
 
-async function checkLive(origin, release, releaseDirectory) {
+async function checkLive(origin, release, releaseDirectory, releaseReceipts) {
   async function read(path) {
     const url = new URL(path, origin);
     url.searchParams.set("deploycheck", String(Date.now()));
     const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
     if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}.`);
+    if (path === "/" + RECEIPTS_FILE && !["bundled", "stored"].includes(response.headers.get("x-market-source"))) {
+      throw new Error("The live receipt route did not reach the market function.");
+    }
     return response.json();
   }
-  const [board, directory] = await Promise.all([read("/data/player_values.json"), read("/" + SLIM_FILE)]);
+  const [board, directory, receipts] = await Promise.all([
+    read("/data/player_values.json"), read("/" + SLIM_FILE), read("/" + RECEIPTS_FILE),
+  ]);
+  if (!isPublishableMarketFile(RECEIPTS_FILE, receipts) || Date.parse(receipts.asOf) < Date.parse(releaseReceipts.asOf) ||
+      (receipts.asOf === releaseReceipts.asOf && !isDeepStrictEqual(receipts, releaseReceipts))) {
+    throw new Error("The served trades differ from the release and have no newer observation.");
+  }
   if (!isPublishableMarketFile(SLIM_FILE, directory) ||
       Date.parse(directory.generatedAt) < Date.parse(releaseDirectory.generatedAt) ||
       (directory.generatedAt === releaseDirectory.generatedAt && !isDeepStrictEqual(directory, releaseDirectory))) {
@@ -70,17 +80,36 @@ async function checkLive(origin, release, releaseDirectory) {
   console.log(`Verified live ${board.modelVersion}, ${Object.keys(board.sf).length} asset prices and archive ${stamp}.`);
 }
 
+async function publishNewer(store, rel, text, stamp) {
+  const data = JSON.parse(text);
+  if (!isPublishableMarketFile(rel, data)) throw new Error(`Invalid ${rel}.`);
+  const previous = await store.getWithMetadata(rel, { type: "json", consistency: "strong" });
+  if (previous && isPublishableMarketFile(rel, previous.data) && Date.parse(previous.data[stamp]) >= Date.parse(data[stamp])) return;
+  const condition = previous ? { onlyIfMatch: previous.etag } : { onlyIfNew: true };
+  const { modified } = await store.set(rel, text, condition);
+  if (!modified) throw new Error(`Another publisher updated ${rel}. Retry this run.`);
+}
+
 async function main() {
   const [mode = "--publish", origin, ...extra] = process.argv.slice(2);
-  if (!["--publish", "--archive-only", "--check-only", "--check-live"].includes(mode) ||
+  if (!["--publish", "--receipts-only", "--archive-only", "--check-only", "--check-live"].includes(mode) ||
       (mode === "--check-live") !== Boolean(origin) || extra.length) {
-    throw new Error("Usage: publish_market_blobs.mjs [--archive-only | --check-only | --check-live ORIGIN]");
+    throw new Error("Usage: publish_market_blobs.mjs [--receipts-only | --archive-only | --check-only | --check-live ORIGIN]");
   }
-  if (mode === "--publish" && String(process.env.MARKET_PUBLISH || "").toLowerCase() === "off") {
+  if ((mode === "--publish" || mode === "--receipts-only") && String(process.env.MARKET_PUBLISH || "").toLowerCase() === "off") {
     console.log("MARKET_PUBLISH=off: not publishing.");
     return;
   }
   const read = (rel) => readFile(join(ROOT, "docs", rel), "utf8");
+  if (mode === "--receipts-only") {
+    const siteID = process.env.NETLIFY_SITE_ID;
+    const token = process.env.NETLIFY_AUTH_TOKEN;
+    if (!siteID || !token) throw new Error("NETLIFY_SITE_ID and NETLIFY_AUTH_TOKEN are required.");
+    const store = getStore({ name: MARKET_STORE, siteID, token });
+    await publishNewer(store, RECEIPTS_FILE, await read(RECEIPTS_FILE), "asOf");
+    console.log("Published current Sleeper trade receipts.");
+    return;
+  }
   const values = await read("data/player_values.json");
   const parsed = JSON.parse(values);
   if (!isPublishableMarketFile("data/player_values.json", parsed)) throw new Error("Incompatible price board; not publishing.");
@@ -91,7 +120,7 @@ async function main() {
   const directoryText = await read(SLIM_FILE);
   const directoryData = JSON.parse(directoryText);
   if (!isPublishableMarketFile(SLIM_FILE, directoryData)) throw new Error("Invalid dated Sleeper directory.");
-  if (mode === "--check-live") return checkLive(origin, parsed, directoryData);
+  if (mode === "--check-live") return checkLive(origin, parsed, directoryData, JSON.parse(await read(RECEIPTS_FILE)));
   const index = await read("data/price-history/index.json");
   const history = JSON.parse(index);
   if (!isPublishableMarketFile("data/price-history/index.json", history)) {
@@ -128,6 +157,9 @@ async function main() {
     }
   }
   if (mode === "--check-only") {
+    if (!isPublishableMarketFile(RECEIPTS_FILE, JSON.parse(await read(RECEIPTS_FILE)))) {
+      throw new Error("Invalid bundled Sleeper trade receipts.");
+    }
     console.log(`Validated ${PLAYER_VALUE_MODEL_VERSION} snapshot and ${snapshots.size} archive(s).`);
     return;
   }
@@ -151,13 +183,7 @@ async function main() {
     console.log(`published ${rel}`);
   }
   // Directory observations refresh even when the price board is unchanged.
-  const previous = await store.getWithMetadata(SLIM_FILE, { type: "json", consistency: "strong" });
-  if (!previous || !isPublishableMarketFile(SLIM_FILE, previous.data) ||
-      Date.parse(previous.data.generatedAt) < Date.parse(directoryData.generatedAt)) {
-    const condition = previous ? { onlyIfMatch: previous.etag } : { onlyIfNew: true };
-    const { modified } = await store.set(SLIM_FILE, directoryText, condition);
-    if (!modified) throw new Error("Another publisher updated the Sleeper directory. Retry this run.");
-  }
+  await publishNewer(store, SLIM_FILE, directoryText, "generatedAt");
   await store.set("data/price-history/index.json", index);
   await store.set("data/player_values.json", values);
   console.log(`published data/player_values.json (asOf ${parsed.asOf}, generatedAt ${parsed.generatedAt})`);

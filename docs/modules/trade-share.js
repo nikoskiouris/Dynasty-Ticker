@@ -2,7 +2,7 @@ import { valueCalcVerdict } from "./value-calc.js";
 import { roundPrice } from "./price-units.js";
 import { formatNumber } from "./html.js";
 import { draftMarketPrice, draftVerdictModel } from "./trade-draft.js";
-import { FEWER_BETTER_LABEL, verdictCopy } from "./verdict-copy.js";
+import { FEWER_BETTER_LABEL, verdictCopy, verdictLineNamed } from "./verdict-copy.js";
 import { formatGenericPickAssetLabel, snapshotPrices } from "./values.js";
 
 // A shared trade is its own state, so no server storage: /t/<code>.
@@ -132,6 +132,22 @@ export function sharedSideTitle(items, visible = 1) {
   return shown.join(" + ");
 }
 
+// Keep long packages readable while distinguishing packages with the same first pieces.
+export function sharedReceivers(summary) {
+  const get = sharedSideTitle(summary.get, 2);
+  const give = sharedSideTitle(summary.give, 2);
+  return {
+    team1: `the ${get === give ? sharedSideTitle(summary.get, SHARE_MAX_SIDE) : get} side`,
+    team2: `the ${get === give ? sharedSideTitle(summary.give, SHARE_MAX_SIDE) : give} side`,
+  };
+}
+
+export function sharedVerdictLine(summary) {
+  if (summary.historicalPricesOnly || summary.unpriced.length) return summary.label;
+  const { team1, team2 } = sharedReceivers(summary);
+  return verdictLineNamed(summary.verdict, { Get: `${team1} receives`, Give: `${team2} receives` });
+}
+
 export function sharePath(code) {
   return code ? `/t/${code}` : "";
 }
@@ -251,7 +267,7 @@ export function shareMessage(decoded, current, archive) {
   const summary = shareSummary(decoded, board, {}, current);
   if (!summary || summary.historicalPricesOnly) return neutral;
   const date = decoded.stamp ? `${stampLabel(decoded.stamp, { year: true })} · ` : "";
-  return `${date}${cardVerdict(summary).line}. Check it on Dynasty Ticker.`;
+  return `${date}${sharedVerdictLine(summary)}.`;
 }
 
 // Label the credited amount on the side that received it.
