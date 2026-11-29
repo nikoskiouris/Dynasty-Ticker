@@ -38,20 +38,25 @@ def observed_rate(row, week, season_games=17, prior_games=PRIOR_GAMES, recent_we
     return max(0, total / exposure) if exposure else 0
 
 
-def remaining_forecast(row, week, season_games=17, *, prior_games=PRIOR_GAMES,
-                       recent_weight=RECENT_WEIGHT, reserve_multiplier=RESERVE_MULTIPLIER):
-    left = remaining_games(row, week, season_games)
-    if left <= 0:
-        return 0.0
+def empirical_pace(row, week, season_games=17, prior_games=PRIOR_GAMES,
+                   recent_weight=RECENT_WEIGHT, reserve_multiplier=RESERVE_MULTIPLIER):
+    """Empirical PPR per scheduled game, or None without forecast evidence."""
     if "team" in row and not row["team"] and not row.get("forward_games"):
         return None
     if not any(row.get(k) is not None for k in ("season_ppr", "actual_ppr", "recent_ppr", "forward_ppr")):
         return None
     pace = observed_rate(row, week, season_games, prior_games, recent_weight)
-    # Apply reserve uncertainty to the fallback. A direct forecast for a
-    # specific future game may already reflect a projected return to play.
-    if row.get("injury_status") in {"IR", "PUP"}:
-        pace *= reserve_multiplier
+    return pace * reserve_multiplier if row.get("injury_status") in {"IR", "PUP"} else pace
+
+
+def remaining_forecast(row, week, season_games=17, *, prior_games=PRIOR_GAMES,
+                       recent_weight=RECENT_WEIGHT, reserve_multiplier=RESERVE_MULTIPLIER):
+    left = remaining_games(row, week, season_games)
+    if left <= 0:
+        return 0.0
+    pace = empirical_pace(row, week, season_games, prior_games, recent_weight, reserve_multiplier)
+    if pace is None:
+        return None
     covered = min(left, max(0, row.get("forward_games") or 0))
     forward = max(0, row.get("forward_ppr") or 0)
     backup = max(0, row.get("backup_games") or 0)

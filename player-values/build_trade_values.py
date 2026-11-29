@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Build the 12-team superflex PPR board from independent, contemporaneous feeds."""
 import argparse
+import gzip
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from dynasty_value import VALUE_SCALE, value_board
 from rookie_picks import rookie_pick_board
@@ -59,17 +62,44 @@ def save(path, data):
     atomic_write_text(path, json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
 
 
+def save_forecasts(directory, snapshot):
+    """Install a completed gzip atomically, accepting repeats of the same capture."""
+    directory = directory / str(snapshot["season"])
+    directory.mkdir(parents=True, exist_ok=True)
+    capture = datetime.fromisoformat(snapshot["capturedAt"]).astimezone(timezone.utc)
+    path = directory / capture.strftime("%Y%m%dT%H%M%S%fZ.json.gz")
+    data = json.dumps(snapshot, separators=(",", ":"), sort_keys=True, allow_nan=False).encode()
+    with NamedTemporaryFile(dir=directory) as temp:
+        temp.write(gzip.compress(data, mtime=0))
+        temp.flush()
+        try:
+            os.link(temp.name, path)
+        except FileExistsError:
+            if gzip.decompress(path.read_bytes()) != data:
+                raise ValueError(f"Different forecast archive already exists at {path}")
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save-inputs", type=Path, help="Also save normalized source observations for offline analysis")
+    parser.add_argument("--archive-forecasts", type=Path, metavar="DIRECTORY",
+                        help="Archive this build's pre-kickoff regular-season game forecasts by season")
     args = parser.parse_args()
-    inputs, slim = collect()
+    inputs, slim = collect(include_forecasts=args.archive_forecasts is not None)
+    snapshot = inputs.pop("forecastArchive", None)
     if args.save_inputs:
         save(args.save_inputs, inputs)
     board = assemble(inputs)
     errors, _ = check_player_values(board, datetime.now(timezone.utc), 1, fail_on_age=True)
     if errors:
         raise ValueError(", ".join(errors))
+    if args.archive_forecasts:
+        if snapshot and snapshot["games"]:
+            path = save_forecasts(args.archive_forecasts, snapshot)
+            print(f"Archived forecasts for {len(snapshot['games'])} games in {path}")
+        else:
+            print("No dated pre-kickoff regular-season games to archive")
     save(DATA / "nfl_players_slim.json", slim)
     save(DATA / "player_values.json", board)
     print(f"Published {len(board['players'])} player and {len(board['sf']) - len(board['players'])} pick values "
