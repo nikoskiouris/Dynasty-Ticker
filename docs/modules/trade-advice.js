@@ -86,11 +86,11 @@ export function buildTradeAdvice({ verdictLine = "", fair, alreadyClose, evenUp,
   if (fair) {
     reason = "The two sides are within 5% on dynasty value.";
   } else if (evenUp) {
-    title = `Add ${evenUp.name} for ${evenUp.receiver}`;
+    title = `Add ${evenUp.assetId?.startsWith("pick:") ? "a " : ""}${evenUp.name} to ${evenUp.sideLabel}`;
     reason = `Revised offer · ${evenUp.outcome}`;
     if (evenUp.assetId) action = { ...evenUp, label: "Apply change" };
   } else if (!alreadyClose) {
-    title = `Rework the package for ${lighter}`;
+    title = `Add more value to ${lighter}`;
   }
   return [
     { id: "recommendation", title, lines: [reason], action },

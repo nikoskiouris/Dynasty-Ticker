@@ -106,8 +106,10 @@
 #league-page .trade-log-filters :is(select,input) { margin: 0; }
 #league-page .trade-log-card { margin: 0; padding: 0; }
 #league-page .trade-log-card details { margin: 0; }
-#league-page .trade-log-card > details > summary { padding-block: 3px; }
-#league-page .trade-log-card > details > summary span { display: inline-block; margin-inline-start: .6em; }
+#league-page .trade-log-card > details > summary { padding-block: 8px; }
+#league-page .trade-log-date { display: inline-block; margin-inline-start: .6em; }
+#league-page .trade-log-preview > span + span::before { content: "· "; }
+#league-page .trade-log-preview { display: block; margin-inline-start: 1.2em; color: var(--text); font-weight: 400; }
 #league-page .trade-log-parties {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 18rem));
   gap: 6px 16px;
@@ -157,7 +159,9 @@
   #league-page .league-hub-grid i { grid-column: 2; grid-row: 1 / 3; }
   #league-page .trade-log-filters { grid-template-columns: minmax(90px,.7fr) minmax(0,1.3fr); }
   #league-page .trade-log-filters label:is(:first-child,:last-child) { grid-column: 1 / -1; }
-  #league-page .trade-log-card > details > summary span { display: block; margin-inline-start: 1.2em; }
+  #league-page .trade-log-preview > span { display: block; }
+  #league-page .trade-log-preview > span + span::before { content: none; }
+  #league-page .trade-log-date { display: block; margin-inline-start: 1.2em; }
   #league-page .trade-log-actions :is(a,button) { display: inline-flex; align-items: center; min-height: 44px; }
   #league-page .trade-log-card .trade-log-parties { grid-template-columns: minmax(0,1fr); }
   #league-page .trade-log-card .trade-log-side + .trade-log-side { border-top: 1px solid var(--line); padding-top: 8px; }
@@ -334,7 +338,7 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
   background: var(--green-soft);
 }
 .ss-summary[data-tone="review"] { background: #f6f1e3; border-color: var(--amber); }
-.ss-summary[data-tone="locked"] { background: var(--panel-soft); border-color: var(--line-strong); }
+.ss-summary[data-tone="lean"], .ss-summary[data-tone="locked"] { background: var(--panel-soft); border-color: var(--line-strong); }
 #league-page .ss-summary h3 { margin: 0; font-size: clamp(19px, 2.2vw, 25px); line-height: 1.2; }
 .ss-summary p { margin: 4px 0 0; color: var(--muted-strong); }
 .ss-gain { flex-shrink: 0; text-align: end; color: var(--green); }
@@ -425,9 +429,8 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
 .ss-bench { margin-top: 8px; }
 #league-page .ss-bench summary { min-height: 44px; }
 .ss-bench li { border-bottom: 1px solid var(--line); padding-block: 8px; }
-.ss-footer { display: flex; gap: 4px 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-block: 4px; }
-.ss-footer p { flex: 1 1 28rem; }
-.ss-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); font-weight: 650; text-underline-offset: 3px; }
+.ss-footer { border-top: 1px solid var(--line); padding-top: 8px; }
+.ss-summary a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); font-weight: 650; text-underline-offset: 3px; }
 
 @media (max-width: 620px) {
   .ss-nav button { flex: 1 1 auto; padding-inline: 3px; }

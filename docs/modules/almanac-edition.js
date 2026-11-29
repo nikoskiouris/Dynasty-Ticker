@@ -35,9 +35,9 @@ export function renderAlmanacStory(story, { leagueName, leagueId, lead = false }
   </article>`;
 }
 
-export function renderAlmanacMasthead({ leagueName, subtitle, edition, avatar = "" }) {
+export function renderAlmanacMasthead({ leagueName, subtitle, edition, section = "League Almanac", avatar = "" }) {
   return `<header class="almanac-masthead">
-    <div class="almanac-dateline"><span>League Almanac</span><span>${e(edition)}</span></div>
+    <div class="almanac-dateline"><span>${e(section)}</span><span>${e(edition)}</span></div>
     <div class="almanac-masthead-title">
       ${avatar ? `<img alt="" width="54" height="54" src="https://sleepercdn.com/avatars/thumbs/${encodeURIComponent(avatar)}">` : ""}
       <h2>${e(leagueName)}</h2>

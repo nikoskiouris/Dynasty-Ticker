@@ -13,9 +13,9 @@ export const DEFAULT_PAGE = "home";
 export const HOME_ROOM = "team";
 export const PAGE_LABELS = {
   home: "Home",
-  leagues: "League History",
+  leagues: "My Leagues",
   trades: "Trade Calculator",
-  league: "League hub",
+  league: "My Leagues",
 };
 export const PAGE_HINTS = {
   home: "Choose a tool",
@@ -37,12 +37,12 @@ export const DEFAULT_ROOMS = {
 };
 export const ROOM_LABELS = {
   home: { home: "Home" },
-  leagues: { picker: "League History" },
+  leagues: { picker: "My Leagues" },
   trades: {
     calculator: "Trade Calculator",
   },
   league: {
-    hub: "League hub", standings: "Standings", trades: "Trade History", history: "Historical Data",
+    hub: "My Leagues", standings: "Standings", trades: "Trade History", history: "Historical Data",
     team: "My Team",
   },
 };

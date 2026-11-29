@@ -144,6 +144,7 @@ import {
 } from "./modules/value-calc.js";
 import {
   TRADE_TALK_MAX,
+  TRADE_EXAMPLE,
   applyTradeTalk,
   parseTradeTalk,
   priceNeighbors,
@@ -290,6 +291,7 @@ import {
   renderRanksBody,
   renderRanksMarkup,
   rankCountMessage,
+  rankSearchPosition,
   } from "./modules/ranks.js";
 import {
   announceRoute,
@@ -1225,7 +1227,7 @@ function renderActivePage() {
     const archive = leagueArchive.snapshot;
     const host = document.querySelector("#league-hub-content");
     const heading = document.getElementById("league-hub-heading");
-    if (heading) heading.textContent = state.league?.name || "League hub";
+    if (heading) heading.textContent = state.league?.name || "My Leagues";
     if (host) host.innerHTML = renderLeagueHub({ league: state.league, leagueId: state.leagueId,
       seasons: archive?.leagueId === state.leagueId ? archive.seasons : state.leagueHistory,
       myTeam: hubTeamName(), weekly: weeklyLeagueActive(),
@@ -1438,10 +1440,7 @@ function paintRankToolbar(toolbar, view, typing) {
   const note = toolbar.querySelector(".ranks-note");
   if (note) note.textContent = view.note;
   const input = toolbar.querySelector("[data-ranks-query]");
-  if (input) {
-    input.placeholder = view.position === "PICK" ? "Search draft picks" : "Search players";
-    if (!typing) input.value = view.query;
-  }
+  if (input && !typing) input.value = view.query;
   // Announce only when the search or the chip changed, not on every paint
   // (load, sort, Show more).
   const status = toolbar.querySelector("[data-ranks-count]");
@@ -2482,7 +2481,7 @@ function syncLaunchChrome() {
   syncPlayersBoardFlag();
   const trades = document.querySelector("#trades-page");
   const league = document.querySelector("#league-page");
-  // The league header is League History's; Trade Calculator shows none.
+  // Only league pages show the league header.
   document.body.classList.toggle("trades-open", Boolean(trades && !trades.classList.contains("hidden")));
   const onOther = (trades && !trades.classList.contains("hidden")) || (league && !league.classList.contains("hidden"));
   // A missing league and a Sleeper outage are still the no-league screen:
@@ -5224,11 +5223,11 @@ function paintTradeDraft() {
       ${renderValuesFreshness(valuesFreshness())}
     </div>
     ${renderTradeTalk()}
+    <div id="talk-log" class="talk-log" aria-live="polite">${renderTradeTalkLog()}</div>
     <div class="calc-grid">
       ${renderDraftPane("right", view)}
       ${renderDraftPane("left", view)}
     </div>
-    <div id="talk-log" class="talk-log" aria-live="polite">${renderTradeTalkLog()}</div>
     <div id="draft-notice">${renderBadShareNotice()}${renderDroppedPlayerNotice()}${renderDraftNotice()}</div>
     <div id="value-calc-verdict" class="calc-verdict">${renderDraftVerdict(view)}</div>
     <div id="draft-actions" class="calc-actions">${renderDraftActions(view)}</div>
@@ -5295,15 +5294,15 @@ function tradeSearchSide() {
 }
 
 function tradeSearchPlaceholder() {
-  if (!selectedTradeSearchSide && isDraftEmpty(state.valueCalc)) return "Gibbs + a 1st for Maye";
+  if (!selectedTradeSearchSide) return TRADE_EXAMPLE;
   return `Player or pick for ${tradeSearchSide() === "left" ? "Team 2" : "Team 1"}`;
 }
 
 function renderTradeTalk() {
   return `<section class="talk-box smart-trade-search" aria-labelledby="trade-talk-label">
     <form class="talk-form" data-trade-talk novalidate>
-      <label id="trade-talk-label" for="trade-talk-input">Search players, picks or a trade</label>
-      <div class="talk-row"><input id="trade-talk-input" name="say" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="smart-trade-list" data-input="smart-trade" maxlength="${TRADE_TALK_MAX}" placeholder="${tradeSearchPlaceholder()}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" /><button type="submit" class="talk-send" aria-label="Build trade">Build</button></div>
+      <label id="trade-talk-label" for="trade-talk-input">Search for one asset or build an exact trade</label>
+      <div class="talk-row"><input id="trade-talk-input" name="say" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="smart-trade-list" data-input="smart-trade" maxlength="${TRADE_TALK_MAX}" placeholder="${tradeSearchPlaceholder()}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" /><button type="submit" class="talk-send" aria-label="Build trade">Build trade</button></div>
       <div id="smart-trade-list" class="smart-trade-list" role="listbox" hidden></div>
       <span id="smart-trade-count" class="sr-only" role="status" aria-live="polite"></span>
     </form>
@@ -5384,7 +5383,7 @@ function pickSmartTradeAsset(target) {
 }
 
 function renderTalkChip(chip) {
-  return `<button type="button" class="talk-chip" data-action="talk-add" data-side="${chip.side === "right" ? "right" : "left"}" data-asset-id="${escapeHtml(chip.assetId)}" data-name="${escapeHtml(chip.name)}" data-kind="${chip.assetType === "pick" ? "pick" : "player"}"${chip.leagueId ? ` data-league-id="${escapeHtml(chip.leagueId)}"` : ""}>${escapeHtml(chip.label || chip.name)}${chip.value ? ` <span class="talk-chip-value">${formatNumber(chip.value)}</span>` : ""}</button>`;
+  return `<button type="button" class="talk-chip" data-action="${chip.resolve ? "talk-choose" : "talk-add"}" data-side="${chip.side === "right" ? "right" : "left"}" data-asset-id="${escapeHtml(chip.assetId)}" data-name="${escapeHtml(chip.name)}" data-kind="${chip.assetType === "pick" ? "pick" : "player"}"${chip.leagueId ? ` data-league-id="${escapeHtml(chip.leagueId)}"` : ""}>${escapeHtml(chip.label || chip.name)}${chip.value ? ` <span class="talk-chip-value">${formatNumber(chip.value)}</span>` : ""}</button>`;
 }
 
 // Confirmations ("Added Josh Allen to You give.") flash as a toast. Anything
@@ -5398,6 +5397,7 @@ function renderTradeTalkLog() {
   return `
     <div class="talk-turn">
       ${showLines ? `<div class="talk-lines">${turn.lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>` : ""}
+      ${turn.offerAdvice ? `<div>${renderTradeAdviceButton({ ready: true })}</div>` : ""}
       ${showConnect ? `<div class="talk-lines"><p>${escapeHtml(turn.connectLine)}</p></div><button type="button" class="talk-connect" data-action="draft-connect">Connect my league</button>` : ""}
       ${turn.groups.map((group, index) => `
         <div class="talk-choice" data-choice-index="${index}" role="group" aria-label="${escapeHtml(group.title)}">
@@ -5520,7 +5520,7 @@ function tradeTalkContext(view) {
   };
 }
 
-function runTradeTalk(text) {
+function runTradeTalk(text, pendingPlan = null) {
   const say = String(text || "").trim().slice(0, TRADE_TALK_MAX);
   if (!say) return;
   if (!draftValuesReady()) {
@@ -5534,10 +5534,11 @@ function runTradeTalk(text) {
   }
   const view = buildDraftView();
   const ctx = tradeTalkContext(view);
-  const plan = parseTradeTalk(say, ctx);
+  const plan = pendingPlan || parseTradeTalk(say, ctx);
+  const result = applyTradeTalk(state.valueCalc, plan);
   // "What could I get for Bijan?" never replaces the trade being built. It
   // lists returns priced near him.
-  if (plan.intent === "shop" && plan.adds.length && !isDraftEmpty(state.valueCalc)) {
+  if (!result.held && plan.intent === "shop" && plan.adds.length && !isDraftEmpty(state.valueCalc)) {
     const target = plan.adds[0].asset;
     const { value, estimated } = draftMarketPrice(target, view.basis);
     const neighbors = priceNeighbors(ctx.catalog, value, {
@@ -5554,13 +5555,12 @@ function runTradeTalk(text) {
     renderTradeDraft();
     return;
   }
-  const result = applyTradeTalk(state.valueCalc, plan);
   const changed = draftAssetKey(result.draft) !== draftAssetKey(state.valueCalc)
     || result.draft.partnerRosterId !== state.valueCalc.partnerRosterId;
   if (changed) {
     rememberTalkChange(say, state.valueCalc, result.draft);
     if (plan.intent === "clear") replaceDraft(result.draft, "Cleared both sides.", { fromTalk: true });
-    else if (plan.replace) replaceDraft(result.draft, "New trade built.", { fromTalk: true });
+    else if (plan.replace) replaceDraft(result.draft, "", { fromTalk: true });
     else setDraft(result.draft, { fromTalk: true });
   }
   const after = buildDraftView();
@@ -5575,8 +5575,10 @@ function runTradeTalk(text) {
     const owner = findNormalizedRoster(heldBy)?.manager?.displayName || "another team";
     lines.splice(0, lines.length, `Remove ${owner}’s players to switch partners.`);
   }
-  const groups = plan.asks.map((ask) => ({
-    ask: true,
+  // A choice resolves the pending request. It never adds an isolated piece
+  // to the live draft before every requested name has been resolved.
+  const choose = result.held && plan.asks.length && !plan.misses.length;
+  const groups = (choose ? plan.asks : []).map((ask) => ({
     title: `${draftReceivingTeam(ask.side || plan.defaultSide, after)} receives · ${ask.question || `Which one for “${ask.text}”?`}`,
     // "Which Chase?" choices carry position, team and price so the two read apart.
     chips: ask.options.map((option) => {
@@ -5588,6 +5590,7 @@ function runTradeTalk(text) {
       const value = Number(after.basis.values?.[id]);
       return {
         ...option,
+        resolve: true,
         side: ask.side || plan.defaultSide,
         label: meta ? `${option.name} · ${meta}` : option.name,
         value: Number.isFinite(value) && value > 0 ? value : option.value,
@@ -5598,9 +5601,9 @@ function runTradeTalk(text) {
   const connectLine = plan.unknownPartner && !after.basis.connected
     ? `Connect to see ${plan.unknownPartner}’s roster.`
     : "";
-  if (plan.intent === "shop" && after.missingPrices) {
+  if (!result.held && plan.intent === "shop" && after.missingPrices) {
     lines.push(missingDraftPrices(after));
-  } else if (plan.intent === "shop" && after.give > 0) {
+  } else if (!result.held && plan.intent === "shop" && after.give > 0) {
     const partnerId = after.context?.partnerRosterId ?? null;
     const neighbors = priceNeighbors(ctx.catalog, after.give, {
       exclude: [...after.draft.left, ...after.draft.right].map((item) => item.assetId),
@@ -5624,7 +5627,7 @@ function runTradeTalk(text) {
     lines.push("Add a player or pick to each side.");
   }
   // "Is this fair?" gets the answer in the reply, the same line the verdict shows.
-  if (bothSides && plan.asked && after.model?.verdict) {
+  if (!result.held && bothSides && plan.asked && after.model?.verdict) {
     // Same names as the columns and the scale ("Team 2 receives 13% more");
     // the calculator is never "you" (owner rule, Nov 19).
     const verdictLine = after.missingPrices ? "Verdict unavailable: missing price"
@@ -5640,6 +5643,8 @@ function runTradeTalk(text) {
     sticky,
     groups,
     connectLine,
+    pendingPlan: choose ? plan : null,
+    offerAdvice: plan.intent === "packages" && tradeAdviceReady(after),
     next: plan.sidesGuessed && bothSides
       ? [...tradeTalkNext(after).filter((text) => text !== "clear").slice(0, 2), "flip sides"]
       : tradeTalkNext(after),
@@ -5648,6 +5653,25 @@ function runTradeTalk(text) {
   patchTradeDraft(["left", "right"]);
   patchTradeTalkLog();
   showTalkToast(sticky ? [] : lines);
+  const input = document.getElementById("trade-talk-input");
+  if (input) {
+    input.value = result.held ? say : "";
+    dismissSmartTradeList(input);
+  }
+}
+
+function chooseTradeTalkAsset(target) {
+  const turn = tradeTalkLog[0];
+  const plan = turn?.pendingPlan;
+  const index = Number(target.closest(".talk-choice")?.dataset.choiceIndex);
+  const ask = plan?.asks[index];
+  const asset = ask?.options.find(option => option.assetId === target.dataset.assetId);
+  if (!asset) return;
+  runTradeTalk(turn.say, {
+    ...plan,
+    asks: plan.asks.filter((_, i) => i !== index),
+    adds: [...plan.adds, { side: ask.side || plan.defaultSide, asset }],
+  });
 }
 
 function talkDraftKey(draft) {
@@ -5693,23 +5717,12 @@ function addTalkChip(target) {
   }, { fromTalk: true });
   const after = buildDraftView();
   const label = draftReceivingTeam(side, after);
-  const last = tradeTalkLog[0];
   const line = added ? `Added ${target.dataset.name} to ${label}.` : `${target.dataset.name} is already in the trade.`;
-  // "Jefferson and a first for Chase" asks twice. Answering one keeps the other.
-  const answered = Number(target.closest(".talk-choice")?.dataset.choiceIndex);
-  const groups = (last?.groups || []).filter((group, index) => !added || !group.ask || index !== answered);
   if (added) rememberTalkChange(`add ${target.dataset.name}`, before, state.valueCalc);
-  const waiting = groups.some((group) => group.ask);
-  tradeTalkLog = [{
-    say: last?.say || target.dataset.name || "",
-    lines: [line],
-    sticky: waiting,
-    groups: waiting ? groups : [],
-    next: waiting ? [] : tradeTalkNext(after),
-  }];
+  tradeTalkLog = [{ say: target.dataset.name, lines: [line], sticky: false, groups: [], next: tradeTalkNext(after) }];
   patchTradeDraft(["left", "right"]);
   patchTradeTalkLog();
-  showTalkToast(waiting ? [] : [line]);
+  showTalkToast([line]);
 }
 
 function handleTradeTalkSubmit(event) {
@@ -5801,11 +5814,9 @@ function tradeAdviceSections(view) {
   const choice = helps ? found : null;
   // findEvenUpPick adds to the Give (left) column when that side is short.
   const side = verdict.gap > 0 ? "left" : "right";
-  // "Team X needs …" names the team that receives less, the same team the
-  // calculator's Even it up line names and the button adds to (#406).
-  const short = draftReceivingTeam(side, view);
+  const short = draftSideLabel(side, view);
   const evenUp = choice ? {
-    side, receiver: short, assetId: choice.assetId, name: choice.name,
+    side, sideLabel: short, assetId: choice.assetId, name: choice.name,
     outcome: verdictLineNamed(choice.verdict, teamNames),
   } : null;
   return buildTradeAdvice({ verdictLine: verdictLineNamed(verdict, teamNames), fair, evenUp,
@@ -5862,7 +5873,7 @@ function refreshDraftSuggestions(side) {
 
 function renderDraftBasis(view) {
   const legacy = activeSharedTrade(view.draft)?.decoded?.legacyFormat || state.legacyValueLink;
-  return `<div class="draft-basis-row"><p class="draft-format-fixed">12-team Superflex · Full PPR · 0–100 scale</p>
+  return `<div class="draft-basis-row"><p class="draft-format-fixed">12-team Superflex · Full PPR. Player and pick values are 0–100. Trade totals can exceed 100.</p>
     ${legacy ? `<p class="muted">1QB link · Repriced for Superflex.</p>` : ""}</div>`;
 }
 
@@ -5913,6 +5924,17 @@ function draftReceivingTeam(side, view) {
   return roster?.manager?.teamName || roster?.manager?.displayName || (side === "right" ? "Team 1" : "Team 2");
 }
 
+// Use a named asset that distinguishes this side, including in a shared trade.
+function draftSideLabel(side, view) {
+  const other = side === "right" ? "left" : "right";
+  const fallback = `${draftReceivingTeam(side, view)}’s side`;
+  const nameOf = item => draftItemDisplayName(item, view.basis.nameMap);
+  const otherNames = new Set(view.draft[other].map(nameOf));
+  const candidates = view.draft[side].filter(item => nameOf(item) && !otherNames.has(nameOf(item)));
+  const best = candidates.sort((a, b) => view.priceOf(b) - view.priceOf(a))[0];
+  return best ? `the ${nameOf(best)} side` : fallback;
+}
+
 function renderDraftPaneTitle(side, view) {
   return `<h3>${escapeHtml(draftReceivingTeam(side, view))} receives</h3>`;
 }
@@ -5941,7 +5963,7 @@ function renderDraftTotal(side, view) {
   const adj = view.missingPrices ? null : view.model?.adjustment;
   const extra = adj?.amount > 0 && adj.side === side ? roundPrice(adj.amount) : 0;
   return `
-    ${extra ? `<p class="trade-adjustment"><span>Package adjustment</span><span>+${formatNumber(extra)}</span></p>` : ""}
+    ${extra ? `<p class="trade-adjustment"><span>${escapeHtml(STAR_PREMIUM_KEY)}</span><span>+${formatNumber(extra)}</span></p>` : ""}
     <p class="trade-total"><span>${extra ? "Adjusted total" : "Total"}</span><strong>${missing ? "Unavailable" : formatNumber(listed + extra)}</strong></p>
   `;
 }
@@ -6386,7 +6408,7 @@ function renderDraftVerdict(view) {
   const evenUp = copy.more == null || copy.more > EVEN_UP_OFFER_ABOVE ? findEvenUpOptions(view) : null;
   const creditedRows = (adjustment?.side === "left" ? draft.left : draft.right).map((item) => {
     const hit = view.priced?.get(String(item.uid));
-    return { name: hit?.asset?.name || item.name || "", value: hit?.value || 0, uid: String(item.uid || "") };
+    return { name: draftItemDisplayName(item, view.basis.nameMap), value: hit?.value || 0, uid: String(item.uid || "") };
   });
   const best = bestRowName(creditedRows);
   const bestPick = bestRowIsPick(creditedRows);
@@ -6395,7 +6417,7 @@ function renderDraftVerdict(view) {
     <section class="calc-summary">
       ${renderTradeFairness(verdict, receivers)}
       ${sharedView ? renderSharedVerdictHead(sharedView) : ""}
-      ${evenUp ? `<p class="calc-even"><strong>Even it up</strong> ${escapeHtml(evenUpOptionsCopy(evenUp, draftReceivingTeam(verdict.gap > 0 ? "left" : "right", view), teamNames))}</p>` : ""}
+      ${evenUp ? `<p class="calc-even"><strong>Even it up</strong> ${escapeHtml(evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), teamNames))}</p>` : ""}
       ${renderVerdictFinePrint(`
         ${renderTradeScale(verdict, receivers)}
         ${starsPremiumMarkup(model, { best, pick: bestPick, receiver: draftReceivingTeam(adjustment?.side, view) })}
@@ -6940,6 +6962,9 @@ function handleWorkspaceClick(event) {
       }
       break;
     }
+    case "talk-choose":
+      chooseTradeTalkAsset(target);
+      break;
     case "smart-add":
       pickSmartTradeAsset(target);
       break;
@@ -7022,6 +7047,7 @@ function handleWorkspaceClick(event) {
         ?.querySelector('th[aria-sort="ascending"] button, th[aria-sort="descending"] button')?.focus({ preventScroll: true });
       break;
     case "rank-pos":
+      clearTimeout(ranksSearchTimer);
       state.ranks.position = target.dataset.pos || "ALL";
       if (state.ranks.position === "PICK") state.ranks.sort = "rank";
       state.ranks.shown = RANK_PAGE_SIZE;
@@ -7282,7 +7308,14 @@ function handleWorkspaceChange(event) {
 function handleWorkspaceInput(event) {
   const target = event.target.closest("[data-input]");
   if (!target || event.isComposing) return;
-  if (target.dataset.input === "smart-trade") { refreshSmartTradeSearch(target); return; }
+  if (target.dataset.input === "smart-trade") {
+    if (tradeTalkLog[0]?.pendingPlan) {
+      tradeTalkLog = [];
+      patchTradeTalkLog();
+    }
+    refreshSmartTradeSearch(target);
+    return;
+  }
   if (target.dataset.input === "value-search") {
     const side = target.dataset.side === "right" ? "right" : "left";
     if (side === "right") state.valueCalc.rightQuery = target.value;
@@ -7298,6 +7331,9 @@ function handleWorkspaceInput(event) {
     const host = target.closest("#ranks-dashboard, #public-ranks-board") || el.ranksDashboard;
     clearTimeout(ranksSearchTimer);
     ranksSearchTimer = setTimeout(() => {
+      const next = rankSearchPosition(cachedRankRows(), state.ranks.query, state.ranks.position);
+      if (next === "PICK") state.ranks.sort = "rank";
+      state.ranks.position = next;
       renderRankHost(host);
       updateUrlState({ mode: "replace" });
     }, 180);
@@ -9467,7 +9503,7 @@ function syncUsernameFields(source) {
   if (el.landingUsername && el.landingUsername !== source) el.landingUsername.value = value;
 }
 
-// The Sleeper username box lives on League History (/leagues).
+// The Sleeper username box lives on My Leagues (/leagues).
 function focusUsernameSearch() {
   rebindUsernameInputs();
   if (state.activePage !== "leagues") navigateTool("/leagues");
@@ -9538,6 +9574,7 @@ function syncDocumentMeta() {
     return;
   }
   const routedTitle = routeDocumentTitle({
+    leagueName: state.leagueName,
     playerName: place.playerName,
     tab: place.titleTab,
     room: place.view,
