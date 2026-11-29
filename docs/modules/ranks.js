@@ -432,9 +432,9 @@ function renderRankTableRow(row, isPicks, leagueId) {
   const more = [row.boardRank, !pick && Number.isFinite(row.age) ? `Age ${Number(row.age).toFixed(1)}` : ""].filter(Boolean).join(" · ");
   const tag = pick ? "button" : "a";
   const destination = pick ? 'type="button"' : `href="${escapeHtml(pathForPlace({ playerId: row.playerId, playerName: row.name, leagueId }))}"`;
-  const name = `<${tag} ${destination} class="link-btn rank-name-link" data-action="${pick ? "rank-calc" : "rank-open"}" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="${escapeHtml(row.kind)}"${pick ? ` aria-label="Add ${escapeHtml(row.name)} to a trade"` : ""}>
+  const name = `<${tag} ${destination} class="link-btn rank-name-link" data-action="${pick ? "rank-pick-view" : "rank-open"}" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="${escapeHtml(row.kind)}"${pick ? ` aria-label="View pick, ${escapeHtml(row.name)}" aria-haspopup="dialog"` : ""}>
       ${pick ? "" : renderPlayerFace(row.playerId, row.name, { size: "sm" })}
-      <span>${escapeHtml(row.name)}${pick ? ' <small class="rank-add-hint" aria-hidden="true">+ Trade</small>' : ""}${owner ? `<small class="rank-owner">${escapeHtml(owner)}</small>` : ""}${more ? `<small class="rank-more-info">${escapeHtml(more)}</small>` : ""}</span>
+      <span>${escapeHtml(row.name)}${pick ? ' <small class="rank-add-hint" aria-hidden="true">View pick</small>' : ""}${owner ? `<small class="rank-owner">${escapeHtml(owner)}</small>` : ""}${more ? `<small class="rank-more-info">${escapeHtml(more)}</small>` : ""}</span>
     </${tag}>`;
   return `<tr><td>${row.overallRank || "—"}</td><th scope="row">${name}</th>
     <td>${escapeHtml(isPicks ? row.round : row.position || "—")}</td>
