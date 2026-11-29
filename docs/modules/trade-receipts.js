@@ -82,7 +82,7 @@ function recentMatches(sample, offer, players, assetName, values) {
       .filter(Boolean).sort((a, b) => a.edits - b.edits || b.sharedPlayers - a.sharedPlayers)[0];
     if (matched) matches.push({ trade, ...matched });
   }
-  return matches.sort((a, b) => a.edits - b.edits || b.sharedPlayers - a.sharedPlayers || b.trade.accepted - a.trade.accepted).slice(0, 3);
+  return matches.sort((a, b) => a.edits - b.edits || b.sharedPlayers - a.sharedPlayers || b.trade.accepted - a.trade.accepted);
 }
 
 function differenceNote(diffs, assetName) {
@@ -108,18 +108,39 @@ function receiptRow(match, assetName) {
     <p class="receipt-note">${escapeHtml(differenceNote(diffs, assetName))}</p></article>`;
 }
 
-function renderSample(sample, offer, { nameMap, values }, players) {
+function showReceipts(host, shared, status, body) {
+  if (!shared) {
+    host.innerHTML = `<h3>Comparable trades</h3>${body}`;
+    return;
+  }
+  // Keep the same summary while the request settles, including focus and open state.
+  if (!host.querySelector(".receipt-disclosure")) {
+    host.innerHTML = `<details class="receipt-disclosure"><summary>Comparable trades <span class="receipt-count"></span></summary>
+      <div class="receipt-evidence"></div></details>`;
+  }
+  host.querySelector(".receipt-count").textContent = status;
+  host.querySelector(".receipt-evidence").innerHTML = body;
+}
+
+function showSample(host, shared, sample, offer, { nameMap, values }, players) {
   const assetName = id => isPlayer(id) ? nameMap[`player:${id}`] : formatGenericPickAssetLabel(id);
   const matches = recentMatches(sample, offer, players, assetName, values);
+  const shown = matches.slice(0, 3);
   const date = dateFormat.format(new Date(sample.asOf));
-  const picks = matches.some(match => match.sides.some(side => side.some(id => !isPlayer(id))));
-  const rows = matches.map(match => receiptRow(match, assetName));
-  const note = [rows.length === 1 && "One close match.", picks && "Pick slots unreported."].filter(Boolean).join(" ");
-  return `<h3>Comparable trades</h3>
-    <p class="receipt-source">Sleeper · 12-team Superflex PPR · Through ${date}</p>
-    ${!rows.length ? '<p class="receipt-empty">No close matches in the past 60 days.</p>' : rows[0]}
-    ${rows.length > 1 ? `<details><summary>${rows.length - 1} more ${rows.length === 2 ? "trade" : "trades"}</summary>${rows.slice(1).join("")}</details>` : ""}
-    ${note ? `<p class="receipt-note">${note}</p>` : ""}`;
+  const picks = shown.some(match => match.sides.some(side => side.some(id => !isPlayer(id))));
+  const rows = shown.map(match => receiptRow(match, assetName));
+  const count = !matches.length ? "No matches" : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`;
+  const note = [!shared && rows.length === 1 && "One close match.", picks && "Pick slots unreported."].filter(Boolean).join(" ");
+  let evidence = '<p class="receipt-empty">No close matches in the past 60 days.</p>';
+  if (rows.length && shared) {
+    evidence = rows.join("");
+  } else if (rows.length) {
+    evidence = rows[0];
+    if (rows.length > 1) evidence += `<details><summary>${rows.length - 1} more ${rows.length === 2 ? "trade" : "trades"}</summary>${rows.slice(1).join("")}</details>`;
+  }
+  showReceipts(host, shared, count, `<p class="receipt-source">Sleeper · 12-team Superflex PPR · Through ${date}</p>
+    ${shared && matches.length > shown.length ? '<p class="receipt-note">Three closest matches shown.</p>' : ""}
+    ${evidence}${note ? `<p class="receipt-note">${note}</p>` : ""}`);
 }
 
 function loadSample() {
@@ -144,13 +165,14 @@ export async function updateTradeReceipts(host, view, players) {
     host.replaceChildren();
     return;
   }
-  host.innerHTML = '<h3>Comparable trades</h3><p class="receipt-source" role="status">Loading trades…</p>';
+  const shared = Boolean(host.closest('[data-shared-view="1"]'));
+  showReceipts(host, shared, "Loading…", '<p class="receipt-source" role="status">Loading trades…</p>');
   try {
     const sample = await loadSample();
-    if (host.isConnected && rendered.get(host) === key) host.innerHTML = renderSample(sample, offer, view.basis, players);
+    if (host.isConnected && rendered.get(host) === key) showSample(host, shared, sample, offer, view.basis, players);
   } catch {
     if (!host.isConnected || rendered.get(host) !== key) return;
-    host.innerHTML = '<h3>Comparable trades</h3><p class="receipt-empty">Trade sample unavailable. <button type="button" class="link-btn">Try again</button></p>';
+    showReceipts(host, shared, "Unavailable", '<p class="receipt-empty">Trade sample unavailable. <button type="button" class="link-btn">Try again</button></p>');
     host.querySelector("button").addEventListener("click", () => {
       rendered.delete(host);
       void updateTradeReceipts(host, view, players);

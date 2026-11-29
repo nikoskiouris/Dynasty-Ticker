@@ -4326,33 +4326,6 @@ body:not(.league-loaded):has(#landing:not(.hidden)) #league-page {
 /* Wide board shuts so the page fills the screen.
    Search and filters live in the board. The stage keeps the names. */
 
-/* Cold /t/<code> (M1): "Shared trade", the verdict, the sides, then a CTA.
-   Model notes and price chips fold into "About these prices". */
-.shared-trade-head {
-  display: grid;
-  gap: 0.2rem;
-  margin-bottom: var(--sp-3);
-}
-
-.shared-trade-head h1 {
-  margin: 0;
-  font-size: var(--fs-h3);
-  line-height: var(--lh-snug);
-  font-weight: var(--fw-semi);
-  overflow-wrap: anywhere;
-}
-
-[data-shared-view="1"] .calc-verdict {
-  margin-bottom: var(--sp-4);
-}
-
-/* The original shared offer stays read-only. */
-[data-shared-view="1"] .selected-token-remove,
-[data-shared-view="1"] .draft-add-focus,
-[data-shared-view="1"] .draft-partner-slot {
-  display: none;
-}
-
 .shared-trade-about {
   margin-bottom: var(--sp-4);
   color: var(--muted);
@@ -4364,31 +4337,6 @@ body:not(.league-loaded):has(#landing:not(.hidden)) #league-page {
   align-items: center;
   cursor: pointer;
   font-weight: 600;
-}
-
-@media (max-width: 620px) {
-  /* The shell gap separates the blocks on phones. */
-  .calculator-shell[data-shared-view="1"] {
-    gap: 0.75rem;
-  }
-
-  .calculator-shell[data-shared-view="1"] .shared-trade-head,
-  .calculator-shell[data-shared-view="1"] .calc-verdict {
-    margin: 0;
-  }
-
-  [data-shared-view="1"] .calc-summary {
-    gap: 0.6rem;
-    padding: 0.8rem;
-  }
-
-  [data-shared-view="1"] .calc-actions {
-    margin-top: 0;
-  }
-
-  [data-shared-view="1"] .calc-actions .shared-edit-btn {
-    flex: 1 1 100%;
-  }
 }
 
 /* QA 2026-10-18 */
