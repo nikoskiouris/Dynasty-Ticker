@@ -8,7 +8,7 @@ from threading import Lock
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 
-from market_packages import DIRECTORY, SLEEPER, league_eligible
+from sleeper_exchanges import DIRECTORY, SLEEPER, league_eligible
 from ranking_holdout import fetch
 
 

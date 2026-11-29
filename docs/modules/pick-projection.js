@@ -65,7 +65,7 @@ export function nextDraftSeason(leagueSeason) {
 
 const GENERIC_PICK_TAIL = /^(any|early|mid|middle|late)$/i;
 
-// Later drafts have whole-round market quotes.
+// Later drafts have whole-round values.
 export function futureRoundPriceHint(asset, leagueSeason) {
   if (!asset || asset.assetType !== "pick") return "";
   const season = Number(asset.raw?.season ?? asset.season);
@@ -82,7 +82,7 @@ export function futureRoundPriceHint(asset, leagueSeason) {
   return "Uses the whole-round estimate";
 }
 
-// Next year keeps a slot and a finish. Later years use a whole-round quote. An assigned slot
+// Next year keeps a slot and a finish. Later years use a whole-round value. An assigned slot
 // is a known pick, not a projection.
 export function resolvePickProjection({
   season,

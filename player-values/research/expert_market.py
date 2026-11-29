@@ -1,10 +1,8 @@
-"""DynastyProcess 2QB dynasty ranks, aligned to the full-PPR trade market."""
+"""Match archived DynastyProcess 2QB expert ranks to player IDs."""
 import re
 import unicodedata
 from collections import defaultdict
 from datetime import date, timedelta
-from itertools import groupby
-from statistics import mean
 
 POSITIONS = {"QB", "RB", "WR", "TE"}
 MAX_AGE = timedelta(days=10)
@@ -40,19 +38,3 @@ def parse_expert_values(value_rows, id_rows, model_rows, as_of):
         if len(matches) == 1:
             values[next(iter(matches))].add(int(raw))
     return {sid: next(iter(scores)) for sid, scores in values.items() if len(scores) == 1}
-
-
-def rank_equivalent_scores(market_scores, expert_rank_values):
-    """Return the average market price of the slots occupied by tied expert ranks."""
-    players = sorted((sid for sid in market_scores if expert_rank_values.get(sid, 0) > 0),
-                     key=market_scores.get, reverse=True)
-    ranked = sorted(players, key=expert_rank_values.get, reverse=True)
-    result = {}
-    start = 0
-    for _, group in groupby(ranked, key=expert_rank_values.get):
-        ids = list(group)
-        end = start + len(ids)
-        price = mean(market_scores[sid] for sid in players[start:end])
-        result.update(dict.fromkeys(ids, price))
-        start = end
-    return result

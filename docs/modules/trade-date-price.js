@@ -1,11 +1,42 @@
 import { priceRowForTrade } from "./trade-grade.js";
 import { priceStamp, snapshotPath } from "./trade-share.js";
-import { PRICE_HISTORY_INDEX_PATH, snapshotPrices } from "./values.js";
+import { isCurrentValueBoard, legacyValueSnapshot, PRICE_HISTORY_INDEX_PATH } from "./values.js";
 
 const INDEX_TTL_MS = 5 * 60 * 1000;
 let indexRequest = null;
 let indexExpires = 0;
 const boards = new Map();
+
+let legacyIndexRequest;
+function loadLegacyIndex() {
+  if (!legacyIndexRequest) {
+    legacyIndexRequest = fetch("/data/verified-archive-index.json").then(async response => {
+      if (!response.ok) throw new Error("Historical price manifest unavailable.");
+      const index = await response.json();
+      if (index.schemaVersion !== 1 || !Array.isArray(index.snapshots)) throw new Error("Invalid historical price manifest.");
+      return index.snapshots;
+    }).catch(error => {
+      legacyIndexRequest = null;
+      throw error;
+    });
+  }
+  return legacyIndexRequest;
+}
+
+// Older files were written before their model version was always included.
+// Verify the bytes, date and units before converting a trusted archived board.
+export async function readDatedValueSnapshot(response, stamp) {
+  if (!response?.ok) return null;
+  const bytes = await response.arrayBuffer();
+  const board = JSON.parse(new TextDecoder().decode(bytes));
+  if (!board?.sf || priceStamp(board.asOf) !== stamp) return null;
+  if (isCurrentValueBoard(board)) return board;
+  const row = (await loadLegacyIndex()).find(entry => entry.stamp === stamp);
+  if (!row) return null;
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+  return digest === row.sha256 ? legacyValueSnapshot(board, row) : null;
+}
 
 async function readIndex() {
   const response = await fetch(PRICE_HISTORY_INDEX_PATH, { cache: "no-cache" });
@@ -14,7 +45,7 @@ async function readIndex() {
   if (index?.schemaVersion !== 1 || !Array.isArray(index.snapshots) || !index.snapshots.every(
     row => row?.stamp && row.stamp === priceStamp(row.asOf),
   )) throw new Error("Trade-date price index is unreadable.");
-  return index.snapshots;
+  return [...index.snapshots.filter(isCurrentValueBoard), ...await loadLegacyIndex()];
 }
 
 function getIndex() {
@@ -33,16 +64,8 @@ async function readBoard(row) {
   const response = await fetch(snapshotPath(row.stamp));
   if (response.status === 404) return { snapshot: null, reason: "The price board for that date is unavailable." };
   if (!response.ok) throw new Error("Trade-date prices could not load.");
-  const board = await response.json();
-  if (Date.parse(board?.asOf) !== Date.parse(row.asOf) || !board?.sf || typeof board.sf !== "object"
-      || (row.modelVersion && board.modelVersion && row.modelVersion !== board.modelVersion)
-      || (row.valueScale != null && board.valueScale != null && row.valueScale !== board.valueScale)) {
-    throw new Error("Trade-date price board does not match the archive.");
-  }
-  // Some early files were written before modelVersion was included in the
-  // board itself. Their index rows identify the historical pricing model.
-  const snapshot = { ...row, ...board };
-  if (!snapshotPrices(snapshot)) return { snapshot: null, reason: "These archived prices use an unsupported scale." };
+  const snapshot = await readDatedValueSnapshot(response, row.stamp);
+  if (!snapshot || snapshot.asOf !== row.asOf) return { snapshot: null, reason: "An authenticated price board is unavailable for that date." };
   return { snapshot, reason: "" };
 }
 

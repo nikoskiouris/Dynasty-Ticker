@@ -1,9 +1,9 @@
+import { valueCalcVerdict } from "./value-calc.js";
 import { roundPrice } from "./price-units.js";
-import { archivedPackageRules } from "./archive-package-rules.js";
 import { formatNumber } from "./html.js";
 import { draftMarketPrice, draftVerdictModel } from "./trade-draft.js";
 import { FEWER_BETTER_LABEL, verdictCopy } from "./verdict-copy.js";
-import { formatGenericPickAssetLabel, getGlobalMaxPlayerValue, snapshotPrices } from "./values.js";
+import { formatGenericPickAssetLabel, snapshotPrices } from "./values.js";
 
 // A shared trade is its own state, so no server storage: /t/<code>.
 // Code v2: "2", format "s" (Superflex) or "q" (1QB), the 12-digit UTC price
@@ -20,7 +20,7 @@ export const SHARE_MAX_LENGTH = 220; // 8 twelve-digit ids a side fit
 
 // Backward compatibility: old q codes open on the sole SF value set.
 const CODE_FORMAT = Object.freeze({ s: "sf", q: "sf" });
-export const LEGACY_FORMAT_NOTE = "Shared with 1QB values, which we no longer publish. Shown on 12-team SF PPR values.";
+export const LEGACY_FORMAT_NOTE = "Originally shared for 1QB. This trade uses current 12-team Superflex PPR football-model values.";
 const BUCKET_CODE = Object.freeze({ any: "a", early: "e", mid: "m", late: "l" });
 const CODE_BUCKET = Object.freeze({ a: "any", e: "early", m: "mid", l: "late" });
 const PLAYER_ITEM = /^(?!0$)\d{1,12}$/;
@@ -79,7 +79,7 @@ export function stampLabel(stamp, { year = false } = {}) {
   return year ? `${text}, ${stamp.slice(0, 4)}` : text;
 }
 
-export const MISSING_BOARD_NOTE = "That day's prices are no longer saved. Showing today's.";
+export const MISSING_BOARD_NOTE = "The original board is unavailable. This trade uses current football-model values.";
 
 // A shared link whose snapshot was pruned still opens today's board.
 export function missingBoardNote(dateLabel) {
@@ -164,7 +164,7 @@ export function shareSummary(decoded, payload, playerNames = {}, directory = pay
     const name = isPick
       ? (generic && generic !== assetId ? generic : (bundle.nameMap?.[assetId] || assetId))
       : (String(playerNames?.[id] || payload?.names?.[assetId] || directory?.names?.[assetId] || "").trim() || `Player ${id}`);
-    // Share the calculator’s quoted slot or its whole-round fallback for that draft.
+    // Share the calculator’s projected slot or its whole-round fallback for that draft.
     const pickPrice = isPick ? draftMarketPrice({ assetType: "pick", assetId }, { values, nameMap: bundle.nameMap || {} }) : null;
     const raw = isPick ? pickPrice.value : values[assetId];
     const value = Math.max(0, roundPrice(Number(raw) || 0));
@@ -176,27 +176,31 @@ export function shareSummary(decoded, payload, playerNames = {}, directory = pay
   const give = decoded.give.map(row);
   const get = decoded.get.map(row);
   const stamp = priceStamp(payload?.asOf);
-  const packageRules = archivedPackageRules(decoded, stamp, bundle.sourceScale, payload.modelVersion);
-  const model = draftVerdictModel(give.map((r) => r.value), get.map((r) => r.value), {
-    globalMaxValue: getGlobalMaxPlayerValue(values),
-    packageRules,
-  });
+  if (bundle.legacy && (decoded.legacyFormat || stamp !== decoded.stamp)) return null;
+  if (bundle.legacy && (give.length > 1 || get.length > 1)) {
+    const total = rows => roundPrice(rows.reduce((sum, item) => sum + item.value, 0));
+    return {
+      historicalPricesOnly: true, sourceValueScale: 10000, stamp, give, get,
+      giveTotal: total(give), getTotal: total(get),
+      unpriced: [...give, ...get].filter(piece => piece.unpriced).map(piece => piece.name),
+      label: "The original package adjustment is unavailable.",
+    };
+  }
+  const model = draftVerdictModel(give.map(r => r.value), get.map(r => r.value));
+  if (bundle.legacy) model.verdict = valueCalcVerdict(model.give, model.get, { roundToTenth: true });
   const credit = model.adjustment
     ? { amount: roundPrice(model.adjustment.amount), side: model.adjustment.side === "left" ? "give" : "get" }
     : null;
   const summary = {
     format: decoded.format,
-    formatLabel: bundle.sourceScale === 100
-      ? "12-team Superflex PPR dynasty · 0–100 per asset"
-      : "12-team Superflex PPR dynasty · historical prices ÷ 100",
+    formatLabel: bundle.legacy ? "12-team Superflex PPR · archived prices ÷ 100" : "12-team Superflex PPR dynasty · 0–100 per asset",
+    sourceValueScale: bundle.legacy ? 10000 : 100,
     valueScale: 100,
-    sourceValueScale: bundle.sourceScale,
-    packageRuleNote: packageRules?.note || "",
     give,
     get,
     giveTotal: model.give,
     getTotal: model.get,
-    // Credited totals: the listed prices plus the extra for fewer, better pieces.
+    // Credited totals: the listed prices plus the extra in roster-space credit.
     // The gap, % and verdict all come from these, so the card's math adds up.
     giveCredited: model.compareGive,
     getCredited: model.compareGet,
@@ -237,7 +241,7 @@ export function cardVerdict(summary) {
   return { text: copy.label, pctText: copy.pctText, tone: copy.publicTone || "fair", side: copy.side, line: copy.line };
 }
 
-// Forward a dated verdict only when the quote matches the date in the URL.
+// Forward a dated verdict only when the board matches the date in the URL.
 export function shareMessage(decoded, current, archive) {
   const neutral = "View this trade on Dynasty Ticker.";
   if (!decoded || decoded.legacyFormat) return neutral;
@@ -245,7 +249,7 @@ export function shareMessage(decoded, current, archive) {
     ? [archive, current].find((snapshot) => priceStamp(snapshot?.asOf) === decoded.stamp)
     : current;
   const summary = shareSummary(decoded, board, {}, current);
-  if (!summary) return neutral;
+  if (!summary || summary.historicalPricesOnly) return neutral;
   const date = decoded.stamp ? `${stampLabel(decoded.stamp, { year: true })} · ` : "";
   return `${date}${cardVerdict(summary).line}. Check it on Dynasty Ticker.`;
 }

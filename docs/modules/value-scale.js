@@ -1,7 +1,7 @@
 import { roundPrice } from "./price-units.js";
 import { escapeHtml, formatNumber } from "./html.js";
 
-export const DYNASTY_SCORE_GUIDE = "Players and rookie picks share one 0–100 trade scale. A score of 95 corresponds to the historical market benchmark for a top-three startup player.";
+export const DYNASTY_SCORE_GUIDE = "Players and rookie picks share one 0–100 trade scale. Player values estimate PPR production above replacement. Rookie pick values estimate returns from past draft classes.";
 
 // Player-price tiers follow the current published board as its scale changes.
 const VALUE_TIERS = Object.freeze([

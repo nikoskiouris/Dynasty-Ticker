@@ -352,7 +352,7 @@ function resolvePick(pick, { side, ownerRosterId, ctx }) {
       rows = [...rows].sort((a, b) => Number(String(b.originalRosterId) === String(wanted)) - Number(String(a.originalRosterId) === String(wanted)));
       const picks = rows.slice(0, pick.count);
       // "Two 2nds" adds two. When the team holds fewer, the rest are generic
-      // picks of that round at market price, and the reply says so.
+      // picks of that round at the published value, and the reply says so.
       if (picks.length < pick.count) {
         const generic = genericPickAsset(pick, ctx.pickIds);
         if (generic) {
@@ -389,7 +389,7 @@ function resolvePick(pick, { side, ownerRosterId, ctx }) {
     return { reason: `No price for ${pickLabel(pick)} picks yet.` };
   }
   const notes = [];
-  if (ctx.connected && !seasonKnown) notes.push(`No ${pick.season} picks on rosters here, so ${generic.name} is a generic pick at market price.`);
+  if (ctx.connected && !seasonKnown) notes.push(`No ${pick.season} picks on rosters here, so ${generic.name} is a generic pick at its published value.`);
   // "2027 early 2nd": only some rounds have early/mid/late prices. Say so
   // instead of quietly dropping the word.
   if (pick.bucket && !generic.assetId.endsWith(`:${pick.bucket}`)) {

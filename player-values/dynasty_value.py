@@ -7,9 +7,7 @@ Input fields, assumptions and empirical references are in the model research not
 from bisect import bisect_left, bisect_right
 from math import floor, isfinite
 
-from dynasty_calibration import (
-    EXCHANGE_QUOTES, calibrated_football, exchange_rating_anchors, exchange_surplus, rate_from_anchors,
-)
+from dynasty_calibration import CEILING_SURPLUS, calibrated_football, football_score
 from inseason import remaining_forecast, remaining_share
 
 
@@ -17,9 +15,6 @@ VALUE_SCALE = 100
 HUNDREDTHS_PER_POINT = 100
 TEAMS = 12
 STARTERS = {"QB": 1, "RB": 2, "WR": 3, "TE": 1}
-# Quoted players use their full exchange price. Earlier replay scripts vary
-# this setting to reconstruct historical pre-score blends.
-MARKET_SHARE = 1.0
 # Year-two and year-three expected full-PPR surplus per scheduled team game.
 # nflverse, 2000–2016 draft classes. The NFL rounds are 1, 2, 3, and 4+.
 DRAFT_SURPLUS = {
@@ -200,7 +195,7 @@ FUTURE_SEASONS = DISCOUNT + DISCOUNT ** 2
 
 
 def raw_board(players, *, season_week=1):
-    """Discounted lineup PPR before cross-season outcome or market calibration."""
+    """Discounted lineup PPR before cross-season outcome calibration."""
     week = max(1, min(19, int(season_week)))
     forecasts = {}
     season_board = {pos: [] for pos in STARTERS}
@@ -210,8 +205,7 @@ def raw_board(players, *, season_week=1):
         if pos not in STARTERS:
             continue
         # A preseason projection can linger for a player who has left the NFL.
-        if ("team" in row and not row["team"] and not row.get("market")
-                and not row.get("games")):
+        if "team" in row and not row["team"] and not row.get("games"):
             continue
         current = remaining_forecast(row, week)
         future = future_production(row, week)
@@ -229,7 +223,6 @@ def raw_board(players, *, season_week=1):
     for key, (current, future) in forecasts.items():
         row, pos = players[key], players[key]["pos"]
         coverage = []
-        quote = max(0, number(row.get("market")) or 0)
         if number(row.get("season_ppr")) is not None:
             coverage.append("seasonProjection")
         if row.get("forward_games"):
@@ -246,94 +239,44 @@ def raw_board(players, *, season_week=1):
         draft, share = prospect_prior(row)
         if share:
             coverage.append("draftCapital")
-        if quote:
-            coverage.append("market")
         raw[key] = {"lineup": current_value, "future": FUTURE_SEASONS * (1 - share) * future_value,
-                    "draft": FUTURE_SEASONS * share * draft, "market": quote, "coverage": coverage,
+                    "draft": FUTURE_SEASONS * share * draft, "coverage": coverage,
                     "remainingPpr": round(current, 1) if current is not None else None}
     return raw, {"seasonReplacement": {p: round(v, 3) for p, v in now_level.items()},
                  "futureReplacement": {p: round(v, 3) for p, v in future_level.items()},
                  "remainingSeasonFraction": remaining_share(players, week)}
 
 
-def value_board(players, picks, *, season_week=1):
-    """Use the market price for a quoted player and the football forecast otherwise."""
+def value_board(players, *, season_week=1):
+    """Price each player from the present value of his expected lineup advantage."""
     raw, context = raw_board(players, season_week=season_week)
-    time_left = context["remainingSeasonFraction"]
-    anchors = exchange_rating_anchors(time_left)
     player_results = {}
     for key, row in raw.items():
-        football = {factor: row[factor] for factor in ("lineup", "future", "draft")}
-        projected = sum(football.values())
-        # A real projection or recorded season can give an estimated surplus
-        # of zero. A schedule with no observed player role is missing evidence.
-        has_football = any(source in row["coverage"] for source in (
-            "seasonProjection", "forwardWeeks", "priorSeason", "currentSeason", "draftCapital"))
-        if "recentTeamGames" in row["coverage"] and (number(players[key].get("recent_games")) or 0) > 0:
-            has_football = True
-        has_market = row["market"] > 0
-        if not has_football and not has_market:
+        components = {factor: row[factor] for factor in ("lineup", "future", "draft")}
+        projected = sum(components.values())
+        if projected <= 0:
             continue
-        market_share = MARKET_SHARE if has_market and has_football else float(has_market)
-        football_surplus = calibrated_football(projected)
-        football_units = football_surplus * (1 - market_share)
-        components = {k: football_units * v / projected if projected > 0 else 0.0
-                      for k, v in football.items()}
-        market_units = exchange_surplus(row["market"], anchors)
-        components["market"] = market_share * market_units
-        expected = sum(components.values())
-        if expected <= 0:
+        expected = calibrated_football(projected)
+        value = football_score(expected)
+        if value <= 0:
             continue
-        score = rate_from_anchors(expected, anchors)
-        # Keep each cent attributable to the source which supplied the price.
-        # On a football fallback, distribute the score across its three factors.
-        target_scale = HUNDREDTHS_PER_POINT * score / expected
-        cents = round(score * HUNDREDTHS_PER_POINT)
-        if cents == 0:
-            continue
-        allocated = apportion({k: v * target_scale for k, v in components.items()}, cents)
-        value = cents / HUNDREDTHS_PER_POINT
-        market_score = None
-        if has_market:
-            market_score = value if market_share == 1 else round(rate_from_anchors(market_units, anchors) * 100) / 100
-        football_score = None
-        if has_football:
-            football_score = value if market_share == 0 else round(rate_from_anchors(football_surplus, anchors) * 100) / 100
+        cents = round(value * HUNDREDTHS_PER_POINT)
+        allocated = apportion({factor: contribution / projected * cents
+                               for factor, contribution in components.items()}, cents)
         player_results[key] = {
-            "value": value,
-            "priceBasis": "market" if market_share == 1 else "football" if market_share == 0 else "blend",
-            "marketScore": market_score, "footballScore": football_score,
-            "factors": {k: v / HUNDREDTHS_PER_POINT for k, v in allocated.items()},
+            "value": value, "priceBasis": "football", "footballScore": value,
+            "factors": {factor: amount / HUNDREDTHS_PER_POINT for factor, amount in allocated.items()},
             "coverage": row["coverage"], "remainingPpr": row["remainingPpr"],
-            "projectedSurplus": round(projected, 3) if has_football else None,
-            "footballSurplus": round(football_surplus, 3) if has_football else None,
-            "calibratedSurplus": round(expected, 3), "marketShare": market_share,
+            "projectedSurplus": round(projected, 3), "footballSurplus": round(expected, 3),
+            "calibratedSurplus": round(expected, 3),
         }
 
-    # Picks have no individual NFL production history. Convert each supported
-    # quote using the identical fixed reference used for players' market input.
-    pick_results = {}
-    for key, row in picks.items():
-        quote = number(row.get("market"))
-        if quote is None or quote <= 0:
-            continue
-        expected = exchange_surplus(quote, anchors)
-        price = round(rate_from_anchors(expected, anchors) * HUNDREDTHS_PER_POINT) / HUNDREDTHS_PER_POINT
-        if price > 0:
-            pick_results[key] = {
-                "value": price, "factors": {"market": price}, "coverage": ["market"],
-                "projectedSurplus": None, "calibratedSurplus": round(expected, 3), "marketShare": 1.0,
-            }
-    return player_results, pick_results, {
-        **context,
-        "lineup": {"teams": TEAMS, **STARTERS, "FLEX": 1, "SUPER_FLEX": 1},
-        "method": "market-quote-or-football",
-        "scoreAnchors": [{"score": score, "surplus": surplus} for surplus, score in anchors],
-        "ratingReference": {"buildingBlockScore": anchors[1][1], "earlyStartupScore": anchors[2][1],
-                            "eliteScore": 95, "upperCurve": "rational-above-95"},
-        "marketWeight": MARKET_SHARE, "marketQuoteAnchors": list(EXCHANGE_QUOTES),
-        "horizonDiscount": DISCOUNT,
-        "futureSeasons": 2, "secondYearDiscount": DISCOUNT, "futureCohortShare": 0.5,
+    return player_results, {
+        **context, "lineup": {"teams": TEAMS, **STARTERS, "FLEX": 1, "SUPER_FLEX": 1},
+        "method": "football-surplus",
+        "scoreAnchors": [{"score": 0, "surplus": 0}, {"score": 100, "surplus": CEILING_SURPLUS}],
+        "ratingReference": {"pprPerPoint": CEILING_SURPLUS / 100, "ceilingSurplus": CEILING_SURPLUS},
+        "horizonDiscount": DISCOUNT, "futureSeasons": 2, "secondYearDiscount": DISCOUNT,
+        "futureCohortShare": 0.5,
         "draftPriorShare": {"rookieStart": 0.65, "rookieEnd": 0.25, "secondYearEnd": 0},
-        "marketPlayers": sum(row["market"] > 0 for row in raw.values()),
     }

@@ -1,6 +1,6 @@
 # Historical ranking audit
 
-The tables below record earlier pricing revisions. To reproduce the final v2/v3 table, use [the audited revision](https://github.com/nikoskiouris/Dynasty-Ticker/tree/cb822a483f1cc421152f94a08c573a562e7d77c0). Running the [audit CLI](ranking_holdout.py) on the current branch evaluates the current model.
+The tables following the current-model check record earlier pricing revisions. To reproduce the historical v2/v3 table, use [the audited revision](https://github.com/nikoskiouris/Dynasty-Ticker/tree/cb822a483f1cc421152f94a08c573a562e7d77c0). Running the [audit CLI](ranking_holdout.py) on the current branch evaluates the current model.
 
 Run the CLI from the repository root with Python 3.10 or later. It downloads the pinned preseason snapshots and player ID crosswalk plus the nflverse regular-season outcome files. Downloads are cached locally for reuse. Each row reports hits, surplus captured, Spearman correlation and position counts.
 
@@ -9,6 +9,21 @@ python3 player-values/research/ranking_holdout.py
 ```
 
 Pass `--cache-dir PATH` to use an alternate download directory.
+
+## Independent football model
+
+On November 29, 2026 we reran the research command with `dynasty-football-v1`. Each preseason board selected 48 players. The first number below counts how many finished among the top 48 in discounted two-season lineup surplus. The percentage is the share of total surplus the best possible 48 would have captured.
+
+| Forecast origin | Independent football model | Raw preseason PPR projection |
+| --- | ---: | ---: |
+| 2020 | 26 / 64.41% | 26 / 71.73% |
+| 2021 | 30 / 76.31% | 30 / 80.02% |
+| 2023 | 26 / 75.97% | 28 / 75.62% |
+| 2024 | 26 / 73.12% | 32 / 78.68% |
+
+Raw preseason projections captured more lineup surplus in three of the four seasons. All four forecast origins had already been inspected during model development. The exercise measures subsequent NFL production for players. Pricing draft picks and predicting what another manager will accept require separate evidence.
+
+## Earlier ranking studies
 
 **Question.** Could the football component of the new dynasty board identify players who would deliver the most extra full-PPR starting-lineup points over two seasons? Run the production `dynasty_value.value_board` function with `season_week=1`, an empty pick dictionary and three forecast origins. Each projection file was committed before that season's opening game. The NFL outcomes used to derive the age and prospect priors end before these forecasts.
 
@@ -26,7 +41,7 @@ Pass `--cache-dir PATH` to use an alternate download directory.
 
 The archived projection pool covered 48, 46 and 48 of the actual top 48 respectively. It covered 137/148, 139/151 and 135/147 of all players with positive two-season contribution. Keep the entire realized league in the target and count future breakouts missed by the input board as misses.
 
-**Scope.** A complete pre-kickoff FantasyCalc market board verified for twelve teams, superflex, full PPR and dynasty was unavailable for these origins. Market quotes were missing for every row. Thus the audit tests the actual football-only valuation path, employs alternative projections to historical Sleeper snapshots, and has no pick-price or accepted-trade target. Two seasons of lineup contribution capture only part of the horizon a dynasty manager buys.
+**Scope.** The audit uses football forecasts at each origin and measures subsequent lineup contribution. It uses alternative projections to historical Sleeper snapshots and has no pick-price or accepted-trade target. Two seasons of lineup contribution capture only part of the horizon a dynasty manager buys.
 
 ## Original November 28 board
 

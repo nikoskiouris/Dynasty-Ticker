@@ -1,10 +1,8 @@
-import { archivedPackageRules } from "./archive-package-rules.js";
 import { slotToRosterIdFromDraft } from "./draft-picks.js";
-import { priceStamp } from "./trade-share.js";
 import { STALE_AFTER_DAYS } from "./value-scale.js";
 import { roundPrice } from "./price-units.js";
 import { calculatePackageAdjustment } from "./package-value.js";
-import { getGlobalMaxPlayerValue, resolvePickAssetValue, snapshotPrices } from "./values.js";
+import { resolvePickAssetValue, snapshotPrices } from "./values.js";
 import { percentMore, tierForMore } from "./verdict-copy.js";
 
 // Ticket 038. All prices are from the one 12-team Superflex PPR board.
@@ -127,7 +125,7 @@ function assetPrice(asset, values, { basis, archive, valueNames, tradedAt }) {
     return { price: null, pricedAs: "" };
   }
   // Hindsight: a used pick is the specific drafted player, not a generic pick.
-  // At-time: the draft outcome was not known; use that day's pick market price.
+  // At-time: the draft outcome was not known; use that day's published pick value.
   if (basis === "today") {
     const { draftedPlayerId, missingDraft } = hindsightPick(asset, archive, tradedAt);
     if (draftedPlayerId) {
@@ -138,7 +136,7 @@ function assetPrice(asset, values, { basis, archive, valueNames, tradedAt }) {
     if (missingDraft) return { price: null, pricedAs: "", missingDraft };
   }
   const pick = { assetType: "pick", assetId: asset.assetId,
-    raw: { season: asset.season, round: asset.round, ktcBucket: "any" } };
+    raw: { season: asset.season, round: asset.round } };
   const price = resolvePickAssetValue(pick, prices, object(valueNames));
   return { price: isPrice(price) ? price : null, pricedAs: asset.assetId };
 }
@@ -163,10 +161,7 @@ export function gradeTrade(trade, {
     return { available: false, basis: label, reason: "No price from that date", sides: [], notes };
   }
   const prices = board?.values || mapFor(values);
-  const stamp = priceStamp(snapshot?.asOf || snapshot?.date);
-  const packageRules = board ? archivedPackageRules({ stamp }, stamp, board.sourceScale, snapshot.modelVersion) : undefined;
   if (board) notes.push(`Prices as of ${snapshot.asOf || snapshot.date}.`);
-  if (packageRules?.note) notes.push(packageRules.note);
   const { rosterIds, assets } = tradeAssets(trade);
   const context = { basis, archive, valueNames: board?.nameMap || valueNames, tradedAt: asMillis(trade.created) };
   const priced = assets.map((asset) => ({
@@ -198,13 +193,16 @@ export function gradeTrade(trade, {
     return { available: false, basis: label, reason: unpriced.length ? "Some assets have no published price" : "Incomplete trade data", sides, notes };
   }
   let packageAdjustment = 0;
+  if (board?.legacy && sides.length === 2 && sides.some(side => side.received.length > 1)) {
+    return { available: false, historicalPricesOnly: true, basis: label,
+      reason: "The original package adjustment is unavailable.", sides, notes };
+  }
   if (sides.length === 2) {
     const first = sides[0].received.map((item) => item.price);
     const second = sides[1].received.map((item) => item.price);
     const adjusted = calculatePackageAdjustment({
       myValues: first, theirValues: second,
-      globalMaxValue: getGlobalMaxPlayerValue(prices),
-    }, packageRules);
+    });
     sides[0].valueReceived = roundPrice(adjusted.myAdjustedValue);
     sides[1].valueReceived = roundPrice(adjusted.theirAdjustedValue);
     sides[0].valueSent = sides[1].valueReceived;
@@ -220,20 +218,20 @@ export function gradeTrade(trade, {
   }
   sides.forEach((side) => { side.net = roundPrice(side.valueReceived - side.valueSent); });
   const gapPct = sides.length === 2
-    ? percentMore(sides[0].valueReceived, sides[1].valueReceived, packageRules)
+    ? percentMore(sides[0].valueReceived, sides[1].valueReceived, { roundToTenth: Boolean(board?.legacy) })
     : null;
   const tier = sides.length === 2 ? tierForMore(gapPct) : "multi-team";
   const maxNet = Math.max(...sides.map((side) => side.net));
   const winnerRosterId = maxNet > 0 && sides.filter((side) => side.net === maxNet).length === 1
     ? sides.find((side) => side.net === maxNet)?.rosterId : null;
   sides.forEach((side) => {
-    const more = sides.length === 2 ? gapPct : percentMore(side.valueReceived, side.valueSent, packageRules);
+    const more = sides.length === 2 ? gapPct : percentMore(side.valueReceived, side.valueSent, { roundToTenth: Boolean(board?.legacy) });
     const letter = gradeLetters(more, side.net > 0);
     side.gapPct = more;
     side.tier = letter.tier;
     side.grade = letter.letter;
     side.letter = letter.letter;
   });
-  if (packageAdjustment > 0) notes.push(`Includes +${packageAdjustment.toLocaleString()} for fewer, better pieces.`);
+  if (packageAdjustment > 0) notes.push(`Includes +${packageAdjustment.toLocaleString()} in roster-space credit.`);
   return { available: true, basis: label, sides, winnerRosterId, gapPct, tier, packageAdjustment, notes };
 }

@@ -87,7 +87,7 @@ function sideColumn(summary, key, x, measure, bigger = "") {
     parts.push(`<text x="${x + PAD_X}" y="${y}" font-family="${SANS}" font-size="22" fill="${C.muted}">+${more} more</text>`);
   }
   if (complete && summary.credit?.side === key) {
-    // The extra for fewer, better pieces is part of this side's total, so say so on the card.
+    // Itemize the roster-space credit included in this side's total.
     y += 32;
     parts.push(
       `<text x="${x + PAD_X}" y="${y}" font-family="${SANS}" font-size="22" fill="${C.muted}">${escapeMarkup(FEWER_BETTER_LABEL)}</text>`,
@@ -110,9 +110,8 @@ function wordmarkMarkup(wordmark) {
 }
 
 // OG-CARD.md: the verdict (48px bold sans, colored by tier only) is the boldest thing.
-// Totals include the extra, so the rows plus "Fewer, better pieces" add up to the header,
-// and the verdict compares those two numbers.
-export function renderCardSvg(summary, { measure = roughMeasure, wordmark = "" } = {}) {
+// Each column itemizes the assets and roster-space credit behind its total.
+export function renderCardSvg(summary, { measure = roughMeasure, wordmark = "", repriced = false } = {}) {
   const verdict = cardVerdict(summary);
   const tone = TONE[verdict.tone] || C.amber;
   const verdictY = VERDICT_TOP + 54;
@@ -136,7 +135,7 @@ export function renderCardSvg(summary, { measure = roughMeasure, wordmark = "" }
   if (missing && measure(detail, 32) > available) {
     detail = missing === 1 ? "1 asset has no price" : `${missing} assets have no price`;
   }
-  const stamp = summary.stamp ? `as of ${stampLabel(summary.stamp, { year: true })} · ` : "";
+  const stamp = summary.stamp ? `${repriced ? "Current model · " : ""}as of ${stampLabel(summary.stamp, { year: true })} · ` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
     + `<rect width="${W}" height="${H}" fill="${C.bg}"/>`
     + wordmarkMarkup(wordmark)
@@ -253,7 +252,7 @@ export function createTradeCardHandler(deps = {}) {
       return new Response("Trade prices unavailable", { status: 503, headers: { ...SAFE_HEADERS, "cache-control": "no-store" } });
     }
     const art = await loadCardArt().catch(() => ({}));
-    const svg = renderCardSvg(hit.summary, art);
+    const svg = renderCardSvg(hit.summary, { ...art, repriced: hit.repriced || hit.historicalPricesOnly });
     // A .png URL only ever serves PNG. X, iMessage and Facebook do not render
     // an SVG og:image, so a missing resvg/wasm must fail loudly, uncached.
     try {

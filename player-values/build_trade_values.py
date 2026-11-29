@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dynasty_value import VALUE_SCALE, value_board
+from rookie_picks import rookie_pick_board
 from value_inputs import DATA, ROOT, collect
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -16,15 +17,12 @@ from update_nfl_draft_picks import atomic_write_text
 
 def assemble(inputs):
     players = inputs["players"]
-    picks = inputs["picks"]
-    results, pick_results, diagnostics = value_board(players, picks, season_week=inputs["seasonWeek"])
-    names, sf, details, quotes = {}, {}, {}, {}
+    results, diagnostics = value_board(players, season_week=inputs["seasonWeek"])
+    names, sf, details = {}, {}, {}
     for player_id, result in results.items():
         row = players[player_id]
         key = f"player:{player_id}"
         sf[key], names[key] = result["value"], row["name"]
-        if "market" in result["coverage"]:
-            quotes[key] = row["market"]
         details[key] = {
             "position": row["pos"], "team": row["team"], "age": row["age"],
             "experience": row["years_exp"], "draftPick": row["draft_pick"],
@@ -36,23 +34,24 @@ def assemble(inputs):
                            "forwardPpr": row.get("forward_ppr"), "forwardGames": row.get("forward_games"),
                            "backupGames": row.get("backup_games"),
                            "recentPpr": row.get("recent_ppr"), "recentTeamGames": row.get("recent_team_games")},
-            "priceBasis": result["priceBasis"], "marketScore": result["marketScore"],
+            "priceBasis": result["priceBasis"],
             "footballScore": result["footballScore"], "factors": result["factors"],
             "coverage": result["coverage"],
             "projectedSurplus": result["projectedSurplus"], "calibratedSurplus": result["calibratedSurplus"],
-            "marketShare": result["marketShare"], "footballSurplus": result["footballSurplus"],
+            "footballSurplus": result["footballSurplus"],
         }
-    for key, result in pick_results.items():
-        sf[key], names[key] = result["value"], picks[key]["name"]
-        quotes[key] = picks[key]["market"]
+    for key, pick in rookie_pick_board(inputs["firstPickYear"], inputs["asOf"]).items():
+        sf[key], names[key] = pick["value"], pick["name"]
+    diagnostics["pickMethod"] = "observed-nfl-draft-slot-surplus"
+    diagnostics["pickCohorts"] = {"firstClass": 2000, "lastClass": 2018, "slotsPerBand": 4}
     return {
         "schemaVersion": 1, "modelVersion": MODEL_VERSION, "valueScale": VALUE_SCALE,
         "asOf": inputs["asOf"], "generatedAt": inputs["asOf"],
         "season": inputs["season"], "throughWeek": inputs.get("throughWeek", inputs["seasonWeek"] - 1),
-        "names": names, "sf": sf, "players": details, "marketQuotes": quotes,
+        "names": names, "sf": sf, "players": details,
         "meta": {"referenceTeams": 12, "scoring": "full PPR", "superflex": True, "price": diagnostics,
                  "sources": inputs["sources"], "actualSource": inputs["actualSource"], "draftClasses": inputs["draftClasses"],
-                 "asOfMeaning": "UTC source retrieval time. Sleeper v1 projections and FantasyCalc quotes used here omit per-player update times."},
+                 "asOfMeaning": "UTC input retrieval time. Individual Sleeper projections may have earlier update times."},
     }
 
 
