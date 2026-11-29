@@ -1,4 +1,4 @@
-import { escapeHtml } from "./html.js";
+import { escapeHtml, formatNumber } from "./html.js";
 import { tradeHref } from "./history-route.js";
 import { ordinal } from "./standings.js";
 import { draftVerdictModel } from "./trade-draft.js";
@@ -43,7 +43,7 @@ function partnerOffer({ target, mine, theirs, partner, profile, context }) {
     (!asset.position || starterChange(mine, asset.position, demand(asset.position), [asset], []) > 0));
   let best = null;
   function consider(items) {
-    const { verdict } = draftVerdictModel([target.value], items.map(a => a.value));
+    const { verdict, adjustment } = draftVerdictModel([target.value], items.map(a => a.value));
     if (verdict.more > TIER_BANDS.edge) return;
     const positions = items.map(a => a.position).filter(Boolean);
     const partnerLoss = -positions.reduce((sum, pos) => sum + starterChange(theirs, pos, demand(pos), [], items), 0);
@@ -51,7 +51,8 @@ function partnerOffer({ target, mine, theirs, partner, profile, context }) {
     // Prefer a return that upgrades another position, then the tighter price.
     const upgrade = positions.length > 0;
     if (!best || Number(upgrade) > Number(best.upgrade) || (upgrade === best.upgrade && verdict.more < best.more)) {
-      best = { partner: partner.manager.teamName || partner.manager.displayName, items, need, upgrade, more: verdict.more };
+      best = { partner: partner.manager.teamName || partner.manager.displayName, items, need, upgrade,
+        more: verdict.more, sendTotal: verdict.left, receiveTotal: verdict.right, adjustment };
     }
   }
   for (const [i, asset] of candidates.entries()) {
@@ -79,16 +80,31 @@ export function findLeagueOffers({ roster, target, rosters, board, prices }) {
   return found.sort((a, b) => Number(b.upgrade) - Number(a.upgrade) || b.need.rank - a.need.rank || a.more - b.more).slice(0, 2);
 }
 
+function renderOfferPackage(label, items, total) {
+  return `<div class="league-offer-package"><dt>${label}</dt>
+    <dd><ul>${items.map(asset => `<li>${escapeHtml(asset.name)}</li>`).join("")}</ul>
+    <span class="league-offer-total">Model total <strong>${formatNumber(total)}</strong></span></dd>
+  </div>`;
+}
+
 export function renderLeagueOffers({ players, selected, offers, totalTeams, status }) {
   const card = offer => {
     const href = tradeHref([selected.priceId], offer.items.map(a => a.priceId));
     const positions = offer.items.map(a => a.position).filter(Boolean).join(" and ");
-    const gap = offer.more <= TIER_BANDS.even ? "Within 5%" : displayMore(offer.more) + "% apart";
+    const gap = offer.more <= TIER_BANDS.even ? "Within 5% on DT"
+      : `${offer.receiveTotal > offer.sendTotal ? "You receive" : "They receive"} ${displayMore(offer.more)}% more value`;
+    const credit = offer.adjustment ? `<p>Roster-space credit adds ${formatNumber(offer.adjustment.amount)} to what you ${offer.adjustment.side === "left" ? "send" : "get"}.</p>` : "";
     return `<article class="league-offer-card">
       <h3>${escapeHtml(offer.partner)}</h3>
-      <p>Their ${escapeHtml(selected.position)}s rank ${ordinal(offer.need.rank)} of ${totalTeams} by dynasty value. ${positions ? `You gain ${escapeHtml(positions)} starter value.` : "You add draft capital."}</p>
-      <dl><dt>You send</dt><dd>${escapeHtml(selected.name)}</dd><dt>You get</dt><dd>${offer.items.map(a => escapeHtml(a.name)).join(" + ")}</dd></dl>
-      <div><span>${gap} on DT</span><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Edit offer <span aria-hidden="true">↗</span><span class="sr-only"> in a new tab</span></a></div>
+      <p class="league-offer-gap">${gap}</p>
+      <dl class="league-offer-packages">
+        ${renderOfferPackage("You send", [selected], offer.sendTotal)}
+        ${renderOfferPackage("You get", offer.items, offer.receiveTotal)}
+      </dl>
+      <div class="league-offer-actions">
+        <a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Edit offer <span aria-hidden="true">↗</span><span class="sr-only"> with ${escapeHtml(offer.partner)} in a new tab</span></a>
+        <details><summary>Why this fits</summary><p>Their ${escapeHtml(selected.position)}s rank ${ordinal(offer.need.rank)} of ${totalTeams} by dynasty value. ${positions ? `You gain ${escapeHtml(positions)} starter value.` : "You add draft capital."}</p>${credit}</details>
+      </div>
     </article>`;
   };
   return `<section class="league-offers" aria-labelledby="league-offers-heading">
