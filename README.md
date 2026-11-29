@@ -68,6 +68,12 @@ A week in mid-September 2026 read **557 unique visitors** and **879 pageviews**,
 
 Who actually opened a league is the searched-username list below. The old desk tally and `/secret-numbers` page are gone. The old third-party `page-views-api.ratneshc.com` counter stays retired. A first-party page-view hash, when the host runs it, uses `VISIT_SALT` and is not shown on the page.
 
+### Weekly active browsers
+
+Weekly activity is one distinct browser that reaches a priced trade verdict, successfully opens a Sleeper league, or sees a rendered player profile in the trailing 168 hours. Homepage visits and incomplete actions do not qualify. One browser using several tools or returning on multiple days is counted once. This is a browser count, not a person or account count; do not infer it from Netlify visitors or sum daily uniques.
+
+Read `weeklyEngagement` in the existing authenticated `GET /api/analytics-stats` response using `ANALYTICS_READ_TOKEN` privately. If the stats read token is unavailable, authorized operators can also use `node scripts/weekly_engagement.mjs` with their existing Netlify credentials in the environment. Both report the count, exact window timestamps, and a `capped` flag (if true the count is a lower bound). The API returns null if `ANALYTICS_SALT` is missing. Do not interpret an empty store before launch as zero users. Keep the salt stable; rotation resets deduplication. Record the production launch time and wait a full seven days before reporting it as a complete week. There is no historical backfill. For manual QA on production, enable Do Not Track or set `localStorage.setItem("dt-engagement-opt-out", "1")` before opening a tool; the latter suppresses IDs for this metric only.
+
 ### Searched usernames
 
 The live site saves a Sleeper username only after someone searches it **and one of that user's leagues actually opens**. A click and a one-league auto-open both count. A typo never opens a league, so it is never saved. The saved name is the one Sleeper returns, so a misspelling stays on the same row instead of becoming a new person. A search that only shows the league list, a league ID / URL load, and a shared link save nothing.

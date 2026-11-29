@@ -1503,6 +1503,9 @@ function renderRankHost(host) {
     canonicalizePlayerUrl(view.card.playerId || view.card.assetId, view.card.name);
     syncDocumentMeta();
     focusColdPlayerHeading();
+    // Only a rendered profile qualifies; a missing or loading player never does.
+    const occurrence = `${view.card.assetId}|${new Date().toISOString().slice(0, 10)}`;
+    queueMicrotask(() => analyticsTrack("player_profile_viewed", {}, { once: occurrence }));
   }
 }
 
@@ -6390,7 +6393,7 @@ function findEvenUpOptions(view) {
 function noteTradeChecked(draft) {
   const side = (rows) => rows.map((row) => String(row.assetId || row.uid || "")).sort().join(",");
   const mode = state.leagueId ? "league" : "public";
-  const once = `${side(draft.left)}|${side(draft.right)}`;
+  const once = `${side(draft.left)}|${side(draft.right)}|${new Date().toISOString().slice(0, 10)}`;
   if (counterofferOriginalKey !== null && counterofferOriginalKey !== draftAssetKey(draft)) {
     counterofferOriginalKey = null;
     queueMicrotask(() => analyticsTrack("counteroffer_checked"));
