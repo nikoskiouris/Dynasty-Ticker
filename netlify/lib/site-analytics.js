@@ -1,17 +1,18 @@
 // First-party, cookieless site analytics (launch item 5).
 //
 // /api/collect takes one small JSON beacon per event from docs/modules/analytics.js
-// and adds it to a per-day counter document in Netlify Blobs. Nothing is stored
-// per person except, when ANALYTICS_SALT is set, a truncated daily hash of
+// and adds it to a per-day counter document in Netlify Blobs. With ANALYTICS_SALT
+// set, daily traffic uniques use a truncated hash of
 // salt + day + ip + user agent used only to count uniques for that day. The day
 // is part of the hash, so the same person is a different hash tomorrow.
 // ANALYTICS_SALT unset (or a rejected public value) means no uniques; counts
 // still work. /api/analytics-stats reads the counters behind ANALYTICS_READ_TOKEN.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { ANALYTICS_EVENTS, cleanProps, placeholderRoute } from "../../docs/modules/analytics.js";
+import { ANALYTICS_EVENTS, ENGAGEMENT_EVENTS, cleanProps, placeholderRoute } from "../../docs/modules/analytics.js";
 import {
   DEFAULT_ORIGINS,
   acceptSalt,
+  cleanVisitorId,
   clientIp,
   isAllowedWrite,
   isBot,
@@ -19,6 +20,7 @@ import {
   recentDayKeys,
   visitPeriodKeys,
 } from "./traffic.js";
+import { engagementKey, readWeeklyEngagement, recordEngagement } from "./weekly-engagement.js";
 
 export const COLLECT_STORE = "site-analytics";
 export const COLLECT_BODY_MAX = 800;
@@ -109,7 +111,8 @@ export function validateBeacon(body) {
   }
   const props = cleanProps(event, rawProps);
   if (!props) return null;
-  return { event, page, props, channel: "", host: "", utm: "" };
+  const browserId = ENGAGEMENT_EVENTS.includes(event) ? cleanVisitorId(body.b) : "";
+  return { event, page, props, channel: "", host: "", utm: "", browserId };
 }
 
 export function privacyHeadersOn(req) {
@@ -272,7 +275,13 @@ export function createCollectHandler({
       try {
         const snapshot = await readDay(store, key, day);
         const next = applyBeacon(snapshot.doc, beacon, uniqueHash);
-        if (await writeDay(store, key, next, snapshot)) return jsonResponse(null, { status: 204 });
+        if (await writeDay(store, key, next, snapshot)) {
+          const engagement = engagementKey(beacon.browserId, salt);
+          if (engagement && !await recordEngagement(store, engagement, now.getTime(), COLLECT_MAX_WRITE_RETRIES)) {
+            return jsonResponse({ error: "engagement conflict", retryable: true }, { status: 503 });
+          }
+          return jsonResponse(null, { status: 204 });
+        }
       } catch {
         return jsonResponse({ error: "store", retryable: true }, { status: 503 });
       }
@@ -317,6 +326,7 @@ export function createStatsHandler({
   getStore,
   nowFn = () => new Date(),
   token = process.env.ANALYTICS_READ_TOKEN,
+  salt = process.env.ANALYTICS_SALT,
 } = {}) {
   return async function statsHandler(req) {
     // No token configured: the endpoint does not exist.
@@ -330,12 +340,14 @@ export function createStatsHandler({
     try {
       store = typeof getStore === "function" ? getStore() : null;
       if (!store) throw new Error("store unavailable");
+      const now = nowFn();
       const days = [];
-      for (const day of recentDayKeys(nowFn(), count)) {
+      for (const day of recentDayKeys(now, count)) {
         const raw = await store.get(dayKey(day), { type: "json", consistency: "strong" });
         days.push(publicDay(raw ? { ...raw, day } : emptyDay(day)));
       }
-      return jsonResponse({ days, totals: sumDays(days) });
+      const weeklyEngagement = acceptSalt(salt) ? await readWeeklyEngagement(store, now.getTime()) : null;
+      return jsonResponse({ days, totals: sumDays(days), weeklyEngagement });
     } catch {
       return jsonResponse({ error: "store", retryable: true }, { status: 503 });
     }
