@@ -4,12 +4,12 @@ export const ROUTE_LIVE_ID = "route-announcer";
 export const ROUTE_SITE_NAME = "Dynasty Ticker";
 export const ROUTE_TAB_LABELS = Object.freeze({
   home: "Home",
-  leagues: "League History",
+  leagues: "My Leagues",
   trades: "Trade Calculator",
-  league: "League hub",
+  league: "My Leagues",
 });
 export const ROUTE_ROOM_TITLES = Object.freeze({
-  home: "Home", picker: "League History", hub: "League hub", standings: "Standings", trades: "Trade History", history: "Historical Data",
+  home: "Home", picker: "My Leagues", hub: "My Leagues", standings: "Standings", trades: "Trade History", history: "Historical Data",
   team: "My Team",
   calculator: "Trade Calculator",
 });
@@ -22,10 +22,11 @@ function clean(value) {
 
 export const ROUTE_PLAYERS_TITLE = "Player Rankings";
 
-export function routeDocumentTitle({ playerName = "", tab = "", room = "", playersBoard = false, siteName = ROUTE_SITE_NAME } = {}) {
+export function routeDocumentTitle({ playerName = "", leagueName = "", tab = "", room = "", playersBoard = false, siteName = ROUTE_SITE_NAME } = {}) {
   const player = clean(playerName);
   if (player) return `${player} · ${siteName}`;
   if (playersBoard && room === "calculator") return `${ROUTE_PLAYERS_TITLE} · ${siteName}`;
+  if (room === "hub" && clean(leagueName)) return `${clean(leagueName)} · ${siteName}`;
   const roomLabel = ROUTE_ROOM_TITLES[room] || "";
   if (roomLabel) return `${roomLabel} · ${siteName}`;
   const label = ROUTE_TAB_LABELS[tab] || "";

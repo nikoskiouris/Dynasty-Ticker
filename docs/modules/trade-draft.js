@@ -339,7 +339,7 @@ export function draftNoticeText({ note = "", saved = null, voice = null } = {}) 
       : "Started a new trade. Restore your last draft?";
   }
   const lead = String(note || "").trim();
-  if (!lead) return summary ? `Previous trade saved: ${summary}.` : "";
+  if (!lead || lead === "New trade built.") return summary ? `Previous trade saved: ${summary}.` : "";
   return summary ? `${lead} Saved: ${summary}.` : lead;
 }
 

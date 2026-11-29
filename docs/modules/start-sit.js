@@ -2,6 +2,12 @@ import { chooseBestLineup } from "./lineup.js";
 import { weeklyPlayer, weeklyScoring, weeklyUnavailable } from "./weekly-slate.js";
 
 const NON_STARTERS = new Set(["BN", "BENCH", "IR", "TAXI", "RES", "RESERVE", "PUP", "NA", "INJURED_RESERVE"]);
+// Use the same two-point margin for starter changes and bench comparisons.
+export function isCloseProjection(gap) {
+  const hundredths = Math.round(gap * 100);
+  return hundredths >= 0 && hundredths <= 200;
+}
+
 const playerId = (value) => value && String(value) !== "0" ? String(value) : null;
 
 function projectedWorkload(stats) {
@@ -149,7 +155,7 @@ export function buildStartSitModel({ league, roster, players, slate, canFill, no
     const backup = seat.alternatives[0];
     if (!backup || !seat.suggested) continue;
     const gap = Math.round((seat.suggested.points - backup.points) * 100) / 100;
-    if (gap >= 0 && gap <= 2) closeCalls.push({ seat, bench: backup, gap });
+    if (isCloseProjection(gap)) closeCalls.push({ seat, bench: backup, gap });
   }
   closeCalls.sort((a, b) => a.gap - b.gap);
   return {

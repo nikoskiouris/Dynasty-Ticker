@@ -185,7 +185,7 @@ export function shareSummary(decoded, payload, playerNames = {}, directory = pay
   const summary = {
     format: decoded.format,
     formatLabel: bundle.sourceScale === 100
-      ? "12-team Superflex PPR dynasty · 0–100 values"
+      ? "12-team Superflex PPR dynasty · 0–100 per asset"
       : "12-team Superflex PPR dynasty · historical prices ÷ 100",
     valueScale: 100,
     sourceValueScale: bundle.sourceScale,
@@ -248,7 +248,7 @@ export function shareMessage(decoded, current, archive) {
   return `${date}${cardVerdict(summary).line}. Check it on Dynasty Ticker.`;
 }
 
-// "Fewer, better pieces +7,413" on the side that gets the extra.
+// Label the credited amount on the side that received it.
 export function creditLine(summary) {
   if (!summary?.credit?.amount) return "";
   return `${FEWER_BETTER_LABEL} +${formatCount(summary.credit.amount)}`;

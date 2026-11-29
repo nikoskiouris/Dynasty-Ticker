@@ -6,9 +6,9 @@ Dynasty Ticker helps a dynasty manager answer three connected questions:
 
 1. **What is this player worth?** Player Rankings (`/players`) and the player page (`/player/<id>`).
 2. **Is this offer fair, and what is the tradeoff?** Trade Calculator (`/trade`), including the talk box that reads a typed trade, and shared trade links (`/t/<code>`).
-3. **Does this move help my team and my window?** League History for a connected Sleeper league (`/l/<id>`: hub, Standings, My Team, Recent Trades, Historical Data). Trade Calculator is never team-specific (owner rule, Nov 19, 2026): with or without a league it shows Team 1 / Team 2, no league header, team browse, ownership or Team impact.
+3. **Does this move help my team and my window?** My Leagues opens a connected Sleeper league (`/l/<id>`) with Lineup, Standings, Trades and History above the League Almanac. Trade Calculator is never team-specific (owner rule, Nov 19, 2026): with or without a league it shows Team 1 / Team 2, no league header, team browse, ownership or Team impact.
 
-Home opens Player Rankings. The shared header links to Player Rankings, Trade Calculator and League History. Player Rankings and Trade Calculator must work without a league. Connecting Sleeper adds league context to League History and Player Rankings. It must never reset that task. A good visit ends with: "I understand the answer, why I should trust it, and what I can do next."
+Home opens Player Rankings. The shared header links to Player Rankings, Trade Calculator and My Leagues. Player Rankings and Trade Calculator must work without a league. Connecting Sleeper adds league context to My Leagues and Player Rankings. It must never reset that task. A good visit ends with: "I understand the answer, why I should trust it, and what I can do next."
 
 Trustworthy numbers and useful league context are the product. More features or more elaborate formulas do not prove it.
 
@@ -27,7 +27,7 @@ Explicit current instructions from the owner win. If one conflicts with an older
 What follows from that:
 
 - **One value system (owner rule, Nov 13, 2026).** The site is optimized for 12-team Superflex PPR dynasty, and that is the only value system. No 1QB, other league sizes, TE premium or other scoring toggles, or alternate value modes (done in `tickets/done/044-*`). A connected league of any other shape still loads; its pages say once that values are built for 12-team Superflex PPR. Old 1QB share links open on today's Superflex prices with a note.
-- **One price.** Publish one versioned 12-team Superflex full-PPR dynasty value per supported asset in `docs/data/player_values.json`. The clean rebuild requested November 28, 2026 uses player production, future outlook and format-specific external market evidence. Rankings, player pages, the calculator, League History and share cards use that snapshot. Keep historical prices available for dated trade links.
+- **One price.** Publish one versioned 12-team Superflex full-PPR dynasty value per supported asset in `docs/data/player_values.json`. The clean rebuild requested November 28, 2026 uses player production, future outlook and format-specific external market evidence. Rankings, player pages, the calculator, My Leagues and share cards use that snapshot. Keep historical prices available for dated trade links.
 - **Source names.** Name Sleeper for projections and league data. Historical rankings source names stay in `player-values/`. The calculator’s fewer, better pieces adjustment can change a trade verdict while keeping each listed value the same.
 - **Three questions stay separate:** the market price, whether it fits my team, and why the other manager would say yes.
 - **Never erase work.** League loads, team switches, a typed new trade, and Clear keep or restore the trade draft (`state.valueCalc`): Restore draft brings back what was replaced, and the talk box's "undo" steps back through its own changes but never past a manual edit. "Open in Trade Calculator" from Recent Trades opens a new tab so the draft stays. An ownership mismatch is explained, not "fixed" by swapping players.

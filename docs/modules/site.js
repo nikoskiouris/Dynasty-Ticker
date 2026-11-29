@@ -12,11 +12,15 @@ export const CONTACT_URL = `${REPO_URL}/issues`;
 export const OG_IMAGE_URL = `${SITE_URL}og-image.jpg`;
 export const STORAGE_NOTICE_KEY = "dynasty_ticker_storage_notice";
 
-export const DEFAULT_TITLE = "Dynasty Ticker — Trade Calculator, Player Rankings & League History";
+export const DEFAULT_TITLE = "Dynasty Ticker — Trade Calculator, Player Rankings & My Leagues";
 export const DEFAULT_DESCRIPTION =
-  "Trade Calculator, Player Rankings and Sleeper League History. Values optimized for 12-team Superflex PPR dynasty.";
+  "Trade Calculator, Player Rankings and tools for your Sleeper league. Values optimized for 12-team Superflex PPR dynasty.";
 
 export const PAGE_META = {
+  leagues: {
+    title: PAGE_LABELS.leagues,
+    description: "Find your Sleeper league by username or league ID to check lineups, standings, trades and history.",
+  },
   league: {
     title: PAGE_LABELS.league,
     description: "Your Sleeper league at a glance: standings, your team, trade history and all-time history.",
@@ -30,13 +34,12 @@ export const PAGE_META = {
 const ROOM_DESCRIPTIONS = {
   league: {
     standings: "Standings, all-play luck and playoff odds from your Sleeper matchups.",
-    team: "Your roster's value, position ranks and draft picks.",
+    team: "Weekly Start/Sit recommendations, roster values, position ranks and draft picks.",
     trades: "Every completed trade in your league, graded on today's values.",
     history: "All-time standings, champions, records, rivalries and awards.",
   },
   trades: {
-    calculator: "You give and you get. Same verdict with or without a league. A league adds roster picks and team impact.",
-    find: "1-for-1 and 2-for-1 ideas from team needs. Review trade opens the calculator.",
+    calculator: "Enter both sides of an offer to compare dynasty values and see which side could add a player or pick.",
   },
 };
 
