@@ -28,6 +28,10 @@ Rankings, player pages, Trade Calculator, My Leagues and share cards read one **
 
 The calculator compares listed values and can give a small roster-space credit to the side receiving the best asset. When the other side receives more value in supporting pieces, the credit is 10% of the smaller of the best-asset gap and the supporting-pieces gap. For example, 80 versus 50 + 30 gets a 3-point credit on the 80 side. This is a trade comparison heuristic. Each asset retains its listed value.
 
+**Comparable trades** under the verdict come from a separate daily sample of completed two-team Sleeper deals in the past 60 days. The collector checks league format, both packages and reciprocal transfers. It excludes trades involving FAAB. Picks are recorded by year and round. The calculator matches assets across both sides and uses current DT prices to screen substitutions. These trades never set player prices. Rebuild the sample with `python3 scripts/refresh_trade_receipts.py`. [Collection](scripts/refresh_trade_receipts.py) · [Matching](docs/modules/trade-receipts.js)
+
+On a connected league's home screen, **Find offers for** checks a selected player's potential partners against positional need and owned assets. Each suggested package opens in a new calculator tab.
+
 Run `python3 player-values/build_trade_values.py` to refresh the board and `python3 scripts/check_market_files.py --fail-on-age` to check the generated file. The [model notes](player-values/README.md) document the inputs, weights, assumptions and historical checks.
 
 The daily refresh (`.github/workflows/refresh-player-values.yml`) commits the new snapshot to `develop` and publishes the checked files to the `market-data-football` Netlify Blobs store. The football model reads only the new store. The earlier model used a separate store named `market-data`. The live site serves the newest board for its deployed model. The repository variable `MARKET_PUBLISH=off` stops daily board publishing.

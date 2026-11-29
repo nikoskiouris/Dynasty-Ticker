@@ -3150,6 +3150,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
     state.excludedOutgoingAssetIds.clear();
     state.customParticipantRosterIds = [];
     state.tradedPicks = [];
+    state.tradedPicksLoaded = false;
     state.currentDraftContext = null;
     state.draftedPickByKey = new Map();
     state.trendingAdds = [];

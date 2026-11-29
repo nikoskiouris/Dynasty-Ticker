@@ -16,11 +16,12 @@ export function tradeFairness(verdict, { ready = true, team1 = "Team 1", team2 =
 export function tradeValueExplanation(model, give, get) {
   const describe = (rows, side) => {
     const sorted = [...rows].sort((a, b) => b.value - a.value);
-    const parts = sorted.slice(0, 2).map(row => `${row.name} (${formatNumber(row.value)})`);
-    const rest = sorted.slice(2);
+    const shown = sorted.length <= 3 ? sorted.length : 2;
+    const parts = sorted.slice(0, shown).map(row => `${row.name} (${formatNumber(row.value)})`);
+    const rest = sorted.slice(shown);
     if (rest.length) {
       const total = roundPrice(rest.reduce((sum, row) => sum + row.value, 0));
-      parts.push(`${rest.length} other ${rest.length === 1 ? "asset" : "assets"} (${formatNumber(total)})`);
+      parts.push(`${rest.length} other assets (${formatNumber(total)})`);
     }
     if (model.adjustment?.side === side) parts.push(`${formatNumber(model.adjustment.amount)} roster-space credit`);
     return parts.join(" + ");

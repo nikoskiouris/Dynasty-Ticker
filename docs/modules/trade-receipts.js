@@ -89,7 +89,7 @@ function differenceNote(diffs, assetName) {
   const changed = diffs.filter(side => !exact(side));
   const list = ids => ids.map(assetName).join(" + ");
   if (!changed.length) return diffs.some(side => side.shared.some(id => !isPlayer(id)))
-    ? "Same players and pick rounds." : "Same players on both sides.";
+    ? "Matches by player, pick year and round." : "Same players on both sides.";
   if (changed.length === 2) return `In both deals: ${list(diffs.flatMap(side => side.shared))}.`;
   const { added, missing } = changed[0];
   if (!added.length) return `This deal left out ${list(missing)}.`;
@@ -114,12 +114,12 @@ function renderSample(sample, offer, { nameMap, values }, players) {
   const date = dateFormat.format(new Date(sample.asOf));
   const picks = matches.some(match => match.sides.some(side => side.some(id => !isPlayer(id))));
   const rows = matches.map(match => receiptRow(match, assetName));
+  const note = [rows.length === 1 && "One close match.", picks && "Pick slots unreported."].filter(Boolean).join(" ");
   return `<h3>Comparable trades</h3>
-    <p class="receipt-source">Sleeper · 12-team Superflex PPR · Sample through ${date}</p>
+    <p class="receipt-source">Sleeper · 12-team Superflex PPR · Through ${date}</p>
     ${!rows.length ? '<p class="receipt-empty">No close matches in the past 60 days.</p>' : rows[0]}
-    ${rows.length === 1 ? '<p class="receipt-note">Only one close match in this sample.</p>' : ""}
     ${rows.length > 1 ? `<details><summary>${rows.length - 1} more ${rows.length === 2 ? "trade" : "trades"}</summary>${rows.slice(1).join("")}</details>` : ""}
-    ${picks ? '<p class="receipt-note">Pick slots were unreported.</p>' : ""}`;
+    ${note ? `<p class="receipt-note">${note}</p>` : ""}`;
 }
 
 function loadSample() {
