@@ -901,7 +901,8 @@ export function parseTradeTalk(message, ctx = {}) {
 // where Enter in the search box puts one: plan.defaultSide, Team 1 receives
 // unless the visitor switched the search to the other team.
 export function applyTradeTalk(draft, plan) {
-  let next = draft || emptyValueCalcState();
+  const original = draft || emptyValueCalcState();
+  let next = original;
   const added = [];
   const skipped = [];
   const removed = [];
@@ -909,7 +910,7 @@ export function applyTradeTalk(draft, plan) {
   if (plan.intent === "flip") return { draft: swapValueCalcSides(next), added, skipped, removed };
   // Stage the entire edit. A miss, unresolved choice or repeated player in
   // a new offer must never commit only the pieces we happened to understand.
-  const hold = (issue = "") => ({ draft, added: [], skipped: [], removed: [], held: true, issue });
+  const hold = (issue = "") => ({ draft: original, added: [], skipped: [], removed: [], held: true, issue });
   if (plan.intent === "packages") return hold(`Build checks a specific offer. Enter both sides, like “${TRADE_EXAMPLE}”.`);
   if (plan.misses.length || plan.asks.length) return hold();
   if (plan.intent === "trade" && !["left", "right"].every(side => plan.adds.some(add => add.side === side))) {
