@@ -15,6 +15,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
+from inseason import empirical_pace
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "docs" / "data"
 SLEEPER = "https://api.sleeper.app/v1"
@@ -69,7 +71,7 @@ def points_and_games(row):
     return (0 if points is None and games and games > 0 else points), games
 
 
-def team_schedule(rows, season, active_week, stamp):
+def team_schedule(rows, season, active_week, stamp, dated_games=None):
     """Split regular-season games into final, started, and still usable at retrieval."""
     teams = {}
     eastern = ZoneInfo("America/New_York")
@@ -79,9 +81,13 @@ def team_schedule(rows, season, active_week, stamp):
         week = int(row["week"])
         if row["home_score"] != "" and row["away_score"] != "":
             state = "final"
-        elif row["gametime"]:
+        elif row["gameday"] and row["gametime"]:
             kickoff = datetime.fromisoformat(row["gameday"] + "T" + row["gametime"]).replace(tzinfo=eastern)
             state = "upcoming" if kickoff > stamp else "started"
+            if (dated_games is not None and state == "upcoming" and row.get("game_id")
+                    and row["home_score"] == "" and row["away_score"] == ""):
+                dated_games.append((kickoff.astimezone(timezone.utc), row["game_id"], week,
+                                    row["home_team"], row["away_team"]))
         else:
             # TBD kickoffs are safe for later weeks. Don't assume an
             # undated game in the active slate is still available.
@@ -204,7 +210,39 @@ def game_evidence(player_id, team, pos, schedule, weekly, week):
     }
 
 
-def collect():
+def forecast_snapshot(inputs, dated_games, weekly, captured_at):
+    """Attach the actual captured weekly inputs to dated games still ahead of collection."""
+    _, forecasts, starters = weekly
+    by_team = {}
+    for pid, row in sorted(inputs["players"].items()):
+        pace = empirical_pace(row, inputs["week"])
+        by_team.setdefault(row["team"], []).append((pid, row, pace))
+    games = []
+    for kickoff, game_id, week, home, away in sorted(dated_games):
+        if kickoff <= captured_at:
+            continue
+        home = "LAR" if home == "LA" else home
+        away = "LAR" if away == "LA" else away
+        feed = forecasts.get(week, {})
+        players = []
+        for team in (home, away):
+            for pid, row, pace in by_team.get(team, []):
+                if week == inputs["week"] and row["injury_status"] == "Out":
+                    continue
+                direct = number(feed.get(pid, {}).get("pts_ppr"))
+                players.append({"playerId": pid, "team": team, "position": row["pos"],
+                                "injuryStatus": row["injury_status"], "sleeperPpr": direct,
+                                "empiricalPpr": pace, "backupQB": direct is None and row["pos"] == "QB"
+                                and team in starters.get(week, set())})
+        source = "thisWeek" if week == inputs["week"] else f"forecastWeek{week}"
+        games.append({"gameId": game_id, "week": week, "kickoff": kickoff.isoformat(),
+                      "home": home, "away": away, "forecastSource": inputs["sources"].get(source),
+                      "players": players})
+    return {"schemaVersion": 1, "season": inputs["season"], "activeWeek": inputs["week"],
+            "boardAsOf": inputs["asOf"], "capturedAt": captured_at.isoformat(), "games": games}
+
+
+def collect(*, include_forecasts=False):
     stamp = datetime.now(timezone.utc).replace(microsecond=0)
     state = fetch(f"{SLEEPER}/state/nfl")
     season, stage = int(state["season"]), state["season_type"]
@@ -239,10 +277,11 @@ def collect():
     # Preseason before schedule release still has 17 games per team. Opening
     # week and later require a schedule so a completed game cannot be resold.
     schedule, weekly = None, ({}, {}, {})
+    dated_games = [] if include_forecasts and week else None
     through_week = 0
     actual_source = "Regular season has not started"
     if week or season_ended:
-        schedule = team_schedule(fetch(SCHEDULE, csv_format=True), season, season_week, stamp)
+        schedule = team_schedule(fetch(SCHEDULE, csv_format=True), season, season_week, stamp, dated_games)
         urls["schedule"] = SCHEDULE
         unfinished = [w for club in schedule.values() for state in ("started", "upcoming") for w in club[state]]
         through_week = min(unfinished, default=19) - 1
@@ -303,8 +342,11 @@ def collect():
     # Match upcomingDraftSeason() in the published rankings and trade picker.
     first_pick_year = stamp.year + int((stamp.month, stamp.day) >= (4, 26))
     urls["draftCapital"] = "https://github.com/nflverse/nflverse-data/releases/tag/draft_picks"
-    return {
+    inputs = {
         "asOf": stamp.isoformat(), "season": season, "week": week, "seasonWeek": season_week, "throughWeek": through_week, "actualSource": actual_source,
         "sources": urls, "draftClasses": draft.get("seasons", []), "players": model_rows,
         "firstPickYear": max(first_pick_year, season + int(bool(week) or season_ended)),
-    }, {"source": "sleeper", "generatedAt": stamp.isoformat(), "fields": SLIM_FIELDS, "players": slim}
+    }
+    if dated_games is not None:
+        inputs["forecastArchive"] = forecast_snapshot(inputs, dated_games, weekly, datetime.now(timezone.utc))
+    return inputs, {"source": "sleeper", "generatedAt": stamp.isoformat(), "fields": SLIM_FIELDS, "players": slim}
