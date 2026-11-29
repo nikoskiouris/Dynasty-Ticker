@@ -143,38 +143,8 @@
 #calculator-shell .trade-adjustment { padding: 3px 0 7px; color: var(--muted); font-size: 14px; }
 #calculator-shell .trade-total { border-top: 1px solid var(--line); padding: 7px 0; font-size: 15px; font-weight: 600; }
 #calculator-shell .trade-total strong { font: inherit; }
-#calculator-shell .calc-verdict { margin: 0; }
-#calculator-shell .calc-summary {
-  display: block;
-  margin: 0;
-  padding: 9px 0 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-#calculator-shell .trade-fairness { padding: 0; }
-#calculator-shell .trade-fairness-sentence { margin: 0; font: 450 15px/1.5 var(--font-ui); text-align: left; }
-#calculator-shell .trade-fairness-sentence strong { color: var(--green); font-weight: 700; }
-#calculator-shell .calc-value-drivers { margin: 5px 0; font: 400 14px/1.5 var(--font-ui); }
 #calculator-shell .pick-slot-control { display: inline-flex; align-items: center; gap: 7px; margin: 3px 12px 3px 0; font: 550 13px/1.4 var(--font-ui); }
 #calculator-shell .pick-slot-control select { width: auto; min-height: 36px; padding: 3px 8px; }
-#calculator-shell .calc-subline { margin: 4px 0 0; }
-#calculator-shell .verdict-info-toggle {
-  position: relative;
-  width: auto;
-  height: auto;
-  min-height: 30px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--green);
-  font: 600 14px/1.4 var(--font-ui);
-}
-#calculator-shell .trade-disclosure-arrow { font-size: 20px; }
-#calculator-shell .verdict-info-toggle[aria-expanded="true"] .trade-disclosure-arrow { transform: rotate(90deg); }
-#calculator-shell .verdict-fine-print { margin: 4px 0 0; padding: 2px 0; }
 #calculator-shell .trade-fairness-track { margin: 15px 25px 12px; border-color: var(--line-strong); }
 #calculator-shell .trade-fairness-marker { z-index: 1; background: var(--green); }
 #calculator-shell .trade-fairness-stop {
@@ -249,14 +219,7 @@
 .advice-forecasts small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .advice-forecasts + p { margin-top: 8px; }
 
-#calculator-shell .trade-receipts {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--panel);
-}
 #calculator-shell .trade-receipts:empty { display: none; }
-.trade-receipts h3 { margin: 0; font: 650 16px/1.4 var(--font-ui); }
 .trade-receipts p { margin: 0; }
 .trade-receipts :is(.receipt-source, .receipt-note, .receipt-date) { font-size: 13px; line-height: 1.45; }
 .trade-receipts :is(.receipt-source, .receipt-note) { color: var(--muted); }
@@ -265,13 +228,6 @@
 .trade-receipts .receipt-row strong { font-weight: 600; }
 .trade-receipts .receipt-date { display: inline-block; color: var(--green); }
 .trade-receipts .receipt-empty { font-size: 14px; }
-.trade-receipts summary { width: fit-content; padding: 4px 0; cursor: pointer; color: var(--green); font-size: 14px; }
-
-#calculator-shell[data-shared-view="1"] .trade-receipts {
-  padding: 0;
-  border: 0;
-  background: none;
-}
 .receipt-disclosure .receipt-count { margin-left: auto; color: var(--muted); font: 500 13px/1.4 var(--font-ui); }
 .trade-receipts .receipt-evidence { margin-bottom: 8px; }
 
@@ -285,7 +241,8 @@
   letter-spacing: .055em;
   text-transform: uppercase;
 }
-.shared-glance-head h1 {
+.shared-glance-head h1,
+#calculator-shell .editor-verdict h3 {
   margin: 0;
   color: var(--text);
   font: 700 clamp(28px, 5vw, 38px)/1.12 var(--font-ui);
@@ -293,6 +250,9 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+#calculator-shell .editor-verdict:has(h3) { display: grid; gap: 5px; padding-top: 10px; border-top: 1px solid var(--line); }
+#calculator-shell .editor-verdict h3 { font-size: clamp(23px, 4vw, 30px); }
+#calculator-shell .editor-details[hidden] { display: none; }
 .shared-format { margin: 0; color: var(--muted); font: 450 13px/1.4 var(--font-ui); }
 .shared-packages {
   display: grid;

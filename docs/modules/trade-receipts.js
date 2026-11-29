@@ -108,11 +108,7 @@ function receiptRow(match, assetName) {
     <p class="receipt-note">${escapeHtml(differenceNote(diffs, assetName))}</p></article>`;
 }
 
-function showReceipts(host, shared, status, body) {
-  if (!shared) {
-    host.innerHTML = `<h3>Comparable trades</h3>${body}`;
-    return;
-  }
+function showReceipts(host, status, body) {
   // Keep the same summary while the request settles, including focus and open state.
   if (!host.querySelector(".receipt-disclosure")) {
     host.innerHTML = `<details class="receipt-disclosure"><summary>Comparable trades <span class="receipt-count"></span></summary>
@@ -122,7 +118,7 @@ function showReceipts(host, shared, status, body) {
   host.querySelector(".receipt-evidence").innerHTML = body;
 }
 
-function showSample(host, shared, sample, offer, { nameMap, values }, players) {
+function showSample(host, sample, offer, { nameMap, values }, players) {
   const assetName = id => isPlayer(id) ? nameMap[`player:${id}`] : formatGenericPickAssetLabel(id);
   const matches = recentMatches(sample, offer, players, assetName, values);
   const shown = matches.slice(0, 3);
@@ -130,16 +126,10 @@ function showSample(host, shared, sample, offer, { nameMap, values }, players) {
   const picks = shown.some(match => match.sides.some(side => side.some(id => !isPlayer(id))));
   const rows = shown.map(match => receiptRow(match, assetName));
   const count = !matches.length ? "No matches" : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`;
-  const note = [!shared && rows.length === 1 && "One close match.", picks && "Pick slots unreported."].filter(Boolean).join(" ");
-  let evidence = '<p class="receipt-empty">No close matches in the past 60 days.</p>';
-  if (rows.length && shared) {
-    evidence = rows.join("");
-  } else if (rows.length) {
-    evidence = rows[0];
-    if (rows.length > 1) evidence += `<details><summary>${rows.length - 1} more ${rows.length === 2 ? "trade" : "trades"}</summary>${rows.slice(1).join("")}</details>`;
-  }
-  showReceipts(host, shared, count, `<p class="receipt-source">Sleeper · 12-team Superflex PPR · Through ${date}</p>
-    ${shared && matches.length > shown.length ? '<p class="receipt-note">Three closest matches shown.</p>' : ""}
+  const note = picks ? "Pick slots unreported." : "";
+  const evidence = rows.length ? rows.join("") : '<p class="receipt-empty">No close matches in the past 60 days.</p>';
+  showReceipts(host, count, `<p class="receipt-source">Sleeper · 12-team Superflex PPR · Through ${date}</p>
+    ${matches.length > shown.length ? '<p class="receipt-note">Three closest matches shown.</p>' : ""}
     ${evidence}${note ? `<p class="receipt-note">${note}</p>` : ""}`);
 }
 
@@ -165,14 +155,13 @@ export async function updateTradeReceipts(host, view, players) {
     host.replaceChildren();
     return;
   }
-  const shared = Boolean(host.closest('[data-shared-view="1"]'));
-  showReceipts(host, shared, "Loading…", '<p class="receipt-source" role="status">Loading trades…</p>');
+  showReceipts(host, "Loading…", '<p class="receipt-source" role="status">Loading trades…</p>');
   try {
     const sample = await loadSample();
-    if (host.isConnected && rendered.get(host) === key) showSample(host, shared, sample, offer, view.basis, players);
+    if (host.isConnected && rendered.get(host) === key) showSample(host, sample, offer, view.basis, players);
   } catch {
     if (!host.isConnected || rendered.get(host) !== key) return;
-    showReceipts(host, shared, "Unavailable", '<p class="receipt-empty">Trade sample unavailable. <button type="button" class="link-btn">Try again</button></p>');
+    showReceipts(host, "Unavailable", '<p class="receipt-empty">Trade sample unavailable. <button type="button" class="link-btn">Try again</button></p>');
     host.querySelector("button").addEventListener("click", () => {
       rendered.delete(host);
       void updateTradeReceipts(host, view, players);

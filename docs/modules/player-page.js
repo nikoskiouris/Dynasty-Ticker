@@ -40,7 +40,7 @@ function renderValueFactors(model, priceModel) {
   ].join("");
   const rate = priceModel?.ratingReference?.pprPerPoint;
   const scale = Number.isFinite(rate) ? ` One value point represents ${formatNumber(rate)} discounted PPR points above replacement, up to a value of 100.` : "";
-  return `<p>The model estimates points above a replacement starter through the next two seasons.${escapeHtml(scale)} <a href="/terms#values-and-odds">Data sources and methodology</a></p>
+  return `<p>The model estimates points above a replacement starter through the next two seasons.${escapeHtml(scale)} <a href="https://github.com/nikoskiouris/Dynasty-Ticker/tree/develop/player-values">Data sources and methodology</a></p>
     ${breakdown ? `<h3>Points toward value</h3><dl class="player-detail-facts">${breakdown}</dl>` : ""}
     ${Number.isFinite(model.footballSurplus) ? `<dl class="player-detail-facts">${fact("Discounted PPR points above replacement", points(model.footballSurplus))}</dl>` : ""}`;
 }
