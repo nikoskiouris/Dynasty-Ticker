@@ -124,10 +124,12 @@ export function decodeTradeShare(code) {
   return { format, give, get, stamp, legacyFormat: text[1] === "q" };
 }
 
-export function sharedSideTitle(items) {
+export function sharedSideTitle(items, visible = 1) {
   const names = items.map(item => item.name).filter(Boolean);
   if (!names.length) return "nothing";
-  return names.length === 1 ? names[0] : `${names[0]} + ${names.length - 1} more`;
+  const shown = names.slice(0, visible);
+  if (shown.length < names.length) shown.push(`${names.length - shown.length} more`);
+  return shown.join(" + ");
 }
 
 export function sharePath(code) {

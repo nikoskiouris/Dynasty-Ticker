@@ -643,7 +643,7 @@ export function parseTradeTalk(message, ctx = {}) {
   if (/^(?:clear|reset|start over|new trade|empty)(?: it| the trade| everything| all| both sides)?$/.test(body)) return finish(blankPlan("clear"));
   if (/^(?:flip|swap|switch|reverse)(?: it| the trade| sides| the sides| them)?$/.test(body)) return finish(blankPlan("flip"));
 
-  if (/\bpackages?\s+(?:for|around|with)\b/.test(body)) return finish(blankPlan("packages"));
+  if (/\bpackages?\s+(?:for|around|with)\b|^(?:find|show|suggest)(?: me)? (?:an? |some )?offers? for\b/.test(body)) return finish(blankPlan("packages"));
   if (/\b(?:and|plus)(?:$|\s+(?:for|in exchange for|in return for)\b)/.test(body)) {
     const plan = blankPlan("trade");
     plan.misses.push({ text: "another asset", reason: "Finish the list after the plus sign or “and”." });
@@ -911,7 +911,7 @@ export function applyTradeTalk(draft, plan) {
   // Stage the entire edit. A miss, unresolved choice or repeated player in
   // a new offer must never commit only the pieces we happened to understand.
   const hold = (issue = "") => ({ draft: original, added: [], skipped: [], removed: [], held: true, issue });
-  if (plan.intent === "packages") return hold(`Build checks a specific offer. Enter both sides, like “${TRADE_EXAMPLE}”.`);
+  if (plan.intent === "packages") return hold("Offer suggestions aren’t available yet. To check an offer you already have, enter the players or picks on each side.");
   if (plan.misses.length || plan.asks.length) return hold();
   if (plan.intent === "trade" && !["left", "right"].every(side => plan.adds.some(add => add.side === side))) {
     return hold("Enter at least one player or pick on each side.");

@@ -283,3 +283,30 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 #ranks-section [data-player-connect-slot]:not(:empty) { border-top: 1px solid var(--board-rule); padding-top: 12px; margin-top: 14px; }
 #ranks-section .player-connect { max-width: 440px; }
 #ranks-section .player-connect input { border: 1px solid var(--board-rule); box-shadow: none; }
+
+#rank-asset-dialog {
+  width: min(26rem, calc(100% - 2rem));
+  max-height: 85vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--board-rule);
+  border-radius: 10px;
+  background: white;
+  color: var(--board-ink);
+}
+#rank-asset-dialog::backdrop { background: rgb(17 30 23 / 48%); }
+#rank-asset-dialog h2 { margin: 0; font-size: 21px; }
+#rank-asset-dialog p { margin: 10px 0 16px; }
+#rank-asset-dialog form { margin: 14px 0 0; }
+#rank-asset-dialog button { min-height: 44px; }
+#rank-asset-dialog .rank-side-choices { display: grid; gap: 8px; margin-top: 16px; }
+#rank-asset-dialog .rank-side-choice {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #f0f5ee;
+  color: var(--board-green);
+  border: 1px solid var(--board-rule);
+}
+#rank-asset-dialog .rank-side-choice small { display: block; color: var(--board-muted); font-weight: 400; }
