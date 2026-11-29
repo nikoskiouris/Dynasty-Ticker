@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "snapshots": [
+    {
+      "asOf": "2026-09-28T21:49:04+00:00",
+      "stamp": "202609282149",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "056387d464f632a98f8ceb25706dc0578285e7c444503129f6ed48f0b4383f1d"
+    },
+    {
+      "asOf": "2026-10-14T19:17:17+00:00",
+      "stamp": "202610141917",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "89cd076b38bf8831794df932a425cb5879a46c9cafdfae32041b7f57402b4964"
+    },
+    {
+      "asOf": "2026-10-28T20:53:46+00:00",
+      "stamp": "202610282053",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "a72ffd33238e800c65b7059e38627101bf5842b6a78b7a469e89e754ef5a8e41"
+    },
+    {
+      "asOf": "2026-11-03T21:26:47+00:00",
+      "stamp": "202611032126",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "b21b3b2f41aee37d8306a59c05a7878cd75325e0868e9eb4e7b1304e93ec893d"
+    },
+    {
+      "asOf": "2026-11-04T18:41:43+00:00",
+      "stamp": "202611041841",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "79298dfde586d12b80bd3b71c293a77c533d37b61cc62de1ad63a9b0ddf0db02"
+    },
+    {
+      "asOf": "2026-11-05T18:50:05+00:00",
+      "stamp": "202611051850",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "bac0f98fbf44acb87a9fdd0eac1c148c586e3b51255d0d8023ebdb6fecc92f0e"
+    },
+    {
+      "asOf": "2026-11-06T18:05:13+00:00",
+      "stamp": "202611061805",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "27e16f7245c1701fc4a8023eeec18082419949cb4aaca5852f7341a9876bd50f"
+    },
+    {
+      "asOf": "2026-11-07T16:53:47+00:00",
+      "stamp": "202611071653",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "56b0d2619332df8721df220660022bc3e7c313610f6472993bf568c013ebac60"
+    },
+    {
+      "asOf": "2026-11-08T17:07:32+00:00",
+      "stamp": "202611081707",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "fa8caae3b4c405d1e6e089f19c9990edd54a7083a1686897af3f5bffa39cb1b9"
+    },
+    {
+      "asOf": "2026-11-09T21:28:30+00:00",
+      "stamp": "202611092128",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "dc854bda4949b72f2c1aa10a2963f0e8fb2f5927d7cb07b3f388c21f25195324"
+    },
+    {
+      "asOf": "2026-11-10T18:42:27+00:00",
+      "stamp": "202611101842",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "ea7e6349f0e06288d24879d48f6ede54245014d572e0907d4b3036fc23ab812c"
+    },
+    {
+      "asOf": "2026-11-11T18:44:25+00:00",
+      "stamp": "202611111844",
+      "modelVersion": "football-forecast-v1",
+      "valueScale": 10000,
+      "sha256": "934986ddd4f14201472702a53aadf089f9bb587dd8da5dffd10c0f81171ae088"
+    },
+    {
+      "asOf": "2026-11-12T18:25:15+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611121825",
+      "valueScale": 10000,
+      "sha256": "4d84fa6d683bebb60d12fd0da64c27a288aa8bf97a0997e720984ebcc44317a2"
+    },
+    {
+      "asOf": "2026-11-12T18:59:08+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611121859",
+      "valueScale": 10000,
+      "sha256": "21bf8efdc975600cc25ea1fdc3c24e34b341b853a849c22a807323f52e24ba63"
+    },
+    {
+      "asOf": "2026-11-13T18:35:24+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611131835",
+      "valueScale": 10000,
+      "sha256": "191c1a703e9eb27ece7944ac818d9e844f49eac8d0c55edf4bd6ec31e6d2cc54"
+    },
+    {
+      "asOf": "2026-11-14T17:13:05+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611141713",
+      "valueScale": 10000,
+      "sha256": "41e665a6a2cffb54c394f2ab68c6466a5332d0b21eae33fac45ecd9b8cc53632"
+    },
+    {
+      "asOf": "2026-11-15T17:48:58+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611151748",
+      "valueScale": 10000,
+      "sha256": "e35b1db7cf0c30df405697ca8b97f4730abc7a2083447d44aa880fad481fa34b"
+    },
+    {
+      "asOf": "2026-11-16T21:06:05+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611162106",
+      "valueScale": 10000,
+      "sha256": "4950909fe6529ea1ebfcab3f2d6b3ff805385370b4725ca02dc789f7f8fbd915"
+    },
+    {
+      "asOf": "2026-11-17T19:54:36+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611171954",
+      "valueScale": 10000,
+      "sha256": "44393faf0b2c346304252090fd95c4951aec4241cb4c5a113b4b181cad457801"
+    },
+    {
+      "asOf": "2026-11-18T19:25:55+00:00",
+      "modelVersion": "football-forecast-v2",
+      "stamp": "202611181925",
+      "valueScale": 10000,
+      "sha256": "c81d3269344e13f85284e6ac069fe8a4b73a58e6071c7fa783e58ea30be94fd2"
+    },
+    {
+      "asOf": "2026-11-25T23:19:35+00:00",
+      "modelVersion": "sleeper-trades-v1",
+      "stamp": "202611252319",
+      "valueScale": 10000,
+      "sha256": "d6acbbb0e3495e6198b7ea03fbb55460bb543fabd3ca9166398d70cf8c760c1f"
+    },
+    {
+      "asOf": "2026-11-25T23:34:05+00:00",
+      "modelVersion": "sleeper-trades-v2",
+      "stamp": "202611252334",
+      "valueScale": 10000,
+      "sha256": "f38f80aeac2cbd5da59949dd542b93b1c7badcf00f31d882acbbf3a3e6f5bbce"
+    },
+    {
+      "asOf": "2026-11-25T23:52:27+00:00",
+      "modelVersion": "sleeper-trades-v3",
+      "stamp": "202611252352",
+      "valueScale": 10000,
+      "sha256": "31f5fbda44e4b906a89429402c6b8fab9f3fcc35b0d99c6f64fc93ec6568e6ba"
+    },
+    {
+      "asOf": "2026-11-26T00:17:09+00:00",
+      "modelVersion": "sleeper-trades-v4",
+      "stamp": "202611260017",
+      "valueScale": 10000,
+      "sha256": "db3752ede6f1d26d86974c01bbd41c2b6d3e72cdcb711e7779e6fb3bcb8c81ff"
+    },
+    {
+      "asOf": "2026-11-26T20:15:20+00:00",
+      "modelVersion": "sleeper-trades-v4",
+      "stamp": "202611262015",
+      "valueScale": 10000,
+      "sha256": "1f485f6ea2a1297a17854c1776427dc5c88cdfa9adbc501687b1b93c7a699e7d"
+    },
+    {
+      "asOf": "2026-11-27T20:01:39+00:00",
+      "modelVersion": "sleeper-trades-v4",
+      "stamp": "202611272001",
+      "valueScale": 10000,
+      "sha256": "99c11f916d64e1567b0fda954c5ab05707a7c06c75646d39e32ba638b647cbad"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -19,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "docs" / "data"
 MAX_VALUE_AGE_DAYS = 21
 # The model the builder is configured to write. A snapshot from any other model is not the one the desk expects.
-MODEL_VERSION = "dynasty-sf-ppr-v5.5"
+MODEL_VERSION = "dynasty-football-v1"
 POSITIONS = {"QB", "RB", "WR", "TE"}
 
 
@@ -34,17 +35,18 @@ def nonnegative_number(value) -> bool:
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
-def valid_score_anchors(anchors) -> bool:
-    if not isinstance(anchors, list) or len(anchors) != 5:
+def valid_football_calibration(method) -> bool:
+    if not isinstance(method, dict) or method.get("method") != "football-surplus":
         return False
-    if not all(isinstance(row, dict) and nonnegative_number(row.get("score"))
-               and nonnegative_number(row.get("surplus")) for row in anchors):
+    anchors = method.get("scoreAnchors")
+    reference = method.get("ratingReference")
+    if not isinstance(anchors, list) or len(anchors) != 2 or not isinstance(reference, dict):
         return False
-    return (anchors[0]["score"] == 0 and anchors[-1]["score"] == 100
-            and all(a["score"] < b["score"] for a, b in zip(anchors, anchors[1:]))
-            and anchors[0]["surplus"] == 0
-            and all(a["surplus"] < b["surplus"]
-                    for a, b in zip(anchors, anchors[1:])))
+    ceiling = reference.get("ceilingSurplus")
+    per_point = reference.get("pprPerPoint")
+    return (nonnegative_number(ceiling) and ceiling > 0 and nonnegative_number(per_point)
+            and math.isclose(per_point * 100, ceiling)
+            and anchors == [{"score": 0, "surplus": 0}, {"score": 100, "surplus": ceiling}])
 
 
 def parse_stamp(value: str) -> datetime | None:
@@ -102,31 +104,21 @@ def check_player_values(
     meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
     if (meta.get("referenceTeams"), meta.get("scoring"), meta.get("superflex")) != (12, "full PPR", True):
         errors.append("player_values league format must be 12-team superflex full PPR")
-    price_method = meta.get("price")
-    if not isinstance(price_method, dict) or not valid_score_anchors(price_method.get("scoreAnchors")):
-        errors.append("missing or invalid surplus-to-score calibration")
-    else:
-        scores = [row["score"] for row in price_method["scoreAnchors"]]
-        reference = price_method.get("ratingReference")
-        quotes = price_method.get("marketQuoteAnchors")
-        if (price_method.get("method") != "market-quote-or-football"
-                or not nonnegative_number(price_method.get("marketWeight")) or price_method["marketWeight"] != 1
-                or not isinstance(quotes, list) or len(quotes) != 3
-                or not all(nonnegative_number(q) and q > 0 for q in quotes)
-                or not all(math.isclose(s, 95 * q / quotes[-1]) for s, q in zip(scores[1:4], quotes))
-                or not isinstance(reference, dict) or reference.get("buildingBlockScore") != scores[1]
-                or reference.get("earlyStartupScore") != scores[2] or reference.get("eliteScore") != 95
-                or reference.get("upperCurve") != "rational-above-95"):
-            errors.append("inconsistent market quote and football score references")
-    quotes = data.get("marketQuotes")
-    expected_quotes = {key for key in sf if key.startswith("pick:")}
-    expected_quotes.update(key for key, info in players.items()
-                           if isinstance(info, dict) and "market" in (info.get("coverage") or []))
-    if (not isinstance(quotes, dict) or set(quotes) != expected_quotes
-            or not all(nonnegative_number(q) and q > 0 for q in quotes.values())):
-        errors.append("raw market quotes must cover exactly the assets with market evidence")
-    if len(players) < 200 or not any(key.startswith("pick:") for key in sf):
-        errors.append("incomplete dynasty player or pick board")
+    method = meta.get("price")
+    if not valid_football_calibration(method):
+        errors.append("invalid football surplus calibration")
+    if "marketQuotes" in data or (isinstance(method, dict) and any(key.startswith("market") for key in method)):
+        errors.append("external price inputs in football value board")
+    pick_ids = {key for key in sf if key.startswith("pick:")}
+    years = [int(key.split(":")[1]) for key in pick_ids if re.match(r"^pick:20\d{2}:", key)]
+    first = min(years, default=0)
+    season = str(data.get("season"))
+    if season not in {str(first), str(first - 1)}:
+        errors.append("draft pick years do not match the board season")
+    expected_picks = {f"pick:{year}:r{rd}:{slot}" for year in range(first, first + 3)
+                      for rd in range(1, 5) for slot in ("any", "early", "mid", "late")}
+    if pick_ids != expected_picks or len(players) < 200:
+        errors.append("incomplete football player or future draft pick board")
     for asset_id, value in sf.items():
         cents = price_hundredths(value)
         if cents is None or cents == 0:
@@ -141,28 +133,18 @@ def check_player_values(
                 errors.append(f"missing player meta for {asset_id}")
                 break
             factors = info.get("factors")
-            if (not isinstance(factors, dict) or set(factors) != {"lineup", "future", "draft", "market"}
+            if (not isinstance(factors, dict) or set(factors) != {"lineup", "future", "draft"}
                     or any(price_hundredths(part) is None for part in factors.values())
                     or sum(price_hundredths(part) for part in factors.values()) != cents):
                 errors.append(f"missing or invalid attribution for {asset_id}")
                 break
-            market_share = info.get("marketShare")
-            projected = info.get("projectedSurplus")
-            has_quote = isinstance(quotes, dict) and asset_id in quotes
-            has_football = projected is not None
-            football_surplus = info.get("footballSurplus")
-            football_score = info.get("footballScore")
-            basis = "market" if has_quote else "football"
-            if (info.get("priceBasis") != basis or not nonnegative_number(market_share) or market_share != float(has_quote)
-                    or not nonnegative_number(info.get("calibratedSurplus"))
-                    or ("footballScore" not in info or "marketScore" not in info)
-                    or (has_football and not (nonnegative_number(projected) and nonnegative_number(football_surplus)
-                                              and price_hundredths(football_score) is not None))
-                    or (not has_football and (football_surplus is not None or football_score is not None))
-                    or (has_quote and (factors["market"] != value or price_hundredths(info["marketScore"]) != cents))
-                    or (not has_quote and (factors["market"] != 0 or info["marketScore"] is not None
-                                           or football_score != value))):
-                errors.append(f"invalid surplus or market evidence for {asset_id}")
+            if (info.get("priceBasis") != "football" or info.get("footballScore") != value
+                    or not nonnegative_number(info.get("projectedSurplus"))
+                    or not nonnegative_number(info.get("footballSurplus"))
+                    or info.get("calibratedSurplus") != info.get("footballSurplus")
+                    or any(key.startswith("market") for key in info)
+                    or "market" in (info.get("coverage") or [])):
+                errors.append(f"invalid football evidence for {asset_id}")
                 break
             projection = info.get("projection")
             if not isinstance(projection, dict) or "remainingPpr" not in projection:
@@ -232,6 +214,7 @@ def check_files(
     specs = (
         ("player_values.json", check_player_values),
         ("nfl_draft_picks.json", None),
+        ("nfl_players_slim.json", None),
     )
     loaded = {}
     for name, _checker in specs:
@@ -246,6 +229,15 @@ def check_files(
         )
         errors.extend(found)
         warnings.extend(warned)
+    if "nfl_players_slim.json" in loaded:
+        directory = loaded["nfl_players_slim.json"]
+        stamp = parse_stamp(directory.get("generatedAt")) if isinstance(directory, dict) else None
+        if stamp is None or directory.get("source") != "sleeper":
+            errors.append("nfl_players_slim.json is missing its Sleeper observation time")
+        elif age_days(stamp, now) < -1:
+            errors.append("nfl_players_slim.json has a future observation time")
+        elif age_days(stamp, now) > max_age_days:
+            (errors if fail_on_age else warnings).append("nfl_players_slim.json is stale")
     if "nfl_draft_picks.json" in loaded:
         found, warned = check_draft_picks(loaded["nfl_draft_picks.json"])
         errors.extend(found)

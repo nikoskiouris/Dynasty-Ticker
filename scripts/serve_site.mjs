@@ -3,6 +3,7 @@ import http from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isAssetLikePath, isSpaPath } from "../docs/modules/history-route.js";
+import { createMarketHandler, isMarketFile } from "../netlify/lib/market-data.js";
 import { createSharePageHandler } from "../netlify/lib/trade-share.js";
 import { createTradeCardHandler } from "../netlify/lib/trade-card.js";
 import { createPlayerPageHandler } from "../netlify/lib/player-share.js";
@@ -49,6 +50,7 @@ export function classifyRequest(pathname) {
   const clean = decodePath(pathname);
   if (clean == null) return { status: 400, file: null };
   if (clean.startsWith("/api/") || clean.startsWith("/.netlify/")) return { status: 404, file: fileAt("/404.html") };
+  if (isMarketFile(clean.slice(1))) return { status: 200, file: null, fn: "market" };
   // Same as netlify.toml: shared trades and their cards go to the functions.
   if (/^\/t\/[^/]+\/?$/.test(clean)) return { status: 200, file: fileAt("/index.html"), fn: "trade-page" };
   if (/^\/og\/t\/[^/]+$/.test(clean)) return { status: 200, file: null, fn: "trade-card" };
@@ -70,6 +72,7 @@ async function sendResponse(res, response) {
 export function createSiteServer(deps = {}) {
   const origin = deps.origin || `http://127.0.0.1:${port}`;
   const fns = {
+    market: createMarketHandler(),
     "trade-page": createSharePageHandler({ origin, ...deps }),
     "trade-card": createTradeCardHandler({ origin, ...deps }),
     "player-page": createPlayerPageHandler({ origin, ...deps }),

@@ -31,44 +31,18 @@ function renderProjectionInputs(projection = {}, replacement) {
 }
 
 function renderValueFactors(model, priceModel) {
-  if (model.priceBasis === "market" || model.priceBasis === "football") {
-    const hasQuote = model.priceBasis === "market";
-    const scores = [
-      fact("Trade market", hasQuote ? points(model.marketScore) : "Quote unavailable"),
-      fact("Football estimate", points(model.footballScore)),
-    ].join("");
-    const basis = hasQuote
-      ? "The market quote sets this trade price."
-      : "The football estimate sets this trade price because there is no market quote.";
-    const forecast = Number.isFinite(model.footballScore)
-      ? " The football estimate uses projected points above replacement for the rest of this season and the next two." : "";
-    return `<dl class="player-detail-facts">${scores}</dl><p>${basis}${forecast}</p>`;
-  }
-  if (!model.factors && !Number.isFinite(model.footballSurplus) && !Number.isFinite(model.marketShare)) return "";
-  const coverage = new Set(model.coverage || []);
-  const factors = [
-    ["lineup", "Rest-of-season lineup advantage", Number.isFinite(model.projection?.remainingPpr)],
-    ["future", "Future production", coverage.has("seasonProjection") || coverage.has("priorSeason") || coverage.has("currentSeason")],
-    ["draft", "Early-career draft capital", coverage.has("draftCapital") && model.experience <= 1],
-    ["market", "Trade market", coverage.has("market")],
-  ];
-  const scores = factors.map(([key, label, applies]) => {
-    const value = model.factors?.[key];
-    return applies || value > 0 ? fact(label, points(value)) : "";
-  }).join("");
-  const share = model.marketShare;
-  const discount = priceModel?.horizonDiscount;
-  const elite = priceModel?.scoreAnchors?.find(anchor => anchor.score === priceModel.ratingReference?.eliteScore);
-  const benchmark = Number.isFinite(elite?.surplus)
-    ? fact(`${formatNumber(elite.score)}-point football benchmark`, `${formatNumber(elite.surplus)} discounted PPR pts`) : "";
-  const modelRows = [
-    Number.isFinite(share) ? fact("Weights", `${formatNumber((1 - share) * 100)}% football · ${formatNumber(share * 100)}% market`) : "",
-    fact("Above replacement, rest of season + next two", Number.isFinite(model.footballSurplus) ? `${formatNumber(model.footballSurplus)} discounted PPR pts` : ""),
-    Number.isFinite(discount) ? fact("Future surplus weights", `Year 2 · ${formatNumber(discount * 100)}% / Year 3 · ${formatNumber(discount ** 2 * 100)}%`) : "",
-    benchmark,
+  if (model.priceBasis !== "football" || !Number.isFinite(model.footballScore)) return "";
+  const factors = model.factors || {};
+  const breakdown = [
+    fact("Rest-of-season production", points(factors.lineup)),
+    fact("Future production", points(factors.future)),
+    fact("Draft capital", points(factors.draft)),
   ].join("");
-  return `${scores ? `<h3>Points toward value</h3><dl class="player-detail-facts">${scores}</dl>` : ""}
-    ${modelRows ? `<h3>Model inputs</h3><dl class="player-detail-facts">${modelRows}</dl>` : ""}`.trim();
+  const rate = priceModel?.ratingReference?.pprPerPoint;
+  const scale = Number.isFinite(rate) ? ` One value point represents ${formatNumber(rate)} discounted PPR points above replacement, up to a value of 100.` : "";
+  return `<p>The model estimates points above a replacement starter through the next two seasons.${escapeHtml(scale)} <a href="/terms#values-and-odds">Data sources and methodology</a></p>
+    ${breakdown ? `<h3>Points toward value</h3><dl class="player-detail-facts">${breakdown}</dl>` : ""}
+    ${Number.isFinite(model.footballSurplus) ? `<dl class="player-detail-facts">${fact("Discounted PPR points above replacement", points(model.footballSurplus))}</dl>` : ""}`;
 }
 
 function pickComparison(row) {
@@ -89,8 +63,8 @@ export function renderPlayerPage(row, view = {}) {
   const pick = draft?.pick || model.draftPick;
   const draftLine = pick > 0 ? `${draftYear ? draftYear + " NFL draft" : "NFL draft"} · ${draft?.round ? `Round ${draft.round}, ` : ""}pick ${pick} overall` : "";
   const career = years == null ? "" : Number(years) === 0 ? "Rookie" : `${years} ${Number(years) === 1 ? "year" : "years"} of experience`;
-  const injury = String(row.injuryStatus || raw.injury_status || "").trim();
-  const bio = [row.position, row.team || "FA", Number(row.age) > 0 ? `Age ${Number(row.age).toFixed(1)}` : "", injury].filter(Boolean).join(" · ");
+  const injury = String(row.injuryStatus ?? raw.injury_status ?? "").trim();
+  const bio = [row.position, row.team || "FA", Number(row.age) > 0 ? `Age ${Number(row.age).toFixed(1)}` : ""].filter(Boolean).join(" · ");
   const trend = playerValueTrend(view.history, row.assetId, "sf");
   const priced = row.value > 0;
   const comparison = pickComparison(row);
@@ -102,7 +76,7 @@ export function renderPlayerPage(row, view = {}) {
   const owner = row.owner?.mine ? "On your team" : row.owner?.name ? `Owned by ${row.owner.name}` : view.leagueOpen ? "Unrostered in your league" : "";
   return `<article class="player-detail" data-profile-id="${escapeHtml(row.assetId)}" aria-labelledby="player-detail-name">
     <div class="player-detail-top"><button type="button" class="ghost-btn player-return" data-action="player-rankings-return"><span aria-hidden="true">←</span> Rankings</button></div>
-    <header class="player-detail-header">${renderPlayerFace(row.playerId, row.name, { size: "md" })}<div><h1 id="player-detail-name">${escapeHtml(row.name)}</h1><p>${escapeHtml(bio)}</p>${owner ? `<p class="player-detail-owner">${escapeHtml(owner)}</p>` : ""}</div></header>
+    <header class="player-detail-header">${renderPlayerFace(row.playerId, row.name, { size: "md" })}<div><h1 id="player-detail-name">${escapeHtml(row.name)}</h1><p>${escapeHtml(bio)}</p>${injury ? `<p>Sleeper status · ${escapeHtml(injury)} · ${row.injuryStatusDate ? `directory checked ${escapeHtml(row.injuryStatusDate)} UTC` : "directory date unavailable"}</p>` : ""}${owner ? `<p class="player-detail-owner">${escapeHtml(owner)}</p>` : ""}</div></header>
     <section class="player-detail-value" aria-label="Dynasty player value">
       <span class="player-value-caption">Dynasty value</span>
       <strong>${priced ? `${escapeHtml(formatNumber(row.value))}<small> / 100</small>` : "Unavailable"}</strong>

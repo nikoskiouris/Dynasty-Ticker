@@ -5,7 +5,6 @@ import csv
 import io
 import json
 import math
-import re
 import time
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "docs" / "data"
 SLEEPER = "https://api.sleeper.app/v1"
 SCHEDULE = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv"
-MARKET = "https://api.fantasycalc.com/values/current?isDynasty=true&numQbs=2&numTeams=12&ppr=1"
 POSITIONS = {"QB", "RB", "WR", "TE"}
 SLIM_FIELDS = ["full_name", "position", "team", "age", "injury_status", "status", "years_exp", "fantasy_positions"]
 
@@ -62,32 +60,6 @@ def player_age(row, as_of):
         return round(age, 2) if 16 <= age <= 60 else None
     except (KeyError, TypeError, ValueError):
         return number(row.get("age"))
-
-
-def market_quotes(feed, season, season_started):
-    players, picks = {}, {}
-    for quote in feed:
-        info = quote["player"]
-        amount = number(quote.get("value"))
-        if amount is None or amount <= 0:
-            continue
-        if info.get("position") in POSITIONS:
-            if info.get("sleeperId"):
-                players[str(info["sleeperId"])] = amount
-            continue
-        if info.get("position") != "PICK":
-            continue
-        match = re.fullmatch(r"(\d{4}) (\d+)(?:st|nd|rd|th)(?: \((Early|Mid|Late)\))?", info["name"])
-        if match:
-            year, draft_round, group = match.groups()
-            bucket = (group or "Any").lower()
-            key = f"pick:{year}:r{draft_round}:{bucket}"
-            picks[key] = {"name": info["name"], "year": int(year), "market": amount}
-    first_year = min((p["year"] for p in picks.values()), default=0)
-    expected_classes = {season + 1} if season_started else {season, season + 1}
-    if len(players) < 200 or first_year not in expected_classes:
-        raise ValueError("Incomplete market feed or pick classes inconsistent with Sleeper season")
-    return players, picks
 
 
 def points_and_games(row):
@@ -249,7 +221,6 @@ def collect():
         "registry": f"{SLEEPER}/players/nfl",
         "projections": f"{SLEEPER}/projections/nfl/regular/{season}",
         "lastSeason": f"{SLEEPER}/stats/nfl/regular/{season - 1}",
-        "market": MARKET,
     }
     if week or season_ended:
         urls["thisSeason"] = f"{SLEEPER}/stats/nfl/regular/{season}"
@@ -284,7 +255,6 @@ def collect():
                              else "No regular-season games have finished")
         elif not feeds.get("thisSeason"):
             raise ValueError("Incomplete final score sheets and no Sleeper season aggregate")
-    market, picks = market_quotes(feeds["market"], season, bool(week) or season_ended)
     draft = json.loads((DATA / "nfl_draft_picks.json").read_text())
     draft_year = season if week or season_ended or stamp.month >= 5 else season - 1
     if draft_year not in draft["seasons"]:
@@ -294,7 +264,7 @@ def collect():
         name = full_name(info)
         eligible = info.get("fantasy_positions") or []
         primary = info.get("position")
-        if not name or not (info.get("active") or info.get("team") or player_id in market):
+        if not name or not (info.get("active") or info.get("team")):
             continue
         if primary in (POSITIONS | {"K", "FB", "DEF"}) or set(eligible) & (POSITIONS | {"K"}):
             slim[player_id] = [name, primary or "", info.get("team") or "", info.get("age"),
@@ -309,7 +279,7 @@ def collect():
         projection = number(feeds["projections"].get(player_id, {}).get("pts_ppr"))
         # The registry can still call a retired or cut player "active". A draft
         # pick from a past season alone is insufficient evidence of current relevance.
-        if not info.get("team") and player_id not in market and not (projection or games):
+        if not info.get("team") and not (projection or games):
             continue
         pick = draft["picks"].get(player_id, {})
         model_rows[player_id] = {
@@ -319,19 +289,22 @@ def collect():
             "season_ppr": projection,
             "week_ppr": number(feeds.get("thisWeek", {}).get(player_id, {}).get("pts_ppr")),
             "last_ppr": last, "last_games": last_games, "actual_ppr": current, "games": games,
-            "market": market.get(player_id), "injury_status": info.get("injury_status"),
+            "injury_status": info.get("injury_status"),
             **game_evidence(player_id, info.get("team"), pos, schedule, weekly, week),
         }
     # Bound league-wide input loss before allowing an otherwise plausible partial board.
-    required_fields = ["market", "season_ppr", "last_ppr"]
+    required_fields = ["season_ppr", "last_ppr"]
     if season_week > 2:
         required_fields.append("actual_ppr")
     for field in required_fields:
         coverage = sum((row[field] or 0) > 0 for row in model_rows.values())
         if coverage < 160:
             raise ValueError(f"Only {coverage} players with positive {field} in the incoming feed")
+    # Match upcomingDraftSeason() in the published rankings and trade picker.
+    first_pick_year = stamp.year + int((stamp.month, stamp.day) >= (4, 26))
     urls["draftCapital"] = "https://github.com/nflverse/nflverse-data/releases/tag/draft_picks"
     return {
         "asOf": stamp.isoformat(), "season": season, "week": week, "seasonWeek": season_week, "throughWeek": through_week, "actualSource": actual_source,
-        "sources": urls, "draftClasses": draft.get("seasons", []), "players": model_rows, "picks": picks,
-    }, {"source": "sleeper", "fields": SLIM_FIELDS, "players": slim}
+        "sources": urls, "draftClasses": draft.get("seasons", []), "players": model_rows,
+        "firstPickYear": max(first_pick_year, season + int(bool(week) or season_ended)),
+    }, {"source": "sleeper", "generatedAt": stamp.isoformat(), "fields": SLIM_FIELDS, "players": slim}

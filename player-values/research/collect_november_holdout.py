@@ -8,7 +8,7 @@ from threading import Lock
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 
-from market_packages import DIRECTORY, SLEEPER, exchange, league_eligible, milliseconds
+from sleeper_exchanges import DIRECTORY, SLEEPER, exchange, league_eligible, milliseconds
 from ranking_holdout import fetch
 
 PRIOR_MANIFESTS = (

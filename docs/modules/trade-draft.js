@@ -25,19 +25,19 @@ export function draftMarketPrice(asset, { values = {}, nameMap = {}, catalog = n
 
 const DRAFT_ASSET_ID = /^(?:player:[A-Za-z0-9_.-]+|pick:\d{4}:r\d+:[A-Za-z0-9_-]+)$/;
 
-// The one verdict, with or without a league. Pane totals stay the plain market sums.
+// The one verdict, with or without a league. Pane totals stay the listed totals.
 // A package of two or more adds a stud credit, even when both sides send the same
 // number of pieces. A straight one-for-one stays at the listed prices.
-export function draftVerdictModel(giveValues = [], getValues = [], { globalMaxValue = 100, packageRules } = {}) {
+export function draftVerdictModel(giveValues = [], getValues = []) {
   // Keep a 0 in the list so a missing player still counts as a side. Infinity
-  // and NaN become 0 here; stud credit drops them before the stud curve.
+  // and NaN become 0 here; stud credit drops them before the package comparison.
   const clean = (list) => (Array.isArray(list) ? list : []).map(finiteAssetValue);
   const giveList = clean(giveValues);
   const getList = clean(getValues);
   const give = roundPrice(giveList.reduce((sum, value) => sum + value, 0));
   const get = roundPrice(getList.reduce((sum, value) => sum + value, 0));
   const pkg = giveList.length && getList.length
-    ? calculatePackageAdjustment({ myValues: giveList, theirValues: getList, globalMaxValue }, packageRules)
+    ? calculatePackageAdjustment({ myValues: giveList, theirValues: getList })
     : null;
   const adjustment = pkg?.packageAdjustment > 0
     ? { amount: pkg.packageAdjustment, side: pkg.packageAdjustmentSide === "my" ? "left" : "right" }
@@ -53,7 +53,6 @@ export function draftVerdictModel(giveValues = [], getValues = [], { globalMaxVa
     verdict: valueCalcVerdict(compareGive, compareGet, {
       leftCount: giveList.length,
       rightCount: getList.length,
-      roundToTenth: packageRules?.roundToTenth,
     }),
   };
 }
@@ -300,11 +299,11 @@ export function evenUpPickChoice(gap, picks = [], { scoreAdded = null, beforePct
 
 // Rescore every pick on the short side. Matching the raw gap is not enough:
 // the first extra piece turns on stud credit and can reopen the hole.
-export function evenUpTradePick({ giveValues = [], getValues = [], picks = [], globalMaxValue = 100 } = {}) {
+export function evenUpTradePick({ giveValues = [], getValues = [], picks = [] } = {}) {
   const give = (Array.isArray(giveValues) ? giveValues : []).map(finiteAssetValue);
   const get = (Array.isArray(getValues) ? getValues : []).map(finiteAssetValue);
   if (!give.length || !get.length) return null;
-  const model = draftVerdictModel(give, get, { globalMaxValue });
+  const model = draftVerdictModel(give, get);
   const gap = model.verdict.gap;
   const beforePct = percentMore(model.verdict.left, model.verdict.right) ?? Infinity;
   if (!(Math.abs(gap) > 0) || beforePct <= EVEN_UP_OFFER_ABOVE) return null;
@@ -315,7 +314,6 @@ export function evenUpTradePick({ giveValues = [], getValues = [], picks = [], g
       const next = draftVerdictModel(
         shortIsGive ? [...give, value] : give,
         shortIsGive ? get : [...get, value],
-        { globalMaxValue },
       );
       return { gap: next.verdict.gap, pct: percentMore(next.verdict.left, next.verdict.right) ?? Infinity, verdict: next.verdict };
     },

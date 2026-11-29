@@ -24,6 +24,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from check_market_files import MODEL_VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
 VALUES = ROOT / "docs/data/player_values.json"
 HISTORY = ROOT / "docs/data/price-history"
@@ -73,50 +75,23 @@ def prune(history: Path, keep: int | None = None) -> None:
             path.unlink()
 
 
-def indexed_models(history: Path) -> dict[str, str]:
-    """Which model priced each stamp, as the index already records it."""
-    try:
-        index = json.loads((history / INDEX_NAME).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    models = {}
-    for row in index.get("snapshots") or []:
-        if isinstance(row, dict) and row.get("stamp") and row.get("modelVersion"):
-            models[str(row["stamp"])] = str(row["modelVersion"])
-    return models
-
-
-def write_index(history: Path, models: dict[str, str] | None = None) -> None:
-    # A row with no modelVersion was priced before the index kept one. The site
-    # only draws a trend across rows from the model it is running, so a model
-    # change never shows up as every player moving at once.
-    models = {**indexed_models(history), **(models or {})}
+def write_index(history: Path) -> None:
     rows = []
     for path in snapshot_files(history):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        as_of = data.get("asOf")
-        if not isinstance(as_of, str) or not as_of:
-            continue
-        row = {"asOf": as_of, "stamp": path.stem}
-        model = data.get("modelVersion") or models.get(path.stem)
-        if model:
-            row["modelVersion"] = model
-        if "valueScale" in data:
-            row["valueScale"] = data["valueScale"]
-        rows.append(row)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if (data.get("modelVersion") != MODEL_VERSION or data.get("valueScale") != 100
+                or price_stamp(data["asOf"]) != path.stem):
+            raise ValueError(f"Incompatible price archive {path.name}")
+        rows.append({key: data[key] for key in ("asOf", "modelVersion", "valueScale")} | {"stamp": path.stem})
     index = {
         "schemaVersion": SCHEMA_VERSION,
         "retentionDays": RETENTION_DAYS,
         "schema": {
             "snapshot": "docs/data/price-history/<YYYYMMDDHHmm>.json",
-            "snapshotKeys": ["asOf", "sf"],
-            "optionalKeys": ["modelVersion", "valueScale"],
+            "snapshotKeys": ["asOf", "sf", "modelVersion", "valueScale"],
             "dates": "filename and asOf are UTC; the calendar day is YYYY-MM-DD",
             "retention": "drop a file more than 90 days older than the newest; always keep the newest",
-            "modelVersion": "index rows name the model that priced the snapshot; a row without one is football-forecast-v1",
+            "modelVersion": "each snapshot uses the independent football model identified by its version",
         },
         "snapshots": rows,
     }
@@ -129,32 +104,19 @@ def write_index(history: Path, models: dict[str, str] | None = None) -> None:
 
 def archive(values_path: Path = VALUES, history: Path = HISTORY, keep: int | None = None) -> Path:
     data = json.loads(values_path.read_text())
+    if data.get("modelVersion") != MODEL_VERSION or data.get("valueScale") != 100:
+        raise ValueError("Cannot archive incompatible prices")
     stamp = price_stamp(data["asOf"])
     history.mkdir(parents=True, exist_ok=True)
     target = history / f"{stamp}.json"
-    models = {}
+    snapshot = {key: data[key] for key in ("asOf", "sf", "modelVersion", "valueScale")}
     if not target.exists():
-        snapshot = {"asOf": data["asOf"], "sf": data["sf"]}
-        for key in ("modelVersion", "valueScale"):
-            if key in data:
-                snapshot[key] = data[key]
         target.write_text(json.dumps(snapshot, separators=(",", ":"), sort_keys=True) + "\n")
-        if data.get("modelVersion"):
-            models[stamp] = str(data["modelVersion"])
-    else:
-        existing = json.loads(target.read_text(encoding="utf-8"))
-        # Pre-scale archives kept their model version in the index. Their
-        # price payloads stay immutable even when replaying a newer model.
-        existing_model = existing.get("modelVersion")
-        if existing_model is None and data.get("modelVersion") is not None:
-            existing_model = indexed_models(history).get(stamp, "football-forecast-v1")
-        if (existing.get("asOf") != data["asOf"] or existing.get("sf") != data["sf"]
-                or existing.get("valueScale") != data.get("valueScale")
-                or existing_model != data.get("modelVersion")):
-            raise ValueError(f"Archive minute {stamp} already belongs to another snapshot")
+    elif json.loads(target.read_text(encoding="utf-8")) != snapshot:
+        raise ValueError(f"Archive minute {stamp} already belongs to another snapshot")
     prune(history, keep)
     if keep is None:
-        write_index(history, models)
+        write_index(history)
     return target
 
 

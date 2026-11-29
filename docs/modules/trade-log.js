@@ -148,6 +148,10 @@ function tradeDateResult(trade, entry) {
   if (!state) return button("Check grade at the time");
   if (state.loading) return '<p class="muted small">Looking up prices from the trade date…</p>';
   if (state.retry) return `<p class="muted small">Archived prices could not be loaded. ${button("Retry")}</p>`;
+  if (state.grade?.historicalPricesOnly) {
+    const totals = state.grade.sides.map(side => `<li>${escapeHtml(rosterLabel(side.rosterId, entry))} · received ${priceLabel(side.listedReceived)}, sent ${priceLabel(side.listedSent)}</li>`);
+    return `<h4>Listed values at the time</h4><p>Prices from ${escapeHtml(dateLabel(Date.parse(state.asOf)))} with original prices divided by 100 for display. ${escapeHtml(state.reason)}</p><ul>${totals.join("")}</ul>`;
+  }
   if (!state.grade?.available) return `<p class="muted small">Grade at the time unavailable. ${escapeHtml(state.reason)}</p>`;
   const sides = state.grade.sides.map((side) => `<li>${escapeHtml(rosterLabel(side.rosterId, entry))} ·
     <strong>${escapeHtml(side.grade)}</strong> · received ${priceLabel(side.valueReceived)}${receivedExtra(side)}, sent ${priceLabel(side.valueSent)}</li>`);
