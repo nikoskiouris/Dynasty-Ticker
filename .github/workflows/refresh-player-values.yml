@@ -49,8 +49,8 @@ jobs:
       - name: Refresh official NFL draft positions
         run: python3 scripts/update_nfl_draft_picks.py
 
-      - name: Build the superflex PPR dynasty snapshot
-        run: python3 player-values/build_trade_values.py
+      - name: Build the dynasty board and archive pregame forecasts
+        run: python3 player-values/build_trade_values.py --archive-forecasts player-values/research/forecast-history
 
       - name: List every priced player page in the sitemap
         run: python3 scripts/build_sitemap.py
@@ -71,10 +71,10 @@ jobs:
 
       - name: Commit refreshed snapshot
         run: |
-          files="docs/data/player_values.json docs/data/price-history docs/data/nfl_players_slim.json docs/data/nfl_draft_picks.json docs/sitemap.xml"
+          files="docs/data/player_values.json docs/data/price-history docs/data/nfl_players_slim.json docs/data/nfl_draft_picks.json docs/sitemap.xml player-values/research/forecast-history"
           git add $files
           if git diff --cached --quiet -- $files; then
-            echo "No player-value changes."
+            echo "No changes to player values or forecast history."
             exit 0
           fi
           git config user.name "github-actions[bot]"

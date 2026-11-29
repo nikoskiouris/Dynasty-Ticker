@@ -11,6 +11,8 @@ The lineup component prices points a manager can still start. Once a game begins
 
 The 75% forward blend is a judgment about the informational advantage of a dated forward projection over preseason and past scoring. Archived weekly forecasts updated after their game are unusable as earlier forecasts. The audit below measures the empirical fallback. It cannot establish the best blend weight. [Sleeper API](https://docs.sleeper.com/) · [Example dated Sleeper projection records](https://api.sleeper.com/projections/nfl/2024/13?season_type=regular&position%5B%5D=QB)
 
+Beginning November 29, 2026, the daily build can preserve each game's direct forecast and the player's contemporaneous scoring pace. After games finish, the archive scorer compares the current blend against two alternatives that give Sleeper less weight for later NFL weeks. [Archived forecasts and scoring instructions](forecast-history/README.md)
+
 ## Historical comparison
 
 The question was whether updating a preseason forecast after Weeks 4, 8, 12 and 15 predicts subsequent regular-season full-PPR points better than carrying the initial pace forward. The forecast pool at each cutoff includes all players from the dated preseason board plus any eligible QB, RB, WR or TE appearing in a roster or scoring record available through that week. A player active only in later weeks cannot enter the earlier pool via his outcome. Eligible players with no later production receive zero. Match preseason identities with the same procedure as the [preseason audit](ranking-holdout.md).
