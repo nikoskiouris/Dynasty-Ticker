@@ -14,6 +14,7 @@ import {
   sharePath,
   shareSummary,
   sharedSideTitle,
+  sharedVerdictLine,
   snapshotPath,
   stampLabel,
 } from "../../docs/modules/trade-share.js";
@@ -62,7 +63,8 @@ export function codeFromPath(pathname, { suffix = "" } = {}) {
 export function shareText(summary, { today = null, legacy = false, repriced = false, historicalPricesOnly = false } = {}) {
   const list = (rows) => rows.map(row => row.name).join(", ");
   const verdict = cardVerdict(summary);
-  const fullTitle = `${list(summary.give)} for ${list(summary.get)}: ${verdict.line}`;
+  const verdictText = sharedVerdictLine(summary);
+  const fullTitle = `${list(summary.give)} for ${list(summary.get)}: ${verdictText}`;
   // Long packages could lose half a percentage when cut at character 160.
   const title = fullTitle.length <= 160 ? fullTitle
     : `${sharedSideTitle(summary.give)} for ${sharedSideTitle(summary.get)}: ${summary.unpriced?.length ? verdict.text : verdict.line}`;
@@ -73,24 +75,22 @@ export function shareText(summary, { today = null, legacy = false, repriced = fa
     const total = key === "give" ? summary.giveCredited : summary.getCredited;
     return credited ? `${label} ${n(listed)} + ${n(summary.credit.amount)} ${FEWER_BETTER_ADDEND} = ${n(total)}` : `${label} ${n(total)}`;
   };
-  const verdictText = verdict.line;
   const historyNote = historicalPricesOnly
     ? "This verdict uses current football-model values. Open the trade to see the original individual values."
     : legacy ? LEGACY_FORMAT_NOTE : repriced ? MISSING_BOARD_NOTE : "";
   if (summary.unpriced?.length) {
     return {
       title,
-      description: `${verdictText.replace(/^No verdict: /, "").replace(/^./, (c) => c.toUpperCase())} on Dynasty Ticker${summary.stamp ? ` as of ${stampLabel(summary.stamp, { year: true })}` : ""}, so there is no verdict.${historyNote ? ` ${historyNote}` : ""} Open it to check the rest free at Dynasty Ticker.`,
+      description: `${verdictText}.${historyNote ? ` ${historyNote}` : ""}`,
       alt: `${verdictText}.`,
     };
   }
+  const totals = `${side("give", sharedSideTitle(summary.give, 2))} vs ${side("get", sharedSideTitle(summary.get, 2))}`;
+  const basis = `${summary.formatLabel}${summary.stamp ? ` · ${stampLabel(summary.stamp, { year: true })}` : ""}.`;
   return {
     title,
-    // Same names as the title and the app: the get side is what Team 1 receives.
-    description: historyNote
-      ? `${side("get", "Team 1 receives")} vs ${side("give", "Team 2 receives")}. ${historyNote} Check your own trade free at Dynasty Ticker.`
-      : `${side("get", "Team 1 receives")} vs ${side("give", "Team 2 receives")}. Prices${summary.stamp ? ` as of ${stampLabel(summary.stamp, { year: true })}` : ""}, ${summary.formatLabel}.${today ? ` Today: ${cardVerdict(today).line}.` : ""} Check your own trade free at Dynasty Ticker.`,
-    alt: `${verdictText}. Team 1 receives ${n(summary.getCredited)}, Team 2 receives ${n(summary.giveCredited)}.`,
+    description: `${totals}. ${historyNote || basis}${today && !historyNote ? ` Today: ${sharedVerdictLine(today)}.` : ""}`,
+    alt: `${verdictText}. ${totals}.`,
   };
 }
 

@@ -30,7 +30,7 @@ export function renderTeamPick({ myTeam, myRosterId, teams, controlId = "hub-tea
   return `<p class="league-hub-pick"><label for="${escapeHtml(controlId)}">Your team</label> <select id="${escapeHtml(controlId)}">${chosen ? '' : '<option value="" selected>Select team</option>'}${options}</select></p>`;
 }
 
-export function renderLeagueHub({ league, leagueId, seasons = [], myTeam = '', myRosterId = '', teams = [], model = null, transactions = [], tradesLoaded = false, weekly = false, loading = false, caveat = '', savedNote = '' } = {}) {
+export function renderLeagueHub({ league, leagueId, seasons = [], myTeam = '', myRosterId = '', teams = [], model = null, transactions = [], tradesLoaded = false, weekly = false, loading = false, caveat = '', savedNote = '', offers = '' } = {}) {
   if (!league) return '<p role="status">Loading league…</p>';
   const id = encodeURIComponent(leagueId || league.league_id);
   const format = leagueFormat(league);
@@ -64,6 +64,7 @@ export function renderLeagueHub({ league, leagueId, seasons = [], myTeam = '', m
       </nav>
       <p class="league-format-note">${escapeHtml(caveat || 'Values use 12-team Superflex PPR dynasty scoring.')}</p>
     </div>
+    ${offers}
     <section class="almanac-dispatches" aria-labelledby="hub-almanac-heading">
       <h2 id="hub-almanac-heading">League Almanac</h2>
       ${story ? renderAlmanacStory(story, { leagueName: league.name, leagueId: leagueId || league.league_id, lead: true })

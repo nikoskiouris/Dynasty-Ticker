@@ -141,3 +141,17 @@ body:has(#league-page:not([hidden]) .room:not(.hidden) :is(.almanac-hub,.league-
   #league-page .almanac-club-links { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 14px; }
   #league-hub-content .almanac-club-links a:nth-child(n+3) { border-top: 0; }
 }
+
+#league-page .league-offers { margin: 22px 0; padding-top: 14px; border-top: 3px double var(--alm-ink); }
+#league-page .league-offers h2 { margin: 0 0 12px; color: var(--alm-ink); font: 400 32px/1.1 var(--alm-serif); }
+#league-page .league-offers > label { display: inline-block; margin-right: 8px; font-weight: 600; }
+#league-page .league-offers select { max-width: 100%; width: auto; min-height: 44px; }
+#league-page .league-offer-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 12px; margin-top: 12px; }
+#league-page .league-offer-card { display: flex; flex-direction: column; padding: 15px; border: 1px solid var(--alm-line); overflow-wrap: anywhere; }
+#league-page .league-offer-card h3 { margin: 0; font: 400 23px/1.15 var(--alm-serif); }
+#league-page .league-offer-card p { margin: 5px 0; font-size: 14px; }
+#league-page .league-offer-card dl { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 5px 12px; flex: 1; margin: 10px 0; font-size: 14px; }
+#league-page .league-offer-card dt { color: var(--alm-muted); }
+#league-page .league-offer-card dd { margin: 0; font-weight: 600; }
+#league-page .league-offer-card > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--alm-line); font-size: 13px; }
+#league-page .league-offer-card a { display: inline-flex; align-items: center; min-height: 44px; gap: 3px; font-weight: 650; color: var(--alm-ink); }

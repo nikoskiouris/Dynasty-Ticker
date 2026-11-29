@@ -1,4 +1,5 @@
-import { escapeHtml } from "./html.js";
+import { escapeHtml, formatNumber } from "./html.js";
+import { roundPrice } from "./price-units.js";
 import { displayMore, verdictCopy } from "./verdict-copy.js";
 
 // The scale is a view of the canonical credited-total verdict, never another metric.
@@ -9,6 +10,27 @@ export function tradeFairness(verdict, { ready = true, team1 = "Team 1", team2 =
   const winner = copy.side === "Get" ? team1 : team2;
   const sentence = !ready ? "Add a player or pick to the other side to see the verdict." : copy.tier === "even" ? "Even · within 5%" : `${copy.label} · ${winner} receives ${copy.more == null || copy.more > 900 ? "over 10× as much" : `${displayMore(copy.more)}% more`}`;
   return { stop, sentence, label: ready ? `${copy.label}, ${copy.side ? `favors ${winner}` : "balanced"}` : sentence };
+}
+
+// Keep a long package readable while accounting for every point in the verdict.
+export function tradeValueExplanation(model, give, get) {
+  const describe = (rows, side) => {
+    const sorted = [...rows].sort((a, b) => b.value - a.value);
+    const parts = sorted.slice(0, 2).map(row => `${row.name} (${formatNumber(row.value)})`);
+    const rest = sorted.slice(2);
+    if (rest.length) {
+      const total = roundPrice(rest.reduce((sum, row) => sum + row.value, 0));
+      parts.push(`${rest.length} other ${rest.length === 1 ? "asset" : "assets"} (${formatNumber(total)})`);
+    }
+    if (model.adjustment?.side === side) parts.push(`${formatNumber(model.adjustment.amount)} roster-space credit`);
+    return parts.join(" + ");
+  };
+  const left = describe(give, "left");
+  const right = describe(get, "right");
+  const gap = roundPrice(model.compareGive - model.compareGet);
+  if (!gap) return `${left} and ${right} total ${formatNumber(model.compareGive)} each.`;
+  const [higher, lower] = gap > 0 ? [left, right] : [right, left];
+  return `DT has ${higher} ahead of ${lower} by ${formatNumber(Math.abs(gap))} ${Math.abs(gap) === 1 ? "point" : "points"}.`;
 }
 
 export function renderTradeFairness(verdict, options = {}) {

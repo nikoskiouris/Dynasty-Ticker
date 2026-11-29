@@ -17,11 +17,12 @@ import { join } from "node:path";
 // A new namespace prevents older deploys and daily jobs from mixing their
 // prices and immutable share archives with the independent football model.
 export const MARKET_STORE = "market-data-football";
+export const RECEIPTS_FILE = "data/trade-receipts.json";
 export const SLIM_FILE = "data/nfl_players_slim.json";
 export const MARKET_TTL_MS = 5 * 60 * 1000;
 
 // Only these files are served. Anything else is a 404.
-const ALLOWED = /^data\/(?:player_values\.json|nfl_players_slim\.json|price-history\/(?:index|\d{12})\.json)$/;
+const ALLOWED = /^data\/(?:trade-receipts\.json|player_values\.json|nfl_players_slim\.json|price-history\/(?:index|\d{12})\.json)$/;
 
 export function isMarketFile(rel) {
   return ALLOWED.test(String(rel || ""));
@@ -48,6 +49,20 @@ function parse(text) {
 
 export function isPublishableMarketFile(rel, data) {
   if (!isMarketFile(rel) || !data) return false;
+  if (rel === RECEIPTS_FILE) {
+    const end = Date.parse(data.asOf);
+    const ids = new Set();
+    const assetId = /^(?:\d+|pick:20\d{2}:[1-9]\d?)$/;
+    return Number.isFinite(end) && Array.isArray(data.trades) && data.trades.every(row => {
+      if (!row || typeof row.transaction !== "string" || !/^\d+$/.test(row.transaction) || ids.has(row.transaction) ||
+          typeof row.league !== "string" || !/^\d+$/.test(row.league) || !Number.isInteger(row.week) || row.week < 0 ||
+          !Number.isSafeInteger(row.accepted) || row.accepted > end || row.accepted < end - 60 * 86400000 ||
+          !Array.isArray(row.sides) || row.sides.length !== 2) return false;
+      ids.add(row.transaction);
+      return row.sides.every(side => Array.isArray(side) && side.length > 0 &&
+        side.every(id => typeof id === "string" && assetId.test(id)));
+    });
+  }
   if (rel === SLIM_FILE) {
     const fields = data.fields;
     if (data.source !== "sleeper" || !priceStamp(data.generatedAt) || !Array.isArray(fields) ||
@@ -79,7 +94,7 @@ export function newerCopy(rel, bundledText, storedText) {
   const stored = parse(storedText);
   if (!isPublishableMarketFile(rel, stored)) return isPublishableMarketFile(rel, bundled) ? "bundled" : null;
   if (!isPublishableMarketFile(rel, bundled)) return "stored";
-  if (rel === SLIM_FILE || rel === "data/player_values.json") {
+  if (rel === RECEIPTS_FILE || rel === SLIM_FILE || rel === "data/player_values.json") {
     const key = (p) => Date.parse(p.generatedAt || p.asOf);
     return key(stored) > key(bundled) ? "stored" : "bundled";
   }
