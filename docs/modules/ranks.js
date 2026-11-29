@@ -57,7 +57,7 @@ export function ownerLine(owner, { leagueOpen = false, kind = "player" } = {}) {
 }
 
 export function rankBoardNote({ format = "sf", leagueFormat = "", caveat = "" } = {}) {
-  const scale = "Players and picks share a 0–100 scale. A 95 matches the historical benchmark for a top-three startup pick.";
+  const scale = "Players and picks share a 0–100 scale. Player values reflect expected PPR production above replacement. Pick values reflect historical rookie outcomes.";
   return caveat ? `${caveat} ${scale}` : scale;
 }
 

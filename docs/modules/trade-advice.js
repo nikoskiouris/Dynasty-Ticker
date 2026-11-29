@@ -1,6 +1,6 @@
 import { escapeHtml, formatNumber } from "./html.js";
 import { draftVerdictModel } from "./trade-draft.js";
-import { formatGenericPickAssetLabel, getGlobalMaxPlayerValue, parsePickAssetId } from "./values.js";
+import { formatGenericPickAssetLabel, parsePickAssetId } from "./values.js";
 import { verdictLineNamed } from "./verdict-copy.js";
 
 // Vary one unspecified pick at a time. Repeated copies on the same side have
@@ -9,7 +9,6 @@ function pickSlotAdvice({ draft, priceOf, values, teamNames }) {
   const lines = [];
   const unsplit = new Set();
   const base = { left: draft.left.map(priceOf), right: draft.right.map(priceOf) };
-  const globalMaxValue = getGlobalMaxPlayerValue(values);
   for (const side of ["left", "right"]) {
     const seen = new Set();
     draft[side].forEach(({ assetId }, index) => {
@@ -27,7 +26,7 @@ function pickSlotAdvice({ draft, priceOf, values, teamNames }) {
         const adjusted = [...base[side]];
         adjusted[index] = values[prefix + bucket];
         const sides = { ...base, [side]: adjusted };
-        const { verdict } = draftVerdictModel(sides.left, sides.right, { globalMaxValue });
+        const { verdict } = draftVerdictModel(sides.left, sides.right);
         return verdictLineNamed(verdict, teamNames);
       });
       if (outcomes.length === 2 && outcomes[0] === outcomes[1]) {

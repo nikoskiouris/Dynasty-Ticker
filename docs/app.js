@@ -8,6 +8,7 @@ import { renderTradeLog, renderTradeLogRows, showTradeDateGrade } from "./module
 import { restoreRivalryComparison, updateRivalryComparison } from "./modules/league-rivalries-page.js";
 import { renderArchiveLoading, renderLeagueHistory } from "./modules/league-history-page.js";
 import { renderTradeFairness, renderTradeScale } from "./modules/trade-fairness.js";
+import { readDatedValueSnapshot } from "./modules/trade-date-price.js";
 import { safeStorage } from "./modules/safe-storage.js";
 import { forgetLastLeague, readLastLeague, writeLastLeague } from "./modules/last-league.js";
 import {
@@ -97,7 +98,6 @@ import {
   tradablePickSeason,
   playerPositionForAsset,
   playerAgeForAsset,
-  getGlobalMaxPlayerValue,
 } from "./modules/values.js";
 import {
   playerValueTrend,
@@ -232,11 +232,8 @@ import {
 } from "./modules/history-route.js";
 import {
   EVEN_UP_OFFER_ABOVE,
-  percentMore,
-  tierForMore,
   oldPctToMore,
   STAR_PREMIUM_KEY,
-  UNAVAILABLE_PRICE_LINE,
   barLabel,
   fewerBetterOffer,
   verdictCopy,
@@ -415,6 +412,7 @@ let connectNextPlace = null;
 // The draft a Review trade, a new partner, or Clear replaced, so one tap brings it back.
 const REPLACED_DRAFT_KEY = "dynasty_ticker_trade_draft_replaced_v1";
 let draftReplaced = readReplacedDraft();
+let counterofferOriginalKey = null;
 // The full players board is open (Look up a player / All players).
 // The player page heading (#player-detail-name); older cards used h2.
 // Declared up here: focusColdPlayerHeading runs during boot.
@@ -604,6 +602,7 @@ let historyFocusTakeover = false;
 const routeSettleJobs = new Set();
 let leagueOpenedInApp = false;
 let slimDirectory = null;
+let slimDirectoryDate = "";
 let slimDirectoryPromise = null;
 function noteSearchedUser(leagueId) {
   if (searchedUserNoted) return;
@@ -1418,6 +1417,11 @@ function rankViewModel() {
   });
   if (view.card?.kind === "player") {
     const { playerId, raw } = view.card;
+    const directoryEntry = slimDirectory?.[playerId];
+    if (directoryEntry) {
+      view.card.injuryStatus = String(directoryEntry.injury_status || "");
+      view.card.injuryStatusDate = slimDirectoryDate;
+    }
     view.card.draft = lookupNflDraftPick(playerId, playerNoteContext.draftPicks, raw);
     const previous = formatSeasonStats(playerNoteContext.seasonStats?.[playerId], view.card.position);
     if (previous) view.card.note = `${playerNoteContext.previousSeason} · ${previous}`;
@@ -1565,9 +1569,9 @@ async function ensureCalcPrices() {
 
         }
       } catch (err) {
-        console.warn("Could not load market prices", err);
+        console.warn("Could not load model values", err);
         // Same guard as the rankings path: remember the miss so the next paint
-        // shows "Couldn't load market prices · Try again". Without it, paint ->
+        // shows "Couldn't load model values · Try again". Without it, paint ->
         // fetch -> fail -> paint re-requested the price file in a tight loop
         // (about 200 requests a second) and the page sat on "Loading…".
         if (!rankValuesReady()) valuesLoadFailed = true;
@@ -2312,6 +2316,7 @@ function playerPageDescription(name) {
 }
 
 function applyTradeRoute(route) {
+  counterofferOriginalKey = null;
   selectedTradeSearchSide = "";
   state.badShareLink = Boolean(route?.badShare);
   state.droppedPlayerNote = "";
@@ -2367,8 +2372,8 @@ async function loadSharedTrade(code, draft) {
     // A share can outlive the rolling history index while its dated file still exists.
     const path = snapshotPath(decoded.stamp);
     const response = path && await fetch(path);
-    const snapshot = response?.ok ? await response.json() : null;
-    if (snapshot?.sf && priceStamp(snapshot.asOf) === decoded.stamp) {
+    const snapshot = await readDatedValueSnapshot(response, decoded.stamp);
+    if (snapshot) {
       entry.snapshot = snapshot;
       entry.snapshotState = "ready";
     } else {
@@ -2403,7 +2408,7 @@ function rememberSentShare(code) {
 
 function sharedOnCurrentPrices(stamp) {
   const current = priceStamp(state.valueBundles?.asOf);
-  return Boolean(stamp && current && String(stamp) >= current);
+  return Boolean(stamp && current && String(stamp) === current);
 }
 
 function sharedVerdictFor(view) {
@@ -2420,15 +2425,14 @@ function sharedVerdictFor(view) {
   // snapshot is not what the sender saw, so do not print it as "Shared on".
   const legacy = Boolean(entry.decoded?.legacyFormat);
   const shared = entry.snapshot && !legacy ? shareSummary(entry.decoded, entry.snapshot, names, state.valueBundles) : null;
-  const moved = Boolean(shared) && !sameVerdict(shared, today);
-  const earlierModel = shared && entry.snapshot.modelVersion !== state.valueBundles.modelVersion;
+  const moved = Boolean(shared) && !shared.historicalPricesOnly && !sameVerdict(shared, today);
   if (entry.settled && !entry.reported) {
     entry.reported = true;
     trackTradeLinkOpened({ drift: moved });
   }
   return {
     today,
-    shared: moved || earlierModel ? shared : null,
+    shared: moved || shared?.sourceValueScale === 10000 ? shared : null,
     date: stampLabel(entry.decoded.stamp),
     legacy,
     // A link shared on today's prices is current, not "no longer saved".
@@ -3839,6 +3843,8 @@ function loadSlimPlayersFile() {
           return players;
         }
         slimDirectory = players;
+        const fetchedAt = Date.parse(payload?.generatedAt);
+        slimDirectoryDate = Number.isFinite(fetchedAt) ? new Date(fetchedAt).toISOString().slice(0, 10) : "";
         if (state.leagueId) commitPlayerDirectory(players, { hydrate: false });
         return players;
       })
@@ -5135,9 +5141,7 @@ function buildDraftView() {
   });
   const priceOf = (item) => priced.get(String(item.uid))?.value || 0;
   const partner = context?.partnerRosterId ? findNormalizedRoster(context.partnerRosterId) : null;
-  const model = draftVerdictModel(draft.left.map(priceOf), draft.right.map(priceOf), {
-    globalMaxValue: getGlobalMaxPlayerValue(basis.values),
-  });
+  const model = draftVerdictModel(draft.left.map(priceOf), draft.right.map(priceOf));
   return {
     basis,
     draft,
@@ -5171,7 +5175,7 @@ function dropUnknownDraftPlayers() {
   const isPlayer = (item) => /^player:/.test(String(item?.assetId || ""));
   const bad = [...(state.valueCalc?.left || []), ...(state.valueCalc?.right || [])].filter((item) => isPlayer(item) && !known(item.assetId));
   if (!bad.length) return;
-  // A missing current quote is common on older links. Only a player-directory
+  // A missing current value is common on older links. Only a player-directory
   // lookup can distinguish an unpriced player from a mistyped Sleeper id.
   if (!draftNamesDirectory) {
     requestDraftPlayerNames();
@@ -5217,10 +5221,10 @@ function paintTradeDraft() {
   if (!draftValuesReady()) {
     if (valuesLoadFailed) {
       const kept = state.valueCalc?.left?.length || state.valueCalc?.right?.length ? " Your trade is kept." : "";
-      host.innerHTML = `${renderBadShareNotice()}<p class="muted" role="status">Couldn't load market prices.${kept} <button type="button" class="ghost-btn" data-action="retry-values">Try again</button></p>`;
+      host.innerHTML = `${renderBadShareNotice()}<p class="muted" role="status">Couldn't load model values.${kept} <button type="button" class="ghost-btn" data-action="retry-values">Try again</button></p>`;
       return;
     }
-    host.innerHTML = `${renderBadShareNotice()}<p class="muted">Loading market prices…</p>`;
+    host.innerHTML = `${renderBadShareNotice()}<p class="muted">Loading model values…</p>`;
     // The calculator needs prices, not last season's stat lines (a 1.2MB
     // Sleeper file). Player cards and the board still load those.
     if (!state.leagueId) void ensureCalcPrices();
@@ -5232,7 +5236,8 @@ function paintTradeDraft() {
   // trade" header, the full verdict, then the sides; the model notes fold away.
   const shared = Boolean(activeSharedTrade(view.draft));
   const priceNotes = `<details class="shared-trade-about"><summary>${shared ? "How today’s values work" : "How values work"}</summary>
-    <p>Market quotes set player and draft pick prices. For players without a quote, projected points above replacement determine the price.</p>
+    <p>Player values estimate production above a replacement starter through the next two seasons. Rookie pick values estimate the return from past draft classes with a discount for waiting. <a href="/terms#values-and-odds">Data sources and methodology</a></p>
+    <p>When one team gets the best asset and the other gets more value in supporting pieces, the first team gets a roster-space credit. It equals 10% of the smaller of those two value gaps.</p>
   </details>`;
   host.dataset.sharedView = shared ? "1" : "";
   if (shared) {
@@ -5913,7 +5918,7 @@ function refreshDraftSuggestions(side) {
 function renderDraftBasis(view) {
   const legacy = activeSharedTrade(view.draft)?.decoded?.legacyFormat || state.legacyValueLink;
   return `<div class="draft-basis-row"><p class="draft-format-fixed">12-team Superflex · Full PPR. Player and pick values are 0–100. Trade totals can exceed 100.</p>
-    ${legacy ? `<p class="muted">1QB link · Repriced for Superflex.</p>` : ""}</div>`;
+    ${legacy ? `<p class="muted">1QB link · Repriced with the current Superflex football model.</p>` : ""}</div>`;
 }
 
 function sharedTradeTitle(view) {
@@ -5936,7 +5941,7 @@ function sharedReceivers(summary) {
 }
 
 function sharedVerdictLine(summary) {
-  if (summary.unpriced.length) return summary.label;
+  if (summary.historicalPricesOnly || summary.unpriced.length) return summary.label;
   const { team1, team2 } = sharedReceivers(summary);
   return verdictLineNamed(summary.verdict, { Get: `${team1} receives`, Give: `${team2} receives` });
 }
@@ -6150,7 +6155,7 @@ function renderDraftNotes(side, view) {
       const partner = findNormalizedRoster(view.context.partnerRosterId)?.manager?.displayName;
       const whose = side === "left" ? ("your roster") : (partner ? `${partner}’s roster` : "their roster");
       const label = `${item.name.replace(/^(\d{4} )(?:early |mid |late )/i, "$1")} on ${whose}`;
-      return `<li><strong>${escapeHtml(item.name)}:</strong> Generic pick at market price. <button type="button" class="inline-link" data-action="draft-use-league-pick" data-uid="${escapeHtml(item.uid)}" data-asset-id="${escapeHtml(real.assetId)}">Use the ${escapeHtml(label)}</button></li>`;
+      return `<li><strong>${escapeHtml(item.name)}:</strong> Generic pick at its published value. <button type="button" class="inline-link" data-action="draft-use-league-pick" data-uid="${escapeHtml(item.uid)}" data-asset-id="${escapeHtml(real.assetId)}">Use the ${escapeHtml(label)}</button></li>`;
     }
     return `<li><strong>${escapeHtml(item.name)}:</strong> ${escapeHtml(describeDraftItem(row, { ownerName: owner, kind: item.assetType }))}</li>`;
   }).filter(Boolean);
@@ -6337,7 +6342,7 @@ function nextRookieDraftSeason() {
 }
 
 // In Sleeper the next three drafts are tradable after this season's rookie
-// draft. A later quote can appear on an older board but cannot be sent today.
+// draft. A later pick value can appear on an older board but cannot be sent today.
 const EVEN_UP_NEAR_DRAFTS = 3;
 function findEvenUpPick(view) {
   const first = nextRookieDraftSeason();
@@ -6348,7 +6353,6 @@ function findEvenUpPick(view) {
     giveValues: view.draft.left.map(view.priceOf),
     getValues: view.draft.right.map(view.priceOf),
     picks,
-    globalMaxValue: getGlobalMaxPlayerValue(view.basis.values),
   });
 }
 
@@ -6372,7 +6376,6 @@ function findEvenUpOptions(view) {
       giveValues: view.draft.left.map(view.priceOf),
       getValues: view.draft.right.map(view.priceOf),
       picks: candidates,
-      globalMaxValue: getGlobalMaxPlayerValue(view.basis.values),
     });
   }
   const options = [];
@@ -6382,35 +6385,16 @@ function findEvenUpOptions(view) {
   return options.length ? options : null;
 }
 
-function renderDraftMethod(view) {
-  if (view.missingPrices) return `<p>${escapeHtml(UNAVAILABLE_PRICE_LINE)}</p>`;
-  const { left, right } = view.draft;
-  if (!left.length || !right.length) return "";
-  const quotes = state.valueBundles?.marketQuotes || {};
-  const pieces = [...left, ...right];
-  if (!pieces.some(item => item.assetId.startsWith("player:"))
-      || !pieces.every(item => Number.isFinite(quotes[item.assetId]) && quotes[item.assetId] > 0)) return "";
-
-  const total = items => items.reduce((sum, item) => sum + quotes[item.assetId], 0);
-  const give = total(left);
-  const get = total(right);
-  const margin = percentMore(give, get);
-  const quoteTier = tierForMore(margin);
-  const model = view.model;
-  const sameDirection = Math.sign(give - get) === Math.sign(model.compareGive - model.compareGet);
-  if (quoteTier === tierForMore(model.verdict.more) && (quoteTier === "even" || sameDirection)) return "";
-
-  const team = draftReceivingTeam(give > get ? "left" : "right", view);
-  const comparison = give === get ? "are equal for both teams" : `total ${formatNumber(Math.round(margin * 10) / 10)}% more for ${team}`;
-  return `<p class="calc-method">Two-QB PPR market quotes alone ${escapeHtml(comparison)}.</p>`;
-}
-
 // trade_checked fires once per distinct give/get pair that reaches a verdict.
 // The key stays in memory; only { mode } is sent.
 function noteTradeChecked(draft) {
   const side = (rows) => rows.map((row) => String(row.assetId || row.uid || "")).sort().join(",");
   const mode = state.leagueId ? "league" : "public";
   const once = `${side(draft.left)}|${side(draft.right)}`;
+  if (counterofferOriginalKey !== null && counterofferOriginalKey !== draftAssetKey(draft)) {
+    counterofferOriginalKey = null;
+    queueMicrotask(() => analyticsTrack("counteroffer_checked"));
+  }
   // setActivePage renders the verdict before it writes the URL. Send after the
   // current task's URL write so the event carries the route it was checked on
   // (/trade or /t/:code), not the page the user came from.
@@ -6423,7 +6407,7 @@ function renderDraftActions(view, shared = false) {
   if (empty) return "";
   const large = [view.draft.left, view.draft.right].some((side) => side.length > SHARE_MAX_SIDE);
   return `
-    ${shared ? '<button type="button" class="shared-edit-btn" data-action="shared-edit">Edit a copy</button>' : ""}
+    ${shared ? '<button type="button" class="shared-edit-btn" data-action="shared-edit">Make a counteroffer</button>' : ""}
     ${ready && !shared ? renderTradeAdviceButton({ ready }) : ""}
     ${draftShareCode(view) ? '<button type="button" class="ghost-btn btn-sm calc-share" data-action="trade-share">Share trade</button>' : ""}
     ${shared ? '<a class="shared-new-link" href="/trade" data-action="shared-check-own">New trade</a>' : '<button type="button" class="ghost-btn" data-action="draft-swap">Swap sides</button><button type="button" class="ghost-btn" data-action="value-clear">Clear trade</button>'}
@@ -6473,7 +6457,6 @@ function renderDraftVerdict(view) {
       ${renderVerdictFinePrint(`
         ${renderTradeScale(verdict, receivers)}
         ${starsPremiumMarkup(model, { best, pick: bestPick, receiver: draftReceivingTeam(adjustment?.side, view) })}
-        ${renderDraftMethod(view)}
       `)}
     </section>
   `;
@@ -6489,9 +6472,9 @@ function renderArchivedTradePrices(summary) {
   const side = (rows) => rows.map((piece) =>
     `${escapeHtml(piece.name)} (${piece.unpriced ? "unavailable" : formatNumber(piece.value)})`
   ).join(", ");
-  const units = summary.sourceValueScale === 10000 ? "<p>Archived prices converted to the 0–100 scale.</p>" : "";
-  const rules = summary.packageRuleNote ? `<p>${escapeHtml(summary.packageRuleNote)}</p>` : "";
-  return `<details class="calc-method"><summary>Prices when shared</summary><p>Team 1 received ${side(summary.get)}.</p><p>Team 2 received ${side(summary.give)}.</p>${units}${rules}</details>`;
+  const units = summary.sourceValueScale === 10000 ? "<p>Original prices divided by 100 for display.</p>" : "";
+  const total = (rows, value) => rows.some(piece => piece.unpriced) ? "" : ` · total ${formatNumber(value)}`;
+  return `<details class="calc-method"><summary>Prices when shared</summary><p>Team 1 received ${side(summary.get)}${total(summary.get, summary.getTotal)}.</p><p>Team 2 received ${side(summary.give)}${total(summary.give, summary.giveTotal)}.</p>${units}</details>`;
 }
 
 // The current verdict is already visible. Add the earlier one when it changed.
@@ -6499,6 +6482,7 @@ function renderSharedVerdictHead(shared) {
   if (!shared.shared) {
     return shared.missing ? `<p class="calc-shared-note">${escapeHtml(missingBoardNote(shared.date))}</p>` : "";
   }
+  if (shared.shared.historicalPricesOnly) return `<p class="calc-shared-note">When shared · ${escapeHtml(shared.date)}. The original package adjustment is unavailable. The verdict above uses current values.</p>${renderArchivedTradePrices(shared.shared)}`;
   return `
     <dl class="calc-shared">
       <div><dt>When shared · ${escapeHtml(shared.date)}</dt><dd>${verdictLineHtml(sharedVerdictLine(shared.shared))}</dd></div>
@@ -6689,7 +6673,7 @@ function buildDraftOfferText(view) {
   });
   const creditSide = adjustment?.side === "left" ? ("my side") : "their side";
   const credit = adjustment ? ` ${fewerBetterOffer(formatNumber(adjustment.amount), creditSide)}` : "";
-  return `Trade idea: ${view.me?.manager?.displayName || "I"} sends ${list(view.draft.left)} to ${partnerName} for ${list(view.draft.right)}. Market ${formatNumber(view.give)} vs ${formatNumber(view.get)}.${credit} ${line}. Dynasty Ticker prices, ${rankFormatLabel(view.basis.format)}.`;
+  return `Trade idea: ${view.me?.manager?.displayName || "I"} sends ${list(view.draft.left)} to ${partnerName} for ${list(view.draft.right)}. Model values ${formatNumber(view.give)} vs ${formatNumber(view.get)}.${credit} ${line}. Dynasty Ticker prices, ${rankFormatLabel(view.basis.format)}.`;
 }
 
 function renderDraftTeam(view) {
@@ -7267,6 +7251,8 @@ function handleWorkspaceClick(event) {
       break;
     }
     case "shared-edit": {
+      counterofferOriginalKey = draftAssetKey(state.valueCalc);
+      analyticsTrack("counteroffer_started");
       // Open the same pieces in the full calculator (search, talk box, + Add,
       // Swap, Clear). The shared view had no search box, so "editing" there
       // could only remove pieces and + Add focused nothing. The share is
@@ -7281,6 +7267,7 @@ function handleWorkspaceClick(event) {
       break;
     }
     case "shared-check-own": {
+      counterofferOriginalKey = null;
       event?.preventDefault?.();
       // Drop the share before the draft write. setDraft would otherwise
       // replace /t with /trade, and Back would leave the app.
@@ -7294,6 +7281,7 @@ function handleWorkspaceClick(event) {
       break;
     }
     case "value-clear": {
+      counterofferOriginalKey = null;
       if (isDraftEmpty(state.valueCalc)) break;
       replaceDraft(clearValueCalcSides(state.valueCalc), "Cleared both sides.");
       patchTradeDraft(["left", "right"]);
@@ -8748,7 +8736,7 @@ function buildFallbackTradeTags(idea) {
   if (idea.theirAssets?.length > idea.myAssets?.length) tags.push("Depth Return");
   if (idea.theirAssets?.some(isFirstRoundPick) || idea.myAssets?.some(isFirstRoundPick)) tags.push("Pick Leverage");
   if (idea.pctDiff <= oldPctToMore(6)) tags.push("Tight Value");
-  if (tags.length === 0) tags.push("Fair Market");
+  if (tags.length === 0) tags.push("Close in value");
   return [...new Set(tags)].slice(0, 4);
 }
 
@@ -9002,7 +8990,6 @@ function buildProjectedPickAsset(pick, ctx) {
     assetType: "pick",
     raw: {
       ...pick,
-      ktcBucket: pickBucket,
       assignedDraftSlot: assignedDraftSlot?.slot ?? null,
       assignedDraftSlotLabel: assignedDraftSlot?.label ?? null,
       projectedDraftSlot: projection.slot,
@@ -9361,7 +9348,6 @@ function applyValuationBundle(bundle, { rerender = true } = {}) {
   }
   refreshPlayerPositionRanks();
   state.pickValueCatalog = buildPickValuationCatalog(state.values, state.valueNameMap);
-  state.globalMaxPlayerValue = getGlobalMaxPlayerValue(state.values);
 
   if (state.league && state.rosters.length > 0 && state.users.length > 0) {
     state.normalizedRosters = normalizeRosters(

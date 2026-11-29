@@ -1,9 +1,10 @@
-import { isMarketFile, MARKET_STORE, readBundledFile, readMarketFile } from "./market-data.js";
+import { isMarketFile, MARKET_STORE, readBundledFile, readMarketFile, verifiedArchives } from "./market-data.js";
 import { getStore as getBlobStore } from "@netlify/blobs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   LEGACY_FORMAT_NOTE,
+  MISSING_BOARD_NOTE,
   cardVerdict,
   decodeTradeShare,
   isPriceStamp,
@@ -17,7 +18,7 @@ import {
   stampLabel,
 } from "../../docs/modules/trade-share.js";
 import { formatNumber } from "../../docs/modules/html.js";
-import { isCurrentValueBoard } from "../../docs/modules/values.js";
+import { isCurrentValueBoard, legacyValueSnapshot } from "../../docs/modules/values.js";
 import { playersFromSlimFile } from "../../docs/modules/sleeper.js";
 import { FEWER_BETTER_ADDEND } from "../../docs/modules/verdict-copy.js";
 
@@ -26,7 +27,7 @@ export const SHARE_NAMES_KEY = "sleeper-player-names-v1";
 const NAMES_TTL_MS = 24 * 60 * 60 * 1000;
 const VALUES_TTL_MS = 10 * 60 * 1000;
 export const SITE_ORIGIN = "https://dynastyticker.com";
-export const CARD_DESIGN = "c5";
+export const CARD_DESIGN = "c6";
 export const PAGE_CACHE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
 export const CARD_CACHE = "public, max-age=31536000, immutable";
 export const PAGE_CSP = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://sleepercdn.com https://*.sleepercdn.com; connect-src 'self' https://api.sleeper.app https://site.api.espn.com; form-action 'self'; frame-src 'none'";
@@ -58,7 +59,7 @@ export function codeFromPath(pathname, { suffix = "" } = {}) {
 // so the text, the card and the % never disagree (H2 in review-164).
 // today: the live board's summary when prices moved since the link was made.
 // The preview then says both, in the same neutral words.
-export function shareText(summary, { today = null, legacy = false } = {}) {
+export function shareText(summary, { today = null, legacy = false, repriced = false, historicalPricesOnly = false } = {}) {
   const list = (rows) => rows.map(row => row.name).join(", ");
   const verdict = cardVerdict(summary);
   const fullTitle = `${list(summary.give)} for ${list(summary.get)}: ${verdict.line}`;
@@ -73,27 +74,29 @@ export function shareText(summary, { today = null, legacy = false } = {}) {
     return credited ? `${label} ${n(listed)} + ${n(summary.credit.amount)} ${FEWER_BETTER_ADDEND} = ${n(total)}` : `${label} ${n(total)}`;
   };
   const verdictText = verdict.line;
+  const historyNote = historicalPricesOnly
+    ? "This verdict uses current football-model values. Open the trade to see the original individual values."
+    : legacy ? LEGACY_FORMAT_NOTE : repriced ? MISSING_BOARD_NOTE : "";
   if (summary.unpriced?.length) {
     return {
       title,
-      description: `${verdictText.replace(/^No verdict: /, "").replace(/^./, (c) => c.toUpperCase())} on Dynasty Ticker${summary.stamp ? ` as of ${stampLabel(summary.stamp, { year: true })}` : ""}, so there is no verdict. Open it to check the rest free at Dynasty Ticker.`,
+      description: `${verdictText.replace(/^No verdict: /, "").replace(/^./, (c) => c.toUpperCase())} on Dynasty Ticker${summary.stamp ? ` as of ${stampLabel(summary.stamp, { year: true })}` : ""}, so there is no verdict.${historyNote ? ` ${historyNote}` : ""} Open it to check the rest free at Dynasty Ticker.`,
       alt: `${verdictText}.`,
     };
   }
   return {
     title,
     // Same names as the title and the app: the get side is what Team 1 receives.
-    description: legacy
-      // A 1QB link: today's SF prices, said plainly. Never "as of" the share date.
-      ? `${side("get", "Team 1 receives")} vs ${side("give", "Team 2 receives")}. ${LEGACY_FORMAT_NOTE} Check your own trade free at Dynasty Ticker.`
-      : `${side("get", "Team 1 receives")} vs ${side("give", "Team 2 receives")}. Prices${summary.stamp ? ` as of ${stampLabel(summary.stamp, { year: true })}` : ""}, ${summary.formatLabel}.${summary.packageRuleNote ? ` ${summary.packageRuleNote}` : ""}${today ? ` Today: ${cardVerdict(today).line}.` : ""} Check your own trade free at Dynasty Ticker.`,
+    description: historyNote
+      ? `${side("get", "Team 1 receives")} vs ${side("give", "Team 2 receives")}. ${historyNote} Check your own trade free at Dynasty Ticker.`
+      : `${side("get", "Team 1 receives")} vs ${side("give", "Team 2 receives")}. Prices${summary.stamp ? ` as of ${stampLabel(summary.stamp, { year: true })}` : ""}, ${summary.formatLabel}.${today ? ` Today: ${cardVerdict(today).line}.` : ""} Check your own trade free at Dynasty Ticker.`,
     alt: `${verdictText}. Team 1 receives ${n(summary.getCredited)}, Team 2 receives ${n(summary.giveCredited)}.`,
   };
 }
 
 // Swap the page's default social tags for the trade's. Bots read these without JS.
-export function injectShareMeta(html, { summary, today = null, legacy = false, code, origin = SITE_ORIGIN, version = "" }) {
-  const { title, description, alt } = shareText(summary, { today, legacy });
+export function injectShareMeta(html, { summary, today = null, legacy = false, repriced = false, historicalPricesOnly = false, code, origin = SITE_ORIGIN, version = "" }) {
+  const { title, description, alt } = shareText(summary, { today, legacy, repriced, historicalPricesOnly });
   const url = `${origin}${sharePath(code)}`;
   // The card URL is cached as immutable. The design suffix changes when the
   // card's look or wording changes, so links fetch the new card.
@@ -136,7 +139,8 @@ export async function readSiteFile(rel, origin) {
   // Prices and dated snapshots: the same newest copy the app gets.
   if (isMarketFile(rel)) {
     const file = await readMarketFile(rel, { store: marketStore() });
-    if (file) return file.text;
+    if (!file) throw new Error(`Unavailable price file: ${rel}`);
+    return file.text;
   }
   for (const base of [process.cwd(), join(process.cwd(), "..")]) {
     try {
@@ -232,7 +236,9 @@ export async function loadSnapshot(stamp, { origin = SITE_ORIGIN } = {}) {
   let payload = null;
   try {
     payload = JSON.parse(await readSiteFile(snapshotPath(stamp).slice(1), origin));
-    if (!payload?.sf || valuesVersion(payload) !== stamp) payload = null;
+    if (!payload?.sf || valuesVersion(payload) !== stamp) return null;
+    const historical = verifiedArchives.get(stamp);
+    if (historical) payload = legacyValueSnapshot(payload, historical);
   } catch {
     payload = null;
   }
@@ -255,15 +261,18 @@ export async function summaryForCode(code, deps = {}) {
   // 1QB codes were shared on prices we no longer publish; an SF snapshot from
   // that day is not what the sender saw.
   const shared = snapshot && !decoded.legacyFormat ? shareSummary(decoded, snapshot, names, payload) : null;
-  const summary = shared || today;
+  const historicalPricesOnly = Boolean(shared?.historicalPricesOnly);
+  const summary = historicalPricesOnly ? today : shared || today;
   return {
     decoded,
     shared,
     today,
     summary,
-    same: shared ? sameVerdict(shared, today) : true,
+    same: shared && !historicalPricesOnly ? sameVerdict(shared, today) : true,
+    historicalPricesOnly,
     legacy: Boolean(decoded.legacyFormat),
-    version: shared ? decoded.stamp : valuesVersion(payload),
+    repriced: Boolean(decoded.stamp && !shared && decoded.stamp !== valuesVersion(payload)),
+    version: shared && !historicalPricesOnly ? decoded.stamp : valuesVersion(payload),
   };
 }
 
@@ -295,7 +304,7 @@ export function createSharePageHandler(deps = {}) {
     }
     const hit = await summaryForCode(code, deps).catch(() => null);
     // A valid code whose lookup failed still opens the trade, with the default tags.
-    const body = hit?.summary ? injectShareMeta(html, { summary: hit.summary, today: hit.same ? null : hit.today, legacy: hit.legacy, code, origin, version: hit.version }) : html;
+    const body = hit?.summary ? injectShareMeta(html, { summary: hit.summary, today: hit.same ? null : hit.today, legacy: hit.legacy, repriced: hit.repriced, historicalPricesOnly: hit.historicalPricesOnly, code, origin, version: hit.version }) : html;
     return new Response(body, {
       status: 200,
       headers: {

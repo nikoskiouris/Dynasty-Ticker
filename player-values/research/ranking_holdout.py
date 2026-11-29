@@ -213,7 +213,7 @@ def top(scores, count):
 
 
 def evaluate(year, stats, board):
-    prices, _, _ = value_board(board, {}, season_week=1)
+    prices, _ = value_board(board, season_week=1)
     realized, positions = Counter(), {}
     for season, discount in ((year, 1), (year + 1, .85)):
         outcome = {i: {'pos': r['position'], 'points': float(r['fantasy_points_ppr'])}

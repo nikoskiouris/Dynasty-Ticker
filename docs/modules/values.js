@@ -14,39 +14,31 @@ export function valuationUpdatedAt(bundle) {
   if (Number.isNaN(date.getTime())) return text;
   return date.toISOString().slice(0, 10);
 }
-export const PLAYER_VALUE_MODEL_VERSION = "dynasty-sf-ppr-v5.5";
+export const PLAYER_VALUE_MODEL_VERSION = "dynasty-football-v1";
 
 export function isCurrentValueBoard(payload) {
   return payload?.modelVersion === PLAYER_VALUE_MODEL_VERSION && payload.valueScale === 100;
 }
 
-// The archive predates explicit units. Unlabelled files and these known model
-// versions were written as integer hundredths of today's display unit.
-const archivedIntegerModels = new Set([
-  "football-forecast-v1", "football-forecast-v2", "forecast-consensus-blend-v1",
-  "sleeper-trades-v1", "sleeper-trades-v2", "sleeper-trades-v3", "sleeper-trades-v4",
-  "dynasty-sf-ppr-v1", "dynasty-sf-ppr-v2-preview", "dynasty-sf-ppr-v2",
-]);
-const archivedHundredPointModels = new Set(["dynasty-sf-ppr-v3", "dynasty-sf-ppr-v4", "dynasty-sf-ppr-v5", "dynasty-sf-ppr-v5.1", "dynasty-sf-ppr-v5.2", "dynasty-sf-ppr-v5.3"]);
-
-function priceScale(row) {
-  if (row?.modelVersion === PLAYER_VALUE_MODEL_VERSION || archivedHundredPointModels.has(row?.modelVersion)) {
-    return row.valueScale === 100 ? 100 : null;
-  }
-  if (row?.modelVersion && !archivedIntegerModels.has(row.modelVersion)) return null;
-  return row?.valueScale == null || row.valueScale === 10000 ? 10000 : null;
+// Only a reader that verified the original bytes against the archival manifest
+// can mark a legacy snapshot. A JSON response cannot supply this marker.
+const verifiedLegacyBoards = new WeakSet();
+export function legacyValueSnapshot(board, row) {
+  if (!row || row.valueScale !== 10000 || board?.asOf !== row.asOf || !board?.sf ||
+      (board.modelVersion && board.modelVersion !== row.modelVersion)) return null;
+  const snapshot = { ...board, modelVersion: row.modelVersion, valueScale: row.valueScale };
+  verifiedLegacyBoards.add(snapshot);
+  return snapshot;
 }
 
 export function snapshotPrices(snapshot) {
   if (!snapshot?.sf) return null;
-  const sourceScale = priceScale(snapshot);
-  if (!sourceScale) return null;
+  if (isCurrentValueBoard(snapshot)) return pickValueBundle(snapshot);
+  if (!verifiedLegacyBoards.has(snapshot)) return null;
   const { values, nameMap } = pickValueBundle(snapshot);
-  if (sourceScale === 100) return { values, nameMap, sourceScale };
   return {
-    values: Object.fromEntries(Object.entries(values).filter(([, value]) => Number.isFinite(value))
-      .map(([id, value]) => [id, value / 100])),
-    nameMap, sourceScale,
+    values: Object.fromEntries(Object.entries(values).map(([id, value]) => [id, value / 100])),
+    nameMap, legacy: true,
   };
 }
 
@@ -132,7 +124,6 @@ function formatPayload(payload) {
 export function pickValueBundle(payload, format) {
   if (!payload || typeof payload !== "object") return { values: {}, nameMap: {} };
   if (payload.sf) {
-    // Archived dual-format snapshots are tolerated; only their SF map is read.
     const selected = formatPayload(payload.sf);
     const values = selected?.values && typeof selected.values === "object" ? selected.values : selected || {};
     return {
@@ -335,7 +326,7 @@ export function buildPickValuationCatalog(values, valueNameMap = {}) {
 
 export function getAssetPickBucket(asset) {
   if (asset?.assetType !== "pick") return "any";
-  return normalizePickBucket(asset?.raw?.ktcBucket || asset?.valueBucket || "any");
+  return normalizePickBucket(asset?.valueBucket || "any");
 }
 
 export function buildPickLookupMeta(asset) {
@@ -510,15 +501,6 @@ export function isEstimatedAsset(asset, values, options = {}) {
   return lookupMarketValue(asset, values, valueNameMap, pickCatalog).estimated;
 }
 
-export function getGlobalMaxPlayerValue(values, tradeMaxValue = 0) {
-  let maxValue = Math.max(0.01, Number.isFinite(tradeMaxValue) ? tradeMaxValue : 0);
-  for (const [assetId, value] of Object.entries(values || {})) {
-    if (!String(assetId).startsWith("player:")) continue;
-    if (Number.isFinite(value) && value > maxValue) maxValue = value;
-  }
-  return maxValue;
-}
-
 async function readJsonIfOk(fetchImpl, path) {
   try {
     const response = await fetchImpl(path);
@@ -565,7 +547,6 @@ async function loadValuationBundles(fetchImpl) {
   return {
     sf: { values: sf.values, nameMap: { ...names, ...sf.nameMap } },
     names,
-    marketQuotes: payload.marketQuotes || {},
     players: payload.players && typeof payload.players === "object" ? payload.players : {},
     meta: payload.meta && typeof payload.meta === "object" ? payload.meta : {},
     modelVersion: payload.modelVersion,

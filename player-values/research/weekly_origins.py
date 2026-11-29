@@ -3,12 +3,13 @@
 Run from the repository root:
 PYTHONPATH=player-values python player-values/research/weekly_origins.py --output /tmp/football.json --cache-dir /tmp/football-cache
 
-Each output key is the earliest time at which a replay may use its forecast. Market quotes
-are joined separately by proposal time. The archive contains the current week's Sleeper
+Each output key is the earliest time at which a replay may use its forecast. The archive contains the current week's Sleeper
 projection, and for Week 12 also the next week's. The football model fills unobserved
 weeks from its scoring-rate estimate. The season prior comes from August FantasyPros.
 """
 import argparse
+import csv
+import io
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 import json
@@ -16,8 +17,32 @@ from pathlib import Path
 
 from dynasty_calibration import calibrated_football
 from dynasty_value import raw_board
-from preseason_trade_fit import preseason_projections
 from ranking_holdout import RAW_GITHUB, POSITIONS, csv_rows, fetch, historical_player, normalized
+
+PROJECTIONS = (RAW_GITHUB + 'mborysiak/Fantasy_Football/04f5ae4b6ad1fd9af06d43c1bd32ae861d933f07/'
+               'Data/OtherData/FantasyPros_Projections/2026FantasyPros_Fantasy_Football_Projections_{}.csv')
+# FantasyPros repeats YDS and TDS columns for rushing, receiving and passing.
+# Read each position's stat lines explicitly and reconstruct standard full PPR.
+STATS = {
+    'QB': ('ATT CMP YDS TDS INTS ATT YDS TDS FL', (0, 0, .04, 4, -2, 0, .1, 6, -2)),
+    'RB': ('ATT YDS TDS REC YDS TDS FL', (0, .1, 6, 1, .1, 6, -2)),
+    'WR': ('REC YDS TDS ATT YDS TDS FL', (1, .1, 6, 0, .1, 6, -2)),
+    'TE': ('REC YDS TDS FL', (1, .1, 6, -2)),
+}
+
+
+def preseason_projections(cache):
+    for pos, (columns, weights) in STATS.items():
+        rows = csv.reader(io.StringIO(fetch(PROJECTIONS.format(pos), cache)))
+        if next(rows) != ['Player', 'Team', *columns.split(), 'FPTS']:
+            raise ValueError(f'Unrecognized stat layout for {pos}')
+        for row in rows:
+            if not row[0].strip():
+                continue
+            points = sum(float(value.replace(',', '') or '0') * weight
+                         for value, weight in zip(row[2:-1], weights, strict=True))
+            yield row[0], pos, points, None
+
 
 STATS_REPO = 'antonwilms/sleeper-dashboard-data'
 PROJECTION_REPO = 'jangelpicon/settlers-of-the-gridiron'
@@ -188,7 +213,7 @@ def reconstruct(cache, normalized_path=None, use_espn_remaining=False):
     preseason = preseason_inputs(cache)
     boards, normalized_boards, totals_by_week = {}, {}, {}
     # Both the Aug 24 season projection and this Aug 25 roster/2025 stat commit
-    # preceded the Aug 26 quote used by the preseason replay.
+    # are available at this forecast origin.
     august_revision = 'e38cd8342941edfaffd0f6a131cef136c1a53dc3'
     august = '2026-08-26T07:58:34Z'
     registry = source_json(STATS_REPO, august_revision, 'nfl/players-state/2026-08-22.json', cache)

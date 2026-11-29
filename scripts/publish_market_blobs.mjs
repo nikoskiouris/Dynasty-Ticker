@@ -14,7 +14,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { getStore } from "@netlify/blobs";
-import { MARKET_STORE, isMarketFile } from "../netlify/lib/market-data.js";
+import { MARKET_STORE, SLIM_FILE, isPublishableMarketFile, matchesVerifiedArchive, verifiedArchives } from "../netlify/lib/market-data.js";
 import { priceStamp, snapshotPath } from "../docs/modules/trade-share.js";
 import { PLAYER_VALUE_MODEL_VERSION } from "../docs/modules/values.js";
 
@@ -39,7 +39,7 @@ function sameDatedBoard(board, archive) {
     archive.asOf === board.asOf && isDeepStrictEqual(archive.sf, board.sf);
 }
 
-async function checkLive(origin, release) {
+async function checkLive(origin, release, releaseDirectory) {
   async function read(path) {
     const url = new URL(path, origin);
     url.searchParams.set("deploycheck", String(Date.now()));
@@ -47,15 +47,25 @@ async function checkLive(origin, release) {
     if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}.`);
     return response.json();
   }
-  const board = await read("/data/player_values.json");
+  const [board, directory] = await Promise.all([read("/data/player_values.json"), read("/" + SLIM_FILE)]);
+  if (!isPublishableMarketFile(SLIM_FILE, directory) ||
+      Date.parse(directory.generatedAt) < Date.parse(releaseDirectory.generatedAt) ||
+      (directory.generatedAt === releaseDirectory.generatedAt && !isDeepStrictEqual(directory, releaseDirectory))) {
+    throw new Error("The served Sleeper directory differs from the release and has no newer observation.");
+  }
   const stamp = priceStamp(board.asOf);
-  if (!stamp || board.modelVersion !== release.modelVersion || board.valueScale !== release.valueScale ||
+  if (!isPublishableMarketFile("data/player_values.json", board) || !stamp || board.modelVersion !== release.modelVersion || board.valueScale !== release.valueScale ||
       Date.parse(board.asOf) < Date.parse(release.asOf) || Object.keys(board.sf || {}).length < 300 ||
       !Object.values(board.sf).every(validPrice) || (board.asOf === release.asOf && !sameDatedBoard(board, release))) {
     throw new Error("The served board does not match this release or a newer compatible daily refresh.");
   }
   if (!sameDatedBoard(board, await read(snapshotPath(stamp)))) {
     throw new Error(`Served archive ${stamp} differs from the served prices.`);
+  }
+  const firstVerified = verifiedArchives.values().next().value;
+  const legacyResponse = await fetch(new URL(snapshotPath(firstVerified.stamp), origin), { signal: AbortSignal.timeout(12000) });
+  if (!legacyResponse.ok || !matchesVerifiedArchive(firstVerified, await legacyResponse.text())) {
+    throw new Error("The release is missing its reviewed historic share prices.");
   }
   console.log(`Verified live ${board.modelVersion}, ${Object.keys(board.sf).length} asset prices and archive ${stamp}.`);
 }
@@ -73,30 +83,52 @@ async function main() {
   const read = (rel) => readFile(join(ROOT, "docs", rel), "utf8");
   const values = await read("data/player_values.json");
   const parsed = JSON.parse(values);
-  if (parsed.modelVersion !== PLAYER_VALUE_MODEL_VERSION) throw new Error(`Unexpected modelVersion ${parsed.modelVersion}; not publishing.`);
+  if (!isPublishableMarketFile("data/player_values.json", parsed)) throw new Error("Incompatible price board; not publishing.");
   if (!parsed.sf || Object.keys(parsed.sf).length < 300) throw new Error("player_values.json has too few prices; not publishing.");
   if (parsed.valueScale !== 100 || !Object.values(parsed.sf).every(validPrice)) {
     throw new Error("Prices must be on the 0–100 scale in hundredths.");
   }
-  if (mode === "--check-live") return checkLive(origin, parsed);
+  const directoryText = await read(SLIM_FILE);
+  const directoryData = JSON.parse(directoryText);
+  if (!isPublishableMarketFile(SLIM_FILE, directoryData)) throw new Error("Invalid dated Sleeper directory.");
+  if (mode === "--check-live") return checkLive(origin, parsed, directoryData);
   const index = await read("data/price-history/index.json");
   const history = JSON.parse(index);
-  const latest = history.snapshots?.find((row) =>
-    row.modelVersion === PLAYER_VALUE_MODEL_VERSION && row.valueScale === 100 && row.asOf === parsed.asOf);
+  if (!isPublishableMarketFile("data/price-history/index.json", history)) {
+    throw new Error("Price history contains an incompatible model or stamp.");
+  }
   const stamp = priceStamp(parsed.asOf);
-  if (!stamp || latest?.stamp !== stamp) {
-    throw new Error("Current values have no matching dated archive; not publishing.");
+  const archivePath = `data/price-history/${stamp}.json`;
+  const indexByStamp = new Map(history.snapshots.map(row => [row.stamp, row]));
+  const snapshots = new Map();
+  const directory = await readdir(join(ROOT, "docs/data/price-history"));
+  for (const name of directory) {
+    if (name === "index.json") continue;
+    const rel = `data/price-history/${name}`;
+    const text = await read(rel);
+    const data = JSON.parse(text);
+    if (!isPublishableMarketFile(rel, data) || indexByStamp.get(priceStamp(data.asOf))?.asOf !== data.asOf ||
+        !Object.values(data.sf).every(validPrice)) {
+      throw new Error(`Invalid or unindexed price archive: ${name}.`);
+    }
+    snapshots.set(rel, text);
   }
-
-  const archivePath = `data/price-history/${latest.stamp}.json`;
-  const archiveText = await read(archivePath);
-  const archive = JSON.parse(archiveText);
-  if (!sameDatedBoard(parsed, archive)) {
-    throw new Error("Dated archive does not match the current price scale and values.");
+  if (history.snapshots.length !== snapshots.size || !snapshots.has(archivePath) ||
+      !sameDatedBoard(parsed, JSON.parse(snapshots.get(archivePath)))) {
+    throw new Error("Price history index, archive files and current board disagree.");
   }
-
+  const verifiedNames = await readdir(join(ROOT, "docs/data/verified-archives"));
+  if (!verifiedArchives.size || verifiedNames.length !== verifiedArchives.size) {
+    throw new Error("The reviewed historic archive files disagree with the manifest.");
+  }
+  for (const name of verifiedNames) {
+    const row = verifiedArchives.get(name.replace(/\.json$/, ""));
+    if (!row || name !== `${row.stamp}.json` || !matchesVerifiedArchive(row, await read(`data/verified-archives/${name}`))) {
+      throw new Error(`Unverified historic archive: ${name}.`);
+    }
+  }
   if (mode === "--check-only") {
-    console.log(`Validated ${PLAYER_VALUE_MODEL_VERSION} snapshot and archive ${latest.stamp}.`);
+    console.log(`Validated ${PLAYER_VALUE_MODEL_VERSION} snapshot and ${snapshots.size} archive(s).`);
     return;
   }
   const siteID = process.env.NETLIFY_SITE_ID;
@@ -104,25 +136,27 @@ async function main() {
   if (!siteID || !token) throw new Error("NETLIFY_SITE_ID and NETLIFY_AUTH_TOKEN are required.");
 
   const store = getStore({ name: MARKET_STORE, siteID, token });
-  await saveSnapshot(store, archivePath, archiveText);
+  await saveSnapshot(store, archivePath, snapshots.get(archivePath));
   if (mode === "--archive-only") {
-    console.log(`Preserved release archive ${latest.stamp}.`);
+    console.log(`Preserved release archive ${stamp}.`);
     return;
   }
   const { blobs } = await store.list({ prefix: "data/price-history/" });
   const have = new Set(blobs.map((blob) => blob.key));
-  const snapshots = (await readdir(join(ROOT, "docs/data/price-history")))
-    .filter((name) => /^\d{12}\.json$/.test(name))
-    .map((name) => `data/price-history/${name}`)
-    .filter((rel) => rel !== archivePath && isMarketFile(rel) && !have.has(rel));
 
-  // Snapshots first, then the index that lists them, then the prices: a reader
-  // never sees a stamp whose snapshot is missing.
-  for (const rel of snapshots) {
-    const text = await read(rel);
-    JSON.parse(text);
+  // Snapshots first, then the index that lists them, then the prices.
+  for (const [rel, text] of snapshots) {
+    if (rel === archivePath || have.has(rel)) continue;
     await saveSnapshot(store, rel, text);
     console.log(`published ${rel}`);
+  }
+  // Directory observations refresh even when the price board is unchanged.
+  const previous = await store.getWithMetadata(SLIM_FILE, { type: "json", consistency: "strong" });
+  if (!previous || !isPublishableMarketFile(SLIM_FILE, previous.data) ||
+      Date.parse(previous.data.generatedAt) < Date.parse(directoryData.generatedAt)) {
+    const condition = previous ? { onlyIfMatch: previous.etag } : { onlyIfNew: true };
+    const { modified } = await store.set(SLIM_FILE, directoryText, condition);
+    if (!modified) throw new Error("Another publisher updated the Sleeper directory. Retry this run.");
   }
   await store.set("data/price-history/index.json", index);
   await store.set("data/player_values.json", values);

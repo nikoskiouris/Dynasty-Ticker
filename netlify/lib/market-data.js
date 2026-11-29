@@ -8,15 +8,20 @@
 // the last release. A release never goes backwards, and a day with no publish
 // still serves the release's files.
 import { createHash } from "node:crypto";
+import verifiedHistory from "../../docs/data/verified-archive-index.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
+import { priceStamp } from "../../docs/modules/trade-share.js";
 import { isCurrentValueBoard } from "../../docs/modules/values.js";
 import { join } from "node:path";
 
-export const MARKET_STORE = "market-data";
+// A new namespace prevents older deploys and daily jobs from mixing their
+// prices and immutable share archives with the independent football model.
+export const MARKET_STORE = "market-data-football";
+export const SLIM_FILE = "data/nfl_players_slim.json";
 export const MARKET_TTL_MS = 5 * 60 * 1000;
 
 // Only these files are served. Anything else is a 404.
-const ALLOWED = /^data\/(?:player_values\.json|price-history\/(?:index|\d{12})\.json)$/;
+const ALLOWED = /^data\/(?:player_values\.json|nfl_players_slim\.json|price-history\/(?:index|\d{12})\.json)$/;
 
 export function isMarketFile(rel) {
   return ALLOWED.test(String(rel || ""));
@@ -41,27 +46,59 @@ function parse(text) {
   }
 }
 
-// Which copy is newer. Values compare generatedAt (then asOf); the price
-// history index compares its newest stamp. A dated snapshot never changes, so
-// either copy will do and the bundled one wins.
+export function isPublishableMarketFile(rel, data) {
+  if (!isMarketFile(rel) || !data) return false;
+  if (rel === SLIM_FILE) {
+    const fields = data.fields;
+    if (data.source !== "sleeper" || !priceStamp(data.generatedAt) || !Array.isArray(fields) ||
+        !["full_name", "position", "team", "injury_status", "status"].every(key => fields.includes(key))) return false;
+    const name = fields.indexOf("full_name");
+    const injury = fields.indexOf("injury_status");
+    const rows = Object.values(data.players || {});
+    return rows.length >= 300 && rows.every(row =>
+      Array.isArray(row) && typeof row[name] === "string" && typeof row[injury] === "string");
+  }
+  if (rel === "data/price-history/index.json") {
+    return Array.isArray(data.snapshots) && data.snapshots.length > 0 &&
+      data.snapshots.every(row => isCurrentValueBoard(row) && row.stamp && row.stamp === priceStamp(row.asOf));
+  }
+  if (!isCurrentValueBoard(data) || !data.sf || !Object.keys(data.sf).length || !priceStamp(data.asOf)) return false;
+  if (rel === "data/player_values.json") {
+    return data.meta?.price?.method === "football-surplus" && !Object.hasOwn(data, "marketQuotes") &&
+      data.players && Object.keys(data.players).length > 0 && Object.entries(data.players).every(([id, player]) =>
+        player?.priceBasis === "football" && player.footballScore === data.sf[id] && !Object.hasOwn(player, "marketScore"));
+  }
+  return rel === `data/price-history/${priceStamp(data.asOf)}.json` &&
+    Object.keys(data).every(key => ["asOf", "modelVersion", "valueScale", "sf"].includes(key));
+}
+
+// Compare only files that belong to the current price model. In particular,
+// a retired archive is unavailable even if its filename matches a valid stamp.
 export function newerCopy(rel, bundledText, storedText) {
   const bundled = parse(bundledText);
   const stored = parse(storedText);
-  if (rel === "data/player_values.json") {
-    const bundledIsCurrent = isCurrentValueBoard(bundled);
-    const storedIsCurrent = isCurrentValueBoard(stored);
-    if (!storedIsCurrent) return bundledIsCurrent ? "bundled" : null;
-    if (!bundledIsCurrent) return "stored";
-    const key = (p) => String(p.generatedAt || p.asOf || "");
+  if (!isPublishableMarketFile(rel, stored)) return isPublishableMarketFile(rel, bundled) ? "bundled" : null;
+  if (!isPublishableMarketFile(rel, bundled)) return "stored";
+  if (rel === SLIM_FILE || rel === "data/player_values.json") {
+    const key = (p) => Date.parse(p.generatedAt || p.asOf);
     return key(stored) > key(bundled) ? "stored" : "bundled";
   }
-  if (!stored) return bundled ? "bundled" : null;
-  if (!bundled) return "stored";
   if (rel === "data/price-history/index.json") {
-    const newest = (p) => (Array.isArray(p.snapshots) ? p.snapshots : []).map((row) => String(row?.stamp || "")).sort().pop() || "";
+    const newest = (p) => p.snapshots.map(row => row.stamp).sort().pop();
     return newest(stored) > newest(bundled) ? "stored" : "bundled";
   }
   return "bundled";
+}
+
+// Historic share links may use these reviewed files. They never enter the
+// current-model trend index or come from a remote blob.
+export const verifiedArchives = new Map(verifiedHistory.snapshots.map(row => [row.stamp, row]));
+
+export function matchesVerifiedArchive(row, text) {
+  if (typeof text !== "string" || !/^20\d{10}$/.test(row?.stamp || "")) return false;
+  const data = parse(text);
+  return typeof data?.asOf === "string" && data.asOf === row.asOf && priceStamp(data.asOf) === row.stamp &&
+    createHash("sha256").update(text).digest("hex") === row.sha256;
 }
 
 const cache = new Map();
@@ -70,6 +107,15 @@ export async function readMarketFile(rel, { store = null, now = Date.now(), read
   if (!isMarketFile(rel)) return null;
   const hit = cache.get(rel);
   if (hit && now - hit.at < MARKET_TTL_MS) return hit.value;
+  const stamp = /^data\/price-history\/(\d{12})\.json$/.exec(rel)?.[1];
+  const verified = verifiedArchives.get(stamp);
+  if (verified) {
+    const text = await readBundled(`data/verified-archives/${stamp}.json`);
+    if (!matchesVerifiedArchive(verified, text)) return null;
+    const value = { text, source: "verified", etag: `W/"${verified.sha256}"` };
+    cache.set(rel, { at: now, value });
+    return value;
+  }
   // Keep a previously published board through a transient Blobs outage.
   const previousStored = hit?.value.source === "stored" ? hit.value.text : null;
   const [bundledText, storedText] = await Promise.all([

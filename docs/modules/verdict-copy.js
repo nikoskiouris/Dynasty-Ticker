@@ -34,13 +34,12 @@ export const TIER_LABELS = LABEL;
 // The ⓘ explainer line for the tiers.
 export const TIER_EXPLAINER = `Even: within ${TIER_BANDS.even}%. Close: up to ${TIER_BANDS.edge}%. Unfair: up to ${TIER_BANDS.favors}%. Lopsided: more than that.`;
 
-// Plain words for the extra on the side that has fewer, better pieces.
-// Pending Designer. The numbers stay in the callers.
-export const FEWER_BETTER_LABEL = "Elite asset premium";
-export const FEWER_BETTER_ADDEND = "for fewer, better pieces";
+// Shared labels for the roster-space credit on the side with the highest-valued asset.
+export const FEWER_BETTER_LABEL = "Roster-space credit";
+export const FEWER_BETTER_ADDEND = "in roster-space credit";
 export const PRICE_FACTORS_LINE = "Connecting a league never changes a player's price.";
 export const UNAVAILABLE_PRICE_LINE = "Unavailable means we do not have a price for that player or pick right now. Dynasty Ticker does not guess one.";
-export const FEWER_BETTER_LINE = "Fewer, better pieces are worth extra. This changes the verdict, not listed prices.";
+export const FEWER_BETTER_LINE = "The side receiving the highest-valued asset earns a credit when the other side gets more value in supporting pieces.";
 
 // side: "give" or "get", the side that has the best player and gets the extra.
 // opts.pick: the best asset is a draft pick, so say "piece" instead of "player".
@@ -55,11 +54,11 @@ export function fewerBetterBody(amountText, side, bestName = "", { pick = false,
   else if (name) who = `${name} is the best player in this deal.`;
   else who = shared ? `The best ${noun} in this deal is on the ${sideLabel}.` : `The best ${noun} in this deal is on the ${sideWord} side.`;
   const what = shared ? `the ${sideLabel}` : `what you ${sideWord}`;
-  return `${who} One great ${noun} is worth more than several smaller ones adding up to the same total, so we add ${amountText} to ${what}. Player prices don't change.`;
+  return `${who} The other side receives more value in supporting pieces. This adds ${amountText} in roster-space credit to ${what}. Each asset keeps its listed value.`;
 }
 
 export function fewerBetterOffer(amountText, side) {
-  return `Extra for fewer, better pieces +${amountText} to ${side}.`;
+  return `Roster-space credit +${amountText} to ${side}.`;
 }
 
 const round1 = (value) => Math.round(value * 10) / 10;
@@ -151,8 +150,8 @@ export const EVEN_UP_CLOSES_AT = TIER_BANDS.edge;
 
 const countText = (value) => roundPrice(Math.abs(Number(value) || 0)).toLocaleString("en-US");
 
-// Cold /t detail line: listed total, then the extra for fewer, better pieces.
-// "Give 192.24 (118.11 + 74.13 for fewer, better pieces). Get 144.57."
+// Cold /t detail line: listed total, then the extra in roster-space credit.
+// "Give 192.24 (118.11 + 74.13 in roster-space credit). Get 144.57."
 export function creditedTotalsLine({ giveListed = 0, getListed = 0, stars = 0, starSide = "" } = {}) {
   const part = (name, listed, key) => {
     const extra = starSide === key && stars > 0 ? roundPrice(stars) : 0;
@@ -193,7 +192,7 @@ export function evenUpCopy(choice, side, { afterLine = "" } = {}) {
   if (!choice) return "";
   const who = side === "Give" || side === "Get" ? `The ${side} side` : String(side || "They");
   const verb = who === "You" || who === "They" ? "add" : "adds";
-  // A scored choice already counts the fewer-better-pieces credit: when it
+  // A scored choice already counts the roster-space credit: when it
   // closes, name it and the verdict after, even if its price is far from the raw gap.
   if (choice.closes && Number.isFinite(Number(choice.pct))) {
     return `${who} ${verb} a ${choice.name} (${formatNumber(choice.value)}).${afterLine ? ` After that: ${afterLine}.` : ""}`;

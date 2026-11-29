@@ -22,6 +22,7 @@
     "docs/data/player_values.json",
     "docs/data/nfl_players_slim.json",
     "docs/data/price-history/*.json",
+    "docs/data/verified-archives/*.json",
     "netlify/fonts/*.ttf",
     "docs/brand/wordmark-on-dark.svg",
     "node_modules/@resvg/resvg-wasm/index_bg.wasm",
@@ -74,6 +75,12 @@
 # rewritten request keeps its own URL, so a ?file= in "to" never arrives.
 [[redirects]]
   from = "/data/player_values.json"
+  to = "/.netlify/functions/market"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/data/nfl_players_slim.json"
   to = "/.netlify/functions/market"
   status = 200
   force = true

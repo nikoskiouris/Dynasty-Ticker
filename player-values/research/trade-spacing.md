@@ -14,15 +14,15 @@ The sample allows different numbers of WR and ordinary flex starters and differe
 
 For each trade with positive published estimates for every player in both models, sum **listed individual prices** on each side. Compute absolute gap as `abs(left − right) / (left + right)`. For unequal packages, compute signed bias as `(more-player side − fewer-player side) / (left + right)`. For example, sides worth 60 and 40 have a 20% absolute gap. A negative bias means the pricing system gave the side with more players the lower total. This measures asset-price spacing directly and excludes the calculator's separate package adjustment. The price unit cancels out of both metrics. A model with lower error on one-for-one deals alone can still assign unusable prices to two-for-one deals.
 
-Run with Python 3.10+, Git and the repository history containing v3 commit `cb822a483f1cc421152f94a08c573a562e7d77c0` and v4 commit `7837cf04672c393355c50dc6bacfc8f056f0a2ee`. The [audit script](trade_spacing.py) loads both fixed implementations and evaluates only their common priced trades. Downloads are cached locally. No manager identifiers or names are included in the report.
+The [audit command](trade_spacing.py) evaluates the currently installed football model with archived pre-proposal inputs. It reports coverage and error by season. Downloads are cached locally.
 
 ```sh
 python3 player-values/research/trade_spacing.py
 ```
 
-## Results
+## Historical football-only results
 
-Each pair shows v3 followed by v4. The through-Week-2 rows include the preseason trades.
+These figures come from earlier v3 and v4 football-only forecasts. The through-Week-2 rows include the preseason trades.
 
 | Season and trade window | Fully priced / eligible | Median absolute gap, v3 → v4 | Unequal deals | Median more-player bias, v3 → v4 | Two-for-ones | Median two-player bias, v3 → v4 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

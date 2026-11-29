@@ -2,8 +2,7 @@
 
 Each UTC key is the publication commit time, in Unix milliseconds. Both the ranks
 and the FantasyPros-to-Sleeper ID crosswalk are downloaded at that exact SHA.
-Only positive player quotes enter the expert ranking. Rookie picks use the
-separate FantasyCalc market input.
+Only positive player quotes enter the expert ranking. The export contains player ranks only.
 """
 import argparse
 import json
