@@ -38,6 +38,7 @@ export function createState() {
     playerPositionRankByAssetId: {},
     pickValueCatalog: [],
     tradedPicks: [],
+    tradedPicksLoaded: false,
     currentDraftContext: null,
     draftedPickByKey: new Map(),
     targetFilters: { players: true, picks: false },

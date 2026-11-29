@@ -32,6 +32,8 @@ Read each task exactly as written.
    - Done when their league is loaded and they name a trade (or a reason not to trade) using what the app showed.
    - Follow-up: "Why would the other manager say yes?"
 
+For a session focused on replacing KTC, substitute a live decision for task 2. Ask the manager to bring an offer they are already considering. Say, "Start with this offer in Dynasty Ticker. Use whatever tools you normally would to decide what to do." Record whether they sent, changed, or held the offer, any other tool they opened, and which link they would share with their leaguemate. If they opened another tool, ask afterward, "What did you go there to find out?" Keep their answer in their own words. A decision to hold the offer can be a completed task.
+
 ## What to record per task
 
 | Field | What to write |
