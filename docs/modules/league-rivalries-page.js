@@ -131,6 +131,7 @@ export function renderRivalries(archive) {
   return `${renderComparison(archive.leagueId, history, managers)}
   <section class="workspace-panel">
     <h2>Head-to-head grid</h2>
+    <p class="history-scroll-hint muted small">Swipe across to see more columns.</p>
     <div class="league-history-scroll" role="region" tabindex="0" aria-label="All-time head-to-head records">
       <table class="league-history-table league-history-h2h"><thead>
         <tr><th scope="col">Manager</th>${managers.map((row) => `<th scope="col">${e(row.name)}</th>`).join("")}</tr></thead>

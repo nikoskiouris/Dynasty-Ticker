@@ -562,11 +562,14 @@ el.meSelect?.addEventListener("change", () => {
   renderSessionSnapshot();
   updateUrlState({ mode: "replace" });
 });
-// The hub's "Which team is yours?" picker drives the same Manager select.
+// League page team pickers drive the same Manager select.
 document.addEventListener("change", (event) => {
-  if (!["hub-team-select", "team-page-select"].includes(event.target?.id) || !el.meSelect || !event.target.value) return;
+  if (!["hub-team-select", "team-page-select", "standings-team-select"].includes(event.target?.id) || !el.meSelect || !event.target.value) return;
   applyMeSelectValue(event.target.value);
   el.meSelect.dispatchEvent(new Event("change"));
+  if (event.target.id === "standings-team-select") {
+    document.querySelector("#my-playoff-heading")?.focus({ preventScroll: true });
+  }
 });
 document.addEventListener("submit", (event) => {
   const form = event.target.closest?.("[data-preview-connect]");
@@ -696,6 +699,7 @@ document.addEventListener("focusin", (event) => {
   if (said && said === String(node.textContent || "").replace(/\s+/g, " ").trim()) live.textContent = "";
 });
 window.addEventListener("popstate", (event) => {
+  document.querySelector("#rank-asset-dialog[open]")?.close();
   requestedArchiveChapter = archiveChapterFromUrl(window.location);
   tradeHistoryLocation = tradeHistoryFromUrl(window.location);
   // Skip to content only adds #workspace. That is not a desk move, and the
@@ -1251,7 +1255,7 @@ function renderActivePage() {
         <h2>${escapeHtml(state.leagueName || "League")}</h2>
         <p class="muted small">${state.league?.status === "pre_draft" ? "This league hasn't drafted yet." : `${live ? `Live · Week ${model.currentWeek}` : `Week ${model?.currentWeek || "—"}`}`}</p>
         ${savedAt ? `<p class="league-saved-note" role="status">${escapeHtml(savedLeagueNote(savedAt))}</p>` : ""}
-        ${model ? `${renderStandingsPanel(model, sim)}${renderPlayoffOddsPanel(model, sim)}`
+        ${model ? `${renderMyPlayoffStanding(model, sim)}${renderStandingsPanel(model, sim)}${renderPlayoffOddsPanel(model, sim)}`
           : '<p role="status">Standings are loading from Sleeper…</p>'}`;
     }
     startStandingsPolling();
@@ -2348,7 +2352,6 @@ function applyTradeRoute(route) {
 // A dated stamp whose file was pruned still opens today's board, with a note.
 async function loadSharedTrade(code, draft) {
   state.sharedTrade = null;
-  state.sharedEditing = false;
   const decoded = decodeTradeShare(code || "");
   if (!decoded) return;
   const entry = { code, decoded, key: draftAssetKey(draft), snapshot: null, snapshotState: decoded.stamp ? "loading" : "none" };
@@ -4464,11 +4467,52 @@ function resolveCurrentChampion() {
   return snapshot?.champion || null;
 }
 
+function renderMyPlayoffStanding(model, sim) {
+  const team = model.teams.get(connectedRosterId());
+  const heading = '<h2 id="my-playoff-heading" tabindex="-1">Am I in?</h2>';
+  if (!team) {
+    return `<section class="workspace-panel my-playoff-standing">${heading}
+      ${renderTeamPick({ teams: leagueTeamChoices(), controlId: "standings-team-select" })}</section>`;
+  }
+
+  const played = team.gamesPlayed > 0 || team.wins + team.losses + team.ties > 0;
+  const odds = model.regularSeasonComplete ? null : sim?.byRosterId?.get(team.rosterId);
+  let status;
+  if (model.regularSeasonComplete) {
+    // Commissioners can override seeds. Once the season ends, use the published field.
+    const bracket = state.leagueHistory.find((entry) => entry.isCurrent)?.winnersBracket || [];
+    const field = new Set(bracket.flatMap((match) => [match.t1, match.t2]).filter(Boolean).map(String));
+    status = "Awaiting the playoff field";
+    if (field.has(team.rosterId)) status = "Made the playoffs";
+    else if (field.size === model.playoffTeams) status = "Missed the playoffs";
+  } else if (odds?.clinched || odds?.eliminated) {
+    status = odds.clinched ? "Playoff spot clinched" : "Eliminated";
+  } else if (played) {
+    status = team.seed ? "Currently in a playoff spot" : "Outside the playoff spots";
+  } else {
+    status = "No completed games yet";
+  }
+  const metrics = [];
+  if (played) metrics.push(`<div><dt>Overall rank</dt><dd>${team.rank} of ${model.standings.length}</dd></div>`);
+  if (!model.regularSeasonComplete) {
+    if (played) metrics.push(`<div><dt>Playoff seed</dt><dd>${team.seed || "Outside field"}</dd></div>`);
+    metrics.push(`<div><dt>Playoff chance</dt><dd>${odds ? escapeHtml(percentLabel(odds.playoffPct)) : "Unavailable"}</dd></div>`);
+  }
+  return `<section class="workspace-panel my-playoff-standing">${heading}
+    <p><strong>${escapeHtml(team.teamName || team.name)}</strong>${played ? ` · ${escapeHtml(team.recordLabel)}` : ""}</p>
+    <p>${status}</p>
+    ${metrics.length ? `<dl>${metrics.join("")}</dl>` : ""}
+    ${odds ? `<p class="muted small">Estimated from ${sim.iterations.toLocaleString()} season simulations.</p>` : ""}
+  </section>`;
+}
+
 function renderStandingsPanel(model, sim) {
   const hasGames = model.standings.some((team) => team.gamesPlayed > 0 || team.wins + team.losses > 0);
   const showDivisions = model.divisions.length > 1;
   const view = showDivisions && state.standingsView === "division" ? "division" : "overall";
-  const rowOpts = { playoffTeams: model.playoffTeams, hasGames: hasGames && !model.regularSeasonComplete };
+  const divisionSeeds = model.divisionCount > 1 && model.seedType !== 2;
+  const rankLabel = view === "division" ? "Division rank" : "Overall rank";
+  const rowOpts = { rankLabel, playoffTeams: model.playoffTeams, hasGames: hasGames && !model.regularSeasonComplete };
   const rowsHtml = view === "division"
     ? model.divisions.map((division) => `
         <div class="standings-division">
@@ -4478,7 +4522,7 @@ function renderStandingsPanel(model, sim) {
       `).join("")
     : model.standings.map((team, index) => renderStandingsRow(team, sim, {
         ...rowOpts,
-        showLine: hasGames && !model.regularSeasonComplete && index === model.playoffTeams - 1 && index < model.standings.length - 1,
+        showLine: hasGames && !divisionSeeds && !model.regularSeasonComplete && index === model.playoffTeams - 1 && index < model.standings.length - 1,
         position: index + 1,
       })).join("");
 
@@ -4496,6 +4540,7 @@ function renderStandingsPanel(model, sim) {
         ` : ""}
       </div>
       ${state.seasonLoadError ? `<p role="status">${escapeHtml(state.seasonLoadError)}</p>` : ""}
+      ${divisionSeeds ? `<p class="muted small">${model.seedType === 1 ? "Division winners qualify automatically. Qualifiers are seeded by overall rank." : "Division winners take the top playoff seeds. Overall rank determines the remaining spots."}</p>` : ""}
       <div class="standings-legend muted small">
         <span>Luck: real wins minus all-play expected wins. ${infoTipMarkup({ id: "pop-standings-luck", label: "What luck means", text: luckExplainer(model) })}</span>
         ${model.medianGames ? "<span>Includes weekly median games.</span>" : ""}
@@ -4503,7 +4548,7 @@ function renderStandingsPanel(model, sim) {
       ${!hasGames ? `<p class="standings-not-started">Standings begin after Week ${model.startWeek || 1}.</p>` : ""}
       <div class="standings-table"${hasGames ? "" : " hidden"}>
         <div class="standings-head">
-          <span>#</span><span>Team</span><span>Record</span><span class="col-pf">Points</span><span class="col-pa">Pts against</span><span class="col-streak">Streak</span><span class="col-allplay">All-play</span><span class="col-luck">Luck</span>
+          <span>${rankLabel}</span><span>Team</span><span>Record</span><span class="col-pf">Points</span><span class="col-pa">Pts against</span><span class="col-streak">Streak</span><span class="col-allplay">All-play</span><span class="col-luck">Luck</span>
         </div>
         ${rowsHtml}
       </div>
@@ -4511,17 +4556,17 @@ function renderStandingsPanel(model, sim) {
   `;
 }
 
-function renderStandingsRow(team, sim, { showLine, position, divisionLeader = false, playoffTeams = 6, hasGames = false }) {
+function renderStandingsRow(team, sim, { rankLabel, showLine, position, divisionLeader = false, playoffTeams = 6, hasGames = false }) {
   const odds = sim?.byRosterId?.get(team.rosterId);
   const seed = team.seed;
   const badges = [];
-  if (hasGames && seed && seed <= playoffTeams) badges.push(`<span class="seed-chip" title="Playoff seed ${seed}">Seed ${seed}</span>`);
+  if (hasGames && seed && seed <= playoffTeams) badges.push(`<span class="seed-chip">Playoff seed ${seed}</span>`);
   if (divisionLeader) badges.push(`<span class="mini-chip">Div lead</span>`);
   if (odds?.clinched) badges.push(`<span class="mini-chip green">Clinched</span>`);
   if (odds?.eliminated) badges.push(`<span class="mini-chip rose">Out</span>`);
   const streakLabel = team.streak?.length ? team.streak.label : "—";
   return `
-    <div class="standings-row ${String(team.rosterId) === connectedRosterId() ? "you" : ""} ${showLine ? "playoff-line" : ""}" data-action="set-lens-teams" data-roster-id="${escapeHtml(team.rosterId)}" role="link" tabindex="0" aria-label="${escapeHtml(`${position}. ${team.name}, ${team.recordLabel}. Open team page`)}">
+    <div class="standings-row ${String(team.rosterId) === connectedRosterId() ? "you" : ""} ${showLine ? "playoff-line" : ""}" data-action="set-lens-teams" data-roster-id="${escapeHtml(team.rosterId)}" role="link" tabindex="0" aria-label="${escapeHtml(`${team.name}, ${rankLabel} ${position}${hasGames && seed ? `, playoff seed ${seed}` : ""}, ${team.recordLabel}. Open team page`)}">
       <span class="rank-number">${position}</span>
       <div class="standings-team">
         ${renderTeamIdentity(team.rosterId, { showTeamName: false })}
@@ -4597,7 +4642,7 @@ function renderPlayoffOddsPanel(model, sim) {
         <div class="odds-head"><span>Team</span><span>Playoffs</span><span>Title</span><span>Proj W</span></div>
         ${rows.map((row) => renderOddsRow(row, sim)).join("")}
       </div>
-      <p class="muted small">${model.divisionCount > 1 && model.seedType !== 2 ? (model.seedType === 1 ? "Division winners qualify for the playoffs. " : "Division winners take the top seeds. ") : ""}${sim.byeCount > 0 ? `Top ${sim.byeCount} seed${sim.byeCount === 1 ? "" : "s"} get a first-round bye.` : ""}</p>
+      ${sim.byeCount > 0 ? `<p class="muted small">Top ${sim.byeCount} seed${sim.byeCount === 1 ? "" : "s"} get a first-round bye.</p>` : ""}
     </section>
   `;
 }
@@ -5009,7 +5054,7 @@ function setDraft(next, { keepNotice = false, fromTalk = false } = {}) {
   // returns to the trade that was shared instead of leaving the site.
   const leavingShared = Boolean(activeSharedTrade(state.valueCalc)) && !activeSharedTrade(next);
   // An add from a player page or the rankings opens Trade Calculator as a new place
-  // (rank-calc already saved the page it came from).
+  // (addDraftFromPlayers already saved the page it came from).
   const pushNow = leavingShared || draftPushNext;
   draftPushNext = false;
   if (leavingShared) prepareDeskPush();
@@ -5190,7 +5235,6 @@ function paintTradeDraft() {
     <p>Market quotes set player and draft pick prices. For players without a quote, projected points above replacement determine the price.</p>
   </details>`;
   host.dataset.sharedView = shared ? "1" : "";
-  host.dataset.sharedEditing = shared && state.sharedEditing ? "1" : "";
   if (shared) {
     host.innerHTML = `
       <div class="shared-trade-head">
@@ -5201,14 +5245,11 @@ function paintTradeDraft() {
       </div>
       <div id="draft-notice">${renderBadShareNotice()}${renderDroppedPlayerNotice()}${renderDraftNotice()}</div>
       <div id="value-calc-verdict" class="calc-verdict">${renderDraftVerdict(view)}</div>
+      <div id="draft-actions" class="calc-actions">${renderDraftActions(view, true)}</div>
       <div class="calc-grid">
         ${renderDraftPane("right", view)}
         ${renderDraftPane("left", view)}
       </div>
-      <div id="draft-actions" class="calc-actions">${renderDraftActions(view, true)}</div>
-      ${state.sharedEditing ? "" : `<div class="shared-trade-cta">
-        <button type="button" class="ghost-btn shared-edit-btn" data-action="shared-edit">Edit this trade</button>
-      </div>`}
       ${priceNotes}
       <div id="draft-team" class="draft-team">${renderDraftTeam(view)}</div>
     `;
@@ -5301,8 +5342,8 @@ function tradeSearchPlaceholder() {
 function renderTradeTalk() {
   return `<section class="talk-box smart-trade-search" aria-labelledby="trade-talk-label">
     <form class="talk-form" data-trade-talk novalidate>
-      <label id="trade-talk-label" for="trade-talk-input">Search for one asset or build an exact trade</label>
-      <div class="talk-row"><input id="trade-talk-input" name="say" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="smart-trade-list" data-input="smart-trade" maxlength="${TRADE_TALK_MAX}" placeholder="${tradeSearchPlaceholder()}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" /><button type="submit" class="talk-send" aria-label="Build trade">Build trade</button></div>
+      <label id="trade-talk-label" for="trade-talk-input">Search for a player or pick, or enter both sides of an offer</label>
+      <div class="talk-row"><input id="trade-talk-input" name="say" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="smart-trade-list" data-input="smart-trade" maxlength="${TRADE_TALK_MAX}" placeholder="${tradeSearchPlaceholder()}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" /><button type="submit" class="talk-send">Check an offer</button></div>
       <div id="smart-trade-list" class="smart-trade-list" role="listbox" hidden></div>
       <span id="smart-trade-count" class="sr-only" role="status" aria-live="polite"></span>
     </form>
@@ -5397,7 +5438,6 @@ function renderTradeTalkLog() {
   return `
     <div class="talk-turn">
       ${showLines ? `<div class="talk-lines">${turn.lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>` : ""}
-      ${turn.offerAdvice ? `<div>${renderTradeAdviceButton({ ready: true })}</div>` : ""}
       ${showConnect ? `<div class="talk-lines"><p>${escapeHtml(turn.connectLine)}</p></div><button type="button" class="talk-connect" data-action="draft-connect">Connect my league</button>` : ""}
       ${turn.groups.map((group, index) => `
         <div class="talk-choice" data-choice-index="${index}" role="group" aria-label="${escapeHtml(group.title)}">
@@ -5644,7 +5684,6 @@ function runTradeTalk(text, pendingPlan = null) {
     groups,
     connectLine,
     pendingPlan: choose ? plan : null,
-    offerAdvice: plan.intent === "packages" && tradeAdviceReady(after),
     next: plan.sidesGuessed && bothSides
       ? [...tradeTalkNext(after).filter((text) => text !== "clear").slice(0, 2), "flip sides"]
       : tradeTalkNext(after),
@@ -5877,16 +5916,29 @@ function renderDraftBasis(view) {
     ${legacy ? `<p class="muted">1QB link · Repriced for Superflex.</p>` : ""}</div>`;
 }
 
-// /t/<code> that does not decode. The calculator stays usable underneath.
-// "Bijan Robinson for Malik Nabers + 1 more"
-// Before Sleeper names load an item's name is its raw id; never show that.
 function sharedTradeTitle(view) {
-  const raw = (name) => !name || /^(player|pick):/i.test(String(name)) || /^\d+$/.test(String(name));
-  const all = [...view.draft.left, ...view.draft.right];
-  if (all.some((item) => raw(item.name))) {
-    return `${pieceCount(view.draft.left)} for ${pieceCount(view.draft.right)}`;
-  }
-  return `${sharedSideTitle(view.draft.left)} for ${sharedSideTitle(view.draft.right)}`;
+  const names = withPlayerDirectoryNames(view.basis.nameMap, state.players);
+  const title = items => {
+    const rows = items.map(item => ({ name: draftItemDisplayName(item, names) }));
+    return rows.every(row => row.name) ? sharedSideTitle(rows, 2) : pieceCount(items);
+  };
+  return `${title(view.draft.left)} for ${title(view.draft.right)}`;
+}
+
+// Keep long packages readable while distinguishing packages with the same first pieces.
+function sharedReceivers(summary) {
+  const get = sharedSideTitle(summary.get, 2);
+  const give = sharedSideTitle(summary.give, 2);
+  return {
+    team1: `the ${get === give ? sharedSideTitle(summary.get, SHARE_MAX_SIDE) : get} side`,
+    team2: `the ${get === give ? sharedSideTitle(summary.give, SHARE_MAX_SIDE) : give} side`,
+  };
+}
+
+function sharedVerdictLine(summary) {
+  if (summary.unpriced.length) return summary.label;
+  const { team1, team2 } = sharedReceivers(summary);
+  return verdictLineNamed(summary.verdict, { Get: `${team1} receives`, Give: `${team2} receives` });
 }
 
 function renderBadShareNotice() {
@@ -6371,10 +6423,10 @@ function renderDraftActions(view, shared = false) {
   if (empty) return "";
   const large = [view.draft.left, view.draft.right].some((side) => side.length > SHARE_MAX_SIDE);
   return `
-    ${shared ? '<a class="shared-own-btn" href="/trade" data-action="shared-check-own">New trade</a>' : ""}
+    ${shared ? '<button type="button" class="shared-edit-btn" data-action="shared-edit">Edit a copy</button>' : ""}
     ${ready && !shared ? renderTradeAdviceButton({ ready }) : ""}
     ${draftShareCode(view) ? '<button type="button" class="ghost-btn btn-sm calc-share" data-action="trade-share">Share trade</button>' : ""}
-    ${shared ? "" : '<button type="button" class="ghost-btn" data-action="draft-swap">Swap sides</button><button type="button" class="ghost-btn" data-action="value-clear">Clear trade</button>'}
+    ${shared ? '<a class="shared-new-link" href="/trade" data-action="shared-check-own">New trade</a>' : '<button type="button" class="ghost-btn" data-action="draft-swap">Swap sides</button><button type="button" class="ghost-btn" data-action="value-clear">Clear trade</button>'}
     ${large ? `<p class="muted small">Dated share links support up to ${SHARE_MAX_SIDE} assets per side. Copy the page address to share this offer at current prices.</p>` : ""}
     <p class="calc-share-status" role="status" aria-live="polite"></p>
   `;
@@ -6394,7 +6446,7 @@ function renderDraftVerdict(view) {
   if (view.missingPrices) {
     const shared = sharedVerdictFor(view);
     const history = shared?.shared
-      ? `<p>${escapeHtml(shared.date)} · ${escapeHtml(shared.shared.label)}</p>${renderArchivedTradePrices(shared.shared)}`
+      ? `<p>${escapeHtml(shared.date)} · ${escapeHtml(sharedVerdictLine(shared.shared))}</p>${renderArchivedTradePrices(shared.shared)}`
       : shared?.missing ? `<p>${escapeHtml(missingBoardNote(shared.date))}</p>` : "";
     return `<section class="calc-summary"><h3>Current verdict unavailable</h3><p>${escapeHtml(missingDraftPrices(view))}</p>${history}</section>`;
   }
@@ -6415,7 +6467,7 @@ function renderDraftVerdict(view) {
   const receivers = { team1: draftReceivingTeam("right", view), team2: draftReceivingTeam("left", view) };
   return `
     <section class="calc-summary">
-      ${renderTradeFairness(verdict, receivers)}
+      ${renderTradeFairness(verdict, sharedView ? sharedReceivers(sharedView.today) : receivers)}
       ${sharedView ? renderSharedVerdictHead(sharedView) : ""}
       ${evenUp ? `<p class="calc-even"><strong>Even it up</strong> ${escapeHtml(evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), teamNames))}</p>` : ""}
       ${renderVerdictFinePrint(`
@@ -6449,7 +6501,7 @@ function renderSharedVerdictHead(shared) {
   }
   return `
     <dl class="calc-shared">
-      <div><dt>When shared · ${escapeHtml(shared.date)}</dt><dd>${verdictLineHtml(shared.shared.label)}</dd></div>
+      <div><dt>When shared · ${escapeHtml(shared.date)}</dt><dd>${verdictLineHtml(sharedVerdictLine(shared.shared))}</dd></div>
     </dl>
     ${renderArchivedTradePrices(shared.shared)}
   `;
@@ -6690,17 +6742,55 @@ function addDraftAsset(side, asset, { fromTalk = false } = {}) {
   return true;
 }
 
-function addDraftFromPlayers(assetId, name, kind) {
-  if (!assetId) return;
+function openRankAssetDialog(assetId, inspectPick = false) {
+  const row = cachedRankRows().find(item => item.assetId === assetId);
+  const dialog = document.getElementById("rank-asset-dialog");
+  if (!row || !dialog) return;
+  const heading = dialog.querySelector("h2");
+  const content = dialog.querySelector("[data-rank-asset-content]");
+  const id = escapeHtml(row.assetId);
+  if (inspectPick) {
+    heading.textContent = row.name;
+    const spread = row.spread.map(slot => `${slot.label} ${formatNumber(slot.value)}`).join(" · ");
+    content.innerHTML = `<p>Dynasty value <strong>${formatNumber(row.value)} / 100</strong></p>
+      ${spread ? `<p>${escapeHtml(spread)}</p>` : ""}
+      <button type="button" data-action="rank-calc" data-asset-id="${id}">Add to trade</button>`;
+  } else {
+    const view = buildDraftView();
+    if (valueCalcHasAsset(view.draft, row)) {
+      heading.textContent = row.name;
+      const side = view.draft.right.some(item => item.assetId === row.assetId) ? "right" : "left";
+      content.textContent = `${draftReceivingTeam(side, view)} already receives ${row.name} in this draft.`;
+    } else {
+      heading.textContent = `Who receives ${row.name}?`;
+      const choices = ["right", "left"].map(side => {
+        const team = draftReceivingTeam(side, view);
+        const names = view.draft[side].map(item => draftItemDisplayName(item, view.basis.nameMap) || item.name);
+        return `<button type="button" class="rank-side-choice" data-action="rank-add-side" data-side="${side}" data-asset-id="${id}">
+          ${escapeHtml(team)} receives<small>${escapeHtml(names.join(" + ") || "Empty side")}</small></button>`;
+      });
+      content.innerHTML = `<div class="rank-side-choices">${choices.join("")}</div>`;
+    }
+  }
+  if (!dialog.open) dialog.showModal();
+  heading.focus({ preventScroll: true });
+}
+
+function addDraftFromPlayers(assetId, side) {
+  const row = cachedRankRows().find(item => item.assetId === assetId);
+  if (!row || !["right", "left"].includes(side)) return;
+  document.getElementById("rank-asset-dialog").close();
+  // Save the ranking or profile as the Back destination before opening the offer.
+  prepareDeskPush();
+  draftPushNext = true;
+  state.ranks.selectedId = "";
   selectedTradeSearchSide = "";
   playersBoardOpen = false;
-  // Player detail always adds to Team 1 Receives. Ownership is context, not
-  // permission to move the owner's existing draft or swap this action's side.
-  // Team 1 Receives is the get side ("right"); Team 2 Receives is give (027).
-  const added = addDraftAsset("right", { assetId, name, assetType: kind === "pick" ? "pick" : "player" });
+  const added = addDraftAsset(side, { assetId, name: row.name, assetType: row.kind });
+  draftPushNext = false;
   openRoom("trades", "calculator");
-  // Say what changed: the trade may already have had pieces in it.
-  if (added) showTalkToast([`Added ${name || "it"} to ${draftReceivingTeam("right", buildDraftView())}.`]);
+  patchTradeDraft();
+  if (added) announceDraftEdit(`Added ${row.name} to ${draftReceivingTeam(side, buildDraftView())}.`);
 }
 
 function openCalculatorWith(rosterId) {
@@ -7064,16 +7154,14 @@ function handleWorkspaceClick(event) {
       }
       break;
     }
+    case "rank-pick-view":
+      openRankAssetDialog(target.dataset.assetId, true);
+      break;
     case "rank-calc":
-      // Save the player page / rankings as its own history entry first, so
-      // Back from the trade returns to it instead of skipping it.
-      prepareDeskPush();
-      draftPushNext = true;
-      state.ranks.selectedId = "";
-      syncPlayerPageFlag();
-      addDraftFromPlayers(target.dataset.assetId, target.dataset.name, target.dataset.kind);
-      draftPushNext = false;
-      // The player page is gone; land on the calculator's heading, not <body>.
+      openRankAssetDialog(target.dataset.assetId);
+      break;
+    case "rank-add-side":
+      addDraftFromPlayers(target.dataset.assetId, target.dataset.side);
       if (event.detail === 0) focusWhenShown("#calculator-section .calc-heading h2", { heading: true });
       break;
     case "open-player": {
@@ -7186,7 +7274,6 @@ function handleWorkspaceClick(event) {
       // returns to the /t link.
       state.sharedTrade = null;
       state.sentShare = null;
-      state.sharedEditing = false;
       writeStoredDraft(state.valueCalc);
       renderTradeDraft();
       updateUrlState({ mode: "push", force: true });

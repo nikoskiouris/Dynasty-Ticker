@@ -112,7 +112,7 @@ export function renderPlayerPage(row, view = {}) {
       ${firsts ? `<p class="player-pick-spread">${escapeHtml(row.pickRef.season)} first-round picks · ${escapeHtml(firsts)}</p>` : ""}
       <div class="player-price-meta"><span>12-team Superflex · Full PPR</span>${renderValuesFreshness(view.updated)}</div>
     </section>
-    ${priced ? `<div class="player-detail-actions"><button type="button" class="player-trade-action" data-action="rank-calc" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="player">Add to trade</button><button type="button" class="ghost-btn player-share" data-action="player-share" data-name="${escapeHtml(row.name)}" data-value="${escapeHtml(formatNumber(row.value))}">Share player</button><p class="player-share-status" role="status" aria-live="polite"></p></div>` : ""}
+    ${priced ? `<div class="player-detail-actions"><button type="button" class="player-trade-action" aria-haspopup="dialog" data-action="rank-calc" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="player">Add to trade</button><button type="button" class="ghost-btn player-share" data-action="player-share" data-name="${escapeHtml(row.name)}" data-value="${escapeHtml(formatNumber(row.value))}">Share player</button><p class="player-share-status" role="status" aria-live="polite"></p></div>` : ""}
     <div class="player-evidence">
       ${valueFactors ? `<details data-player-section="value"><summary>Value breakdown</summary>${valueFactors}</details>` : ""}
       ${stats || production || draftLine || career ? `<details data-player-section="production"><summary>Stats &amp; projections</summary>

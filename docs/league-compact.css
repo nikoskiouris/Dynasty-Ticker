@@ -94,6 +94,14 @@
   background: #eef0e9; text-transform: none; color: #536259; letter-spacing: 0;
 }
 #league-page :is(.standings-head,.odds-head) { min-height: 30px; }
+#league-page .my-playoff-standing p { margin: 3px 0; }
+#league-page .my-playoff-standing dl {
+  display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 10px 0;
+}
+#league-page .my-playoff-standing dt { color: var(--muted); font-size: 13px; }
+#league-page .my-playoff-standing dd { margin: 2px 0 0; font-weight: 650; }
+#league-page .my-playoff-standing select { max-width: 100%; }
+#league-page .history-scroll-hint { display: none; }
 #league-page .team-header-row h2 { margin: 0; }
 #league-page .team-superlatives { grid-template-columns: repeat(auto-fit,minmax(min(100%, 260px),1fr)); column-gap: 15px; }
 #league-page .team-superlative { padding: 9px 0; align-items: center; }
@@ -152,6 +160,11 @@
 }
 
 @media (max-width: 620px) {
+  #league-page .history-scroll-hint { display: block; margin: 4px 0; }
+  #league-page .standings-team { flex-direction: column; align-items: flex-start; gap: 2px; }
+  #league-page .standings-team .team-identity { max-width: 100%; }
+  #league-page .standings-badges { justify-content: flex-start; }
+  #league-page .standings-badges:empty { display: none; }
   #league-page :is(select,input), #league-entry-controls :is(select,input) { font-size: 16px; min-height: 44px; }
   #league-entry-controls .league-load-form button { min-height: 44px; }
   #league-page .league-hub-grid a { grid-template-columns: minmax(0,1fr) auto; gap: 2px 7px; padding: 9px 3px; }
