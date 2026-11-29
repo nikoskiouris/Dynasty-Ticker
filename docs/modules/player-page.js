@@ -71,13 +71,12 @@ function renderValueFactors(model, priceModel) {
     ${modelRows ? `<h3>Model inputs</h3><dl class="player-detail-facts">${modelRows}</dl>` : ""}`.trim();
 }
 
-export function pickRefLine(value, ref) {
-  const v = Number(value);
-  const p = Number(ref?.value);
-  if (!(v > 0) || !(p > 0) || !ref?.name) return "";
-  const ratio = v / p;
-  const word = ratio >= 1.05 ? "More than" : ratio <= 0.95 ? "Less than" : "About";
-  return `${word} a ${ref.name} (${formatNumber(p)})`;
+function pickComparison(row) {
+  const pick = row.pickEqual;
+  if (!(row.value > 0) || !(pick?.value > 0)) return "";
+  const gap = Math.round((row.value - pick.value) * 100) / 100;
+  const relation = gap === 0 ? "Level with" : `${formatNumber(Math.abs(gap))} value ${Math.abs(gap) === 1 ? "point" : "points"} ${gap > 0 ? "above" : "below"}`;
+  return `${relation} the ${pick.phrase} (${formatNumber(pick.value)}).`;
 }
 
 export function renderPlayerPage(row, view = {}) {
@@ -94,7 +93,8 @@ export function renderPlayerPage(row, view = {}) {
   const bio = [row.position, row.team || "FA", Number(row.age) > 0 ? `Age ${Number(row.age).toFixed(1)}` : "", injury].filter(Boolean).join(" · ");
   const trend = playerValueTrend(view.history, row.assetId, "sf");
   const priced = row.value > 0;
-  const comparison = pickRefLine(row.value, row.pickRef);
+  const comparison = pickComparison(row);
+  const firsts = priced && row.pickRef?.spread?.map(slot => `${slot.label} ${formatNumber(slot.value)}`).join(" · ");
   const valueFactors = priced ? renderValueFactors(model, view.priceModel) : "";
   const production = row.production?.lastLine || row.note || "";
   const stats = renderProjectionInputs(model.projection || {}, view.priceModel?.seasonReplacement?.[row.position]);
@@ -109,6 +109,7 @@ export function renderPlayerPage(row, view = {}) {
       ${priced ? `<span>${escapeHtml([row.overallRank ? `#${row.overallRank} overall` : "", row.boardRank].filter(Boolean).join(" · "))}</span>` : ""}
       ${trend && priced ? renderValueTrend(trend, { spark: true, showWindow: true }) : ""}
       ${comparison ? `<p class="player-pick-ref">${escapeHtml(comparison)}</p>` : ""}
+      ${firsts ? `<p class="player-pick-spread">${escapeHtml(row.pickRef.season)} first-round picks · ${escapeHtml(firsts)}</p>` : ""}
       <div class="player-price-meta"><span>12-team Superflex · Full PPR</span>${renderValuesFreshness(view.updated)}</div>
     </section>
     ${priced ? `<div class="player-detail-actions"><button type="button" class="player-trade-action" data-action="rank-calc" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="player">Add to trade</button><button type="button" class="ghost-btn player-share" data-action="player-share" data-name="${escapeHtml(row.name)}" data-value="${escapeHtml(formatNumber(row.value))}">Share player</button><p class="player-share-status" role="status" aria-live="polite"></p></div>` : ""}

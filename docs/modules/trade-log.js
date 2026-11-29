@@ -145,13 +145,13 @@ const dateGrades = new WeakMap();
 function tradeDateResult(trade, entry) {
   const state = dateGrades.get(trade);
   const button = (label) => `<button type="button" class="link-btn" data-trade-date="${escapeHtml(trade.transaction_id)}" data-season="${escapeHtml(entry.season)}">${label}</button>`;
-  if (!state) return button("Check trade-date grade");
+  if (!state) return button("Check grade at the time");
   if (state.loading) return '<p class="muted small">Looking up prices from the trade date…</p>';
   if (state.retry) return `<p class="muted small">Archived prices could not be loaded. ${button("Retry")}</p>`;
-  if (!state.grade?.available) return `<p class="muted small">Trade-date grade unavailable. ${escapeHtml(state.reason)}</p>`;
+  if (!state.grade?.available) return `<p class="muted small">Grade at the time unavailable. ${escapeHtml(state.reason)}</p>`;
   const sides = state.grade.sides.map((side) => `<li>${escapeHtml(rosterLabel(side.rosterId, entry))} ·
     <strong>${escapeHtml(side.grade)}</strong> · received ${priceLabel(side.valueReceived)}${receivedExtra(side)}, sent ${priceLabel(side.valueSent)}</li>`);
-  return `<h4>Trade-date grades</h4><p class="muted small">Prices from ${escapeHtml(dateLabel(Date.parse(state.asOf)))}.</p><ul>${sides.join("")}</ul>`;
+  return `<h4>Grades at the time of the trade</h4><p class="muted small">Prices from ${escapeHtml(dateLabel(Date.parse(state.asOf)))}.</p><ul>${sides.join("")}</ul>`;
 }
 
 export async function showTradeDateGrade(button, archive) {
@@ -176,42 +176,56 @@ export async function showTradeDateGrade(button, archive) {
   paint();
 }
 
+// Keep the most valuable pieces visible even when a deal has a long list of throw-ins.
+function receivedPreview(side, context) {
+  const assets = [...side.received].sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
+  const names = assets.slice(0, 2).map((asset) => {
+    if (asset.kind === "player") return playerLabel(asset.playerId, context);
+    return asset.draftedPlayerId ? `${asset.name} → ${playerLabel(asset.draftedPlayerId, context)}` : asset.name;
+  });
+  if (side.faabReceived && names.length < 2) names.push(`$${formatNumber(side.faabReceived)} FAAB`);
+  const rest = assets.length + (side.faabReceived ? 1 : 0) - names.length;
+  const summary = names.join(" + ") || "no recorded assets";
+  return `${rosterLabel(side.rosterId, context.entry)} received ${summary}${rest ? ` (+${rest} more)` : ""}`;
+}
+
 function tradeCard(row, context, rank) {
   const { entry, trade, graded, gain, date } = row;
   const labels = { ...context, entry };
-  const names = graded.sides.map((side) => rosterLabel(side.rosterId, entry));
-  const ranked = context.sort === "gains" && gain !== null;
-  let title = names.join(" / ") || "Incomplete transaction";
-  if (ranked) {
-    const gainers = graded.sides.filter((side) => side.net === gain).map((side) => rosterLabel(side.rosterId, entry));
-    const gainLabel = gain > 0 ? `${gainers.join(" & ")} gained ${priceLabel(gain)}` : "Even exchange";
-    title = `#${rank} · ${gainLabel}`;
+  let outcome = `Today’s grade unavailable · ${graded.reason}`;
+  if (graded.available) {
+    const leaders = graded.sides.filter((side) => side.net === gain).map((side) => rosterLabel(side.rosterId, entry));
+    if (gain === 0) outcome = "Even at today’s values";
+    else if (graded.sides.length === 2) outcome = `${leaders[0]} got ${priceLabel(gain)} more at today’s values`;
+    else outcome = `Largest net gain at today’s values · ${leaders.join(" & ")} (+${priceLabel(gain)})`;
   }
+  const rankLabel = context.sort === "gains" && graded.available ? `#${rank} · ` : "";
+  const preview = graded.sides.map((side) => `<span>${escapeHtml(receivedPreview(side, labels))}</span>`).join(" ") || "Incomplete transaction";
   const parties = graded.sides.map((side) => {
     const received = side.received.map((asset) => assetHtml(asset, labels));
     if (side.faabReceived) received.push(`$${formatNumber(side.faabReceived)} FAAB`);
     const winner = graded.available && graded.winnerRosterId === side.rosterId;
     return `<div class="trade-log-side">
-      <h3>${escapeHtml(rosterLabel(side.rosterId, entry))} received${winner ? ' <span class="mini-chip">Higher value</span>' : ""}</h3>
+      <h3>${escapeHtml(rosterLabel(side.rosterId, entry))} received${winner ? ' <span class="mini-chip">Largest gain</span>' : ""}</h3>
       <p>${received.length ? received.map((item) => `<span class="received-asset">${item}</span>`).join("") : "No assets received"}</p>
-      ${graded.available ? `<p class="muted small">Received ${priceLabel(side.valueReceived)}${receivedExtra(side)} · Sent ${priceLabel(side.valueSent)} · Grade <strong>${escapeHtml(side.grade)}</strong></p>` : ""}
+      ${graded.available ? `<p class="muted small">Received ${priceLabel(side.valueReceived)}${receivedExtra(side)} · Sent ${priceLabel(side.valueSent)} · Today’s grade <strong>${escapeHtml(side.grade)}</strong></p>` : ""}
     </div>`;
   }).join("");
   const calcHref = calculatorLink(trade, graded.sides);
   const tier = graded.available ? TIER_LABELS[graded.tier] || "Multi-team" : "Ungraded";
   const total = graded.available ? graded.sides.reduce((sum, side) => sum + side.listedReceived, 0) : null;
-  const size = total === null ? "Total unavailable" : `${priceLabel(roundPrice(total))} swapped`;
-  const sizeHint = total === null ? graded.reason : "Total value swapped at today’s listed prices, before package adjustments.";
+  const size = total === null ? "" : `${priceLabel(roundPrice(total))} swapped at today’s listed prices · ${tier}`;
   const seasonLabel = String(new Date(date).getUTCFullYear()) === text(entry.season) ? "" : ` · ${entry.season} season`;
   const id = text(trade.transaction_id);
   return `<article class="workspace-panel trade-log-card" id="trade-${escapeHtml(id)}" tabindex="-1">
     <details${context.focusTradeId === id ? " open" : ""}><summary>
-      <strong>${escapeHtml(title)}</strong> <span class="muted small"><b title="${escapeHtml(sizeHint)}">${escapeHtml(size)}</b> · ${escapeHtml(dateLabel(date) + seasonLabel)} · ${escapeHtml(tier)}</span>
+      <strong>${escapeHtml(rankLabel + outcome)}</strong> <span class="trade-log-date muted small">${escapeHtml(dateLabel(date) + seasonLabel)}</span>
+      <span class="trade-log-preview small">${preview}</span>
     </summary>
     <div class="trade-log-parties">${parties}</div>
-    ${graded.reason ? `<p class="muted small">${escapeHtml(graded.reason)}.</p>` : ""}
     <div class="trade-log-actions">
-      <details class="trade-grade-details"><summary>How this was graded</summary>
+      <details class="trade-grade-details"><summary>${graded.available ? "How today’s grade was calculated" : "Why today’s grade is unavailable"}</summary>
+        ${size ? `<p class="muted small">${escapeHtml(size)}</p>` : ""}
         ${graded.notes.map((note) => `<p class="muted small">${escapeHtml(note)}</p>`).join("")}
       </details>
       <div data-trade-date-result data-season="${escapeHtml(entry.season)}" aria-live="polite">${tradeDateResult(trade, entry)}</div>
@@ -270,7 +284,7 @@ export function renderTradeLog(context = {}) {
   if (archive?.stale) notices.push("Sleeper could not refresh some data. Showing saved results.");
   return `<p><a class="league-back" href="/l/${encodeURIComponent(archive?.leagueId || "")}">← League</a></p>
     ${caveat ? `<p class="muted small calc-market-caveat">${escapeHtml(caveat)}</p>` : ""}
-    ${loadingMessage ? "" : '<p class="muted small">Grades and gains use today’s 12-team Superflex PPR dynasty values.</p>'}
+    ${loadingMessage ? "" : '<p class="muted small">Trades are compared at today’s 12-team Superflex PPR prices. Open a trade to check its grade at the time.</p>'}
     ${loadingMessage ? "" : notices.map((notice) => `<p role="status">${escapeHtml(notice)}</p>`).join("")}
     <div class="trade-log-filters">
       <label for="league-trade-search">Player or pick

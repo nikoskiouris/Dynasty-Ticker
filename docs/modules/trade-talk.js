@@ -14,6 +14,7 @@ import {
 // sides. Every price and verdict still comes from the calculator's own snapshot.
 
 export const TRADE_TALK_MAX = 300;
+export const TRADE_EXAMPLE = "Gibbs for Nabers + 2027 early 1st";
 
 // Normalized nickname -> normalized full name.
 export { PLAYER_ALIASES };
@@ -642,6 +643,13 @@ export function parseTradeTalk(message, ctx = {}) {
   if (/^(?:clear|reset|start over|new trade|empty)(?: it| the trade| everything| all| both sides)?$/.test(body)) return finish(blankPlan("clear"));
   if (/^(?:flip|swap|switch|reverse)(?: it| the trade| sides| the sides| them)?$/.test(body)) return finish(blankPlan("flip"));
 
+  if (/\bpackages?\s+(?:for|around|with)\b/.test(body)) return finish(blankPlan("packages"));
+  if (/\b(?:and|plus)(?:$|\s+(?:for|in exchange for|in return for)\b)/.test(body)) {
+    const plan = blankPlan("trade");
+    plan.misses.push({ text: "another asset", reason: "Finish the list after the plus sign or “and”." });
+    return finish(plan);
+  }
+
   // "Gibbs or Bijan?", "Gibbs vs Bijan", "who's better, Gibbs or Bijan": a
   // comparison is checked as a straight swap, so the verdict says which side is
   // worth more. Anything with "for" is already a trade.
@@ -893,13 +901,22 @@ export function parseTradeTalk(message, ctx = {}) {
 // where Enter in the search box puts one: plan.defaultSide, Team 1 receives
 // unless the visitor switched the search to the other team.
 export function applyTradeTalk(draft, plan) {
-  let next = draft || emptyValueCalcState();
+  const original = draft || emptyValueCalcState();
+  let next = original;
   const added = [];
   const skipped = [];
   const removed = [];
   if (plan.intent === "clear") return { draft: clearValueCalcSides(next), added, skipped, removed };
   if (plan.intent === "flip") return { draft: swapValueCalcSides(next), added, skipped, removed };
-  if (plan.replace && (plan.adds.length || plan.asks.length)) {
+  // Stage the entire edit. A miss, unresolved choice or repeated player in
+  // a new offer must never commit only the pieces we happened to understand.
+  const hold = (issue = "") => ({ draft: original, added: [], skipped: [], removed: [], held: true, issue });
+  if (plan.intent === "packages") return hold(`Build checks a specific offer. Enter both sides, like “${TRADE_EXAMPLE}”.`);
+  if (plan.misses.length || plan.asks.length) return hold();
+  if (plan.intent === "trade" && !["left", "right"].every(side => plan.adds.some(add => add.side === side))) {
+    return hold("Enter at least one player or pick on each side.");
+  }
+  if (plan.replace && plan.adds.length) {
     next = { ...clearValueCalcSides(next), partnerRosterId: null };
   }
   plan.removes.forEach((gone) => {
@@ -916,6 +933,9 @@ export function applyTradeTalk(draft, plan) {
     next = addValueCalcItem(next, side, add.asset);
     added.push({ ...add, side });
   });
+  if (skipped.length && (plan.replace || plan.removes.length || added.length)) {
+    return hold(`Each player or owned pick can appear only once. Check ${listNames(skipped)}.`);
+  }
   if (plan.partnerRosterId != null) next = { ...next, partnerRosterId: plan.partnerRosterId };
   return { draft: next, added, skipped, removed };
 }
@@ -939,7 +959,11 @@ export function tradeTalkReply(plan, result, { giveLabel = "You give", getLabel 
   const lines = [];
   const bySide = (side) => result.added.filter((add) => add.side === side);
   if (plan.intent === "partner") lines.push(`Trading with ${plan.partnerName || "that team"}.`);
-  if (plan.intent === "empty") lines.push("Describe a trade, like “Gibbs and a 2027 1st for Nabers.”");
+  if (result.held) {
+    if (result.issue) lines.push(result.issue);
+    if (result.draft?.left?.length || result.draft?.right?.length) lines.unshift("Your draft was kept.");
+  }
+  if (plan.intent === "empty") lines.push(`Describe a trade, like “${TRADE_EXAMPLE}”.`);
   if (plan.intent === "clear") lines.push("Trade cleared.");
   if (plan.intent === "flip") lines.push("Sides swapped.");
   if (result.removed.length) lines.push(endSentence(`Took out ${listNames(result.removed)}`));
@@ -956,8 +980,12 @@ export function tradeTalkReply(plan, result, { giveLabel = "You give", getLabel 
   (plan.notes || []).forEach((note) => lines.push(note));
   if (result.skipped.length) lines.push(`${listNames(result.skipped)} ${result.skipped.length === 1 ? "is" : "are"} already in the trade.`);
   plan.misses.forEach((miss) => {
-    lines.push(miss.reason ? `“${miss.text}”: ${miss.reason}` : `No match for “${miss.text}”. Try a surname or “2027 1st”.`);
+    lines.push(miss.reason ? `“${miss.text}”: ${miss.reason}` : `No match for “${miss.text}”.`);
   });
+  if (plan.misses.length && plan.asks.length) {
+    plan.asks.forEach(ask => lines.push(`Specify “${ask.text}” using a full name: ${ask.options.map(row => row.name).join(" or ")}.`));
+  }
+  if (plan.intent === "trade" && plan.misses.length) lines.push(`Enter both sides, like “${TRADE_EXAMPLE}”.`);
   if (!lines.length && plan.intent !== "verdict" && !plan.asks.length) lines.push("Nothing changed.");
   return lines;
 }

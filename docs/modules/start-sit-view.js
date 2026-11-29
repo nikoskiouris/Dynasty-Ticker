@@ -1,4 +1,5 @@
 import { countLabel, escapeHtml } from "./html.js";
+import { isCloseProjection } from "./start-sit.js";
 import { renderPlayerFace } from "./player-face.js";
 
 const pointFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -31,23 +32,31 @@ function compareButton(seats, seat, label, benchId) {
   return `<button id="${id}" class="ss-link" type="button" data-ss-compare="${index}" data-bench-id="${escapeHtml(benchId || "")}">${label}</button>`;
 }
 
-function summary(model) {
-  const { seats, changes, review, unknownBench, projectedGain } = model;
-  const locked = seats.filter(seat => seat.current?.locked).length;
-  const tone = changes.length ? "move" : locked === seats.length ? "locked" : review.length || unknownBench.length ? "review" : "keep";
-  const title = {
-    move: `Update ${countLabel(changes.length, "starting slot")}`,
-    keep: "Keep your starters",
-    locked: "Your starters are locked",
-    review: "Your lineup needs a closer look",
-  }[tone];
-  let detail;
-  if (tone === "move") detail = "Suggested changes to your submitted Sleeper lineup.";
-  if (tone === "keep") detail = "Your submitted starters already match the highest projected lineup available.";
-  if (tone === "locked") detail = "Every submitted starter’s game has started.";
-  if (tone === "review") detail = "Check the flagged slots and players before setting your lineup.";
+function isMarginalSwap({ current, suggested, alternatives }) {
+  return current && alternatives.includes(current) && isCloseProjection(suggested.points - current.points);
+}
+
+function lineupAdvice({ changes, seats, review, unknownBench }) {
+  if (changes.length && changes.every(isMarginalSwap)) {
+    if (changes.length === 1) {
+      const { suggested, current } = changes[0];
+      return { tone: "lean", title: `Close call · lean ${suggested.name}`, detail: `A small projected edge over ${current.name}.` };
+    }
+    return { tone: "lean", title: "Close calls in your lineup", detail: "Each suggested swap has a projected edge of two points or less." };
+  }
+  if (changes.length) return { tone: "move", title: `Consider changing ${countLabel(changes.length, "starting slot")}`, detail: "Suggested changes to your submitted lineup." };
+  if (seats.every(seat => seat.current?.locked)) return { tone: "locked", title: "Your starters are locked", detail: "Every submitted starter’s game has started." };
+  if (review.length || unknownBench.length) return { tone: "review", title: "Your lineup needs a closer look", detail: "Check the flagged slots and players before setting your lineup." };
+  return { tone: "keep", title: "Keep your starters", detail: "Your submitted starters already match the highest projected lineup available." };
+}
+
+function summary(model, league) {
+  const { tone, title, detail } = lineupAdvice(model);
+  const { changes, projectedGain } = model;
+  const linkLabel = tone === "locked" ? "View lineup in Sleeper" : "Make lineup changes in Sleeper";
   const showGain = changes.length && Number.isFinite(projectedGain) && projectedGain !== 0;
-  return `<div class="ss-summary" data-tone="${tone}"><div><h3>${escapeHtml(title)}</h3><p>${detail}</p></div>
+  return `<div class="ss-summary" data-tone="${tone}"><div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(detail)}</p>
+    <a id="ss-open-sleeper" href="https://sleeper.com/leagues/${encodeURIComponent(league.league_id)}" target="_blank" rel="noopener noreferrer">${linkLabel} ↗</a></div>
     ${showGain ? `<div class="ss-gain"><strong>${projectedGain > 0 ? "+" : ""}${points(projectedGain)}</strong><small>projected points</small></div>` : ""}</div>`;
 }
 
@@ -57,8 +66,9 @@ function renderDecisions(model, slotLabel) {
     const { current, suggested, slot } = seat;
     const from = seats.find(other => other.current?.id === suggested.id);
     const to = current && seats.find(other => other.suggested?.id === current.id);
-    const inRole = from ? `Move from ${slotLabel(from.slot)}` : "Start";
-    const outRole = to ? `Move to ${slotLabel(to.slot)}` : current ? "Sit" : "Submitted";
+    const lean = isMarginalSwap(seat);
+    const inRole = from ? `Move from ${slotLabel(from.slot)}` : lean ? "Lean" : "Start";
+    const outRole = to ? `Move to ${slotLabel(to.slot)}` : current ? (lean ? "Current starter" : "Sit") : "Submitted";
     let why;
     if (!current) why = "Fill the open starting slot.";
     else if (to || from) why = "Make the listed moves together to keep every player in an eligible slot.";
@@ -67,7 +77,7 @@ function renderDecisions(model, slotLabel) {
       const diff = suggested.points - current.points;
       why = diff > 0 ? `${suggested.name} projects ${points(diff)} points higher.` : "This change is part of the highest projected lineup.";
     }
-    return `<li class="ss-call"><div class="ss-call-head"><span class="ss-slot">${escapeHtml(slotLabel(slot))}</span><strong>${from ? "Move starter" : current ? "Change starter" : "Fill slot"}</strong></div>
+    return `<li class="ss-call"><div class="ss-call-head"><span class="ss-slot">${escapeHtml(slotLabel(slot))}</span><strong>${from ? "Move starter" : lean ? "Close call" : current ? "Change starter" : "Fill slot"}</strong></div>
       <div class="ss-duel">${playerCard(suggested, inRole)}${playerCard(current, outRole)}</div>
       <p class="ss-note">${escapeHtml(why)}</p>
       ${seat.alternatives.length ? compareButton(seats, seat, "Compare alternatives", current?.id) : ""}</li>`;
@@ -107,7 +117,7 @@ function comparison(model, view, slotLabel) {
   return `<div class="ss-selectors"><label class="ss-field">Starting slot<select id="ss-seat" data-ss-seat>${slotOptions}</select></label>
       <label class="ss-field">Compare against<select id="ss-alternative" data-ss-bench>${benchOptions}</select></label></div>
     <div class="ss-comparison"><div class="ss-duel">${playerCard(pick, "Suggested starter", true)}${playerCard(bench, "Alternative", true)}</div>
-      <p class="ss-note" role="status">${escapeHtml(verdict)}${gap > 0 && gap <= 2 ? " This is a close call." : ""}</p></div>`;
+      <p class="ss-note" role="status">${escapeHtml(verdict)}${gap > 0 && isCloseProjection(gap) ? " This is a close call." : ""}</p></div>`;
 }
 
 function lineup(model, slotLabel) {
@@ -131,9 +141,8 @@ export function renderStartSit({ model, view, slate, league, slotLabel }) {
   const nav = tabs.map(([key, label]) => `<button type="button" id="ss-tab-${key}" data-ss-tab="${key}" aria-controls="ss-view" aria-pressed="${key === view.tab}">${label}</button>`).join("");
   return `<div class="ss-board"><div class="ss-context"><strong>Week ${escapeHtml(slate.week)}</strong>
       <span>${escapeHtml(model.scoring.label)}</span>${checked}</div>
-    ${summary(model)}
+    ${summary(model, league)}
     <div class="ss-nav" role="group" aria-label="Weekly lineup views">${nav}</div>
     <div class="ss-body" id="ss-view">${content}</div>
-    <div class="ss-footer"><p>Sleeper projections · ESPN game schedule. ${escapeHtml(model.scoring.note || "")}</p>
-      <a id="ss-open-sleeper" href="https://sleeper.com/leagues/${encodeURIComponent(league.league_id)}" target="_blank" rel="noopener noreferrer">Open league in Sleeper ↗</a></div></div>`;
+    <p class="ss-footer">Sleeper projections · ESPN game schedule. ${escapeHtml(model.scoring.note || "")}</p></div>`;
 }

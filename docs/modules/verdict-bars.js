@@ -33,8 +33,8 @@ export function starsPremiumMarkup(model, { best = "", pick = false, shared = fa
   const adj = model?.adjustment;
   if (!adj || !(adj.amount > 0)) return "";
   if (receiver) {
-    const reason = best ? ` for the package led by ${best}` : " for the stronger package";
-    return `<p class="draft-package">${escapeHtml(receiver)} gets a ${formatNumber(adj.amount)}-point credit${escapeHtml(reason)}.</p>`;
+    const packageName = best ? `the package led by ${best}` : "this package";
+    return `<p class="draft-package">The calculator gives more weight to high-value assets in a package. For ${escapeHtml(packageName)}, that adds ${formatNumber(adj.amount)} points to ${escapeHtml(receiver)}’s total.</p>`;
   }
   const side = adj.side === "left" ? "give" : "get";
   return `<p class="draft-package"><strong>${escapeHtml(FEWER_BETTER_LABEL)}:</strong> ${escapeHtml(fewerBetterBody(formatNumber(adj.amount), side, best, { pick, shared }))}</p>`;

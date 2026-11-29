@@ -36,7 +36,7 @@ export const TIER_EXPLAINER = `Even: within ${TIER_BANDS.even}%. Close: up to ${
 
 // Plain words for the extra on the side that has fewer, better pieces.
 // Pending Designer. The numbers stay in the callers.
-export const FEWER_BETTER_LABEL = "Fewer, better pieces";
+export const FEWER_BETTER_LABEL = "Elite asset premium";
 export const FEWER_BETTER_ADDEND = "for fewer, better pieces";
 export const PRICE_FACTORS_LINE = "Connecting a league never changes a player's price.";
 export const UNAVAILABLE_PRICE_LINE = "Unavailable means we do not have a price for that player or pick right now. Dynasty Ticker does not guess one.";
@@ -224,12 +224,11 @@ export function evenUpCopy(choice, side, { afterLine = "" } = {}) {
 export function evenUpOptionsCopy(options, side, names) {
   const list = (options || []).filter((option) => option?.choice?.name);
   if (!list.length) return "";
-  const who = side === "Give" || side === "Get" ? `The ${side} side` : String(side || "They");
-  const verb = who === "You" || who === "They" ? "need" : "needs";
-  const closing = list.filter(({ choice }) => choice.closes).map(({ choice }) => choice.name);
-  const lines = closing.length ? [`${who} ${verb} ${closing.join(" or ")}.`] : [];
+  const closing = list.filter(({ choice }) => choice.closes)
+    .map(({ kind, choice }) => kind === "pick" ? `a ${choice.name}` : choice.name);
+  const lines = closing.length ? [`Add ${closing.join(" or ")} to ${side}.`] : [];
   for (const { choice } of list.filter(({ choice }) => !choice.closes)) {
-    lines.push(`The closest pick for ${who} is ${choice.name}. With that pick: ${verdictLineNamed(choice.verdict, names)}.`);
+    lines.push(`Adding a ${choice.name} to ${side} gives the closest single-pick offer. ${verdictLineNamed(choice.verdict, names)}.`);
     if (choice.improves === false) lines.push("The original offer is at least as close.");
   }
   return lines.join(" ");

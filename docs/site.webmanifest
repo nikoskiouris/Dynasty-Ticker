@@ -1,7 +1,7 @@
 {
   "name": "Dynasty Ticker",
   "short_name": "Dynasty Ticker",
-  "description": "Trade Calculator, Player Rankings and Sleeper League History. Values optimized for 12-team Superflex PPR dynasty.",
+  "description": "Trade Calculator, Player Rankings and tools for your Sleeper league. Values optimized for 12-team Superflex PPR dynasty.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

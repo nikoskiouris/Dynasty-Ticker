@@ -229,6 +229,7 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 #ranks-section .player-value-caption { width: 100%; color: var(--board-muted); font-size: 12px; font-weight: 600; }
 #ranks-section .player-detail-value > strong { font-size: 32px; line-height: 1.2; letter-spacing: -.045em; color: var(--board-green); }
 #ranks-section .player-detail-value .player-pick-ref { margin-top: 4px; color: var(--board-ink); font-weight: 600; }
+#ranks-section .player-detail-value .player-pick-spread { flex-basis: 100%; margin: 0; color: var(--board-muted); font-size: 12px; }
 #ranks-section .player-detail-actions { margin-top: 12px; }
 #ranks-section .player-detail-value > strong small { color: var(--board-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
 #ranks-section .player-price-meta { display: flex; align-items: baseline; flex: 1 0 100%; gap: 2px 12px; flex-wrap: wrap; color: var(--board-muted); font-size: 12px; }

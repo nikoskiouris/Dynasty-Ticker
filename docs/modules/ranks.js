@@ -213,6 +213,16 @@ export function filterRankRows(rows, { query = "", position = "ALL" } = {}) {
   }).map((row, index) => ({ ...row, listRank: index + 1 }));
 }
 
+// Preserve a chosen position for player searches. Cross over to the other
+// asset tab only when that is the only kind of match for the new query.
+export function rankSearchPosition(rows, query, position) {
+  if (!query.trim()) return position;
+  const matches = filterRankRows(rows, { query });
+  if (matches.length && matches.every(row => row.kind === "pick")) return "PICK";
+  if (position === "PICK" && matches.length && matches.every(row => row.kind === "player")) return "ALL";
+  return position;
+}
+
 export function sameMoney(rows, assetId, radius = 2) {
   const list = Array.isArray(rows) ? rows : [];
   const index = list.findIndex((row) => row?.assetId === assetId);
@@ -236,7 +246,7 @@ function sortHeader(key, label, view = {}, cls = "") {
 function nextFirstRow(rows) {
   const firsts = rows.filter((row) => /^pick:\d{4}:r1:any$/.test(String(row.assetId)) && Number(row.value) > 0);
   firsts.sort((a, b) => Number(String(a.assetId).split(":")[1]) - Number(String(b.assetId).split(":")[1]));
-  return firsts[0] ? { name: firsts[0].name, value: Number(firsts[0].value) } : null;
+  return firsts[0] || null;
 }
 
 export function rankView({
@@ -260,8 +270,7 @@ export function rankView({
 } = {}) {
   const sortKey = RANK_SORTS.includes(sort) ? sort : "rank";
   const filtered = filterRankRows(rows, { query, position });
-  // Keep cross-asset search available from the default Players tab.
-  const matches = position === "ALL" && !query.trim() ? filtered.filter(row => row.kind === "player") : filtered;
+  const matches = position === "ALL" ? filtered.filter(row => row.kind === "player") : filtered;
   const visible = sortRankRows(matches, sortKey);
   const requestedStart = Math.max(0, (Number(shown) || RANK_PAGE_SIZE) - RANK_PAGE_SIZE);
   const lastStart = Math.max(0, Math.floor((visible.length - 1) / RANK_PAGE_SIZE) * RANK_PAGE_SIZE);
@@ -282,7 +291,7 @@ export function rankView({
   if (!visible.length) {
     emptyLabel = !rows.length
       ? "Player values did not load."
-      : (query ? "No matching players or picks." : "Nothing in this filter.");
+      : (query ? (position === "PICK" ? "No matching draft picks." : "No matching players.") : "Nothing in this filter.");
   }
   return {
     loading: Boolean(loading),
@@ -358,7 +367,7 @@ export function renderRanksToolbar(view) {
         </div>
         <label class="rank-search-label">
           <span aria-hidden="true" class="rank-glass"></span>
-          <input class="ranks-search" type="search" aria-label="Search players, picks or an NFL team" placeholder="${view.position === "PICK" ? "Search draft picks" : "Search players"}" value="${escapeHtml(view?.query || "")}" data-input="ranks-search" data-ranks-query autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+          <input class="ranks-search" type="search" aria-label="Search players, picks or an NFL team" placeholder="Search players or picks" value="${escapeHtml(view?.query || "")}" data-input="ranks-search" data-ranks-query autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
         </label>
       </div>
       <details class="rank-options">
@@ -397,11 +406,11 @@ export function renderRanksBody(view) {
   if (view?.card) return renderPlayerPage(view.card, view);
   if (view?.missing) return `<article class="player-detail" role="status"><button type="button" class="ghost-btn player-return" data-action="player-rankings-return">Rankings</button><h1>Player unavailable</h1><p>Check the link or search the rankings.</p></article>`;
   const rows = Array.isArray(view?.rows) ? view.rows : [];
-  const isPicks = view.position === "PICK" || (rows.length > 0 && rows.every(row => row.kind === "pick"));
+  const isPicks = view.position === "PICK";
   const table = rows.length ? `<div class="rankings-table-wrap"><table class="rankings-table">
     <caption class="sr-only">Dynasty values on a scale of 0 to 100</caption>
     <colgroup><col class="col-rank"><col class="col-name"><col class="col-position"><col class="col-team"><col class="col-value"></colgroup>
-    <thead><tr><th scope="col">Rank</th><th scope="col">${isPicks ? "Draft pick" : rows.some(row => row.kind === "pick") ? "Asset" : "Player"}</th>
+    <thead><tr><th scope="col">Rank</th><th scope="col">${isPicks ? "Draft pick" : "Player"}</th>
       <th scope="col">${isPicks ? "Rd." : "Pos."}</th>
       ${isPicks ? '<th scope="col">Year</th>' : sortHeader("team", "Team", view)}
       ${sortHeader("rank", "Value / 100", view)}</tr></thead>
