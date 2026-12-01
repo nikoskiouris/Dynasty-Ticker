@@ -291,7 +291,7 @@ import {
   renderRanksBody,
   renderRanksMarkup,
   rankCountMessage,
-  rankSearchPosition,
+  rankSearchShowsPicks,
   } from "./modules/ranks.js";
 import {
   announceRoute,
@@ -1438,6 +1438,15 @@ function leagueLoadBlocksPlayer() {
   return Boolean(state.ranks?.selectedId);
 }
 
+function activeRankPosition() {
+  return state.ranks.showPicks ? "PICK" : state.ranks.playerPosition;
+}
+
+function setRankPosition(position) {
+  state.ranks.showPicks = position === "PICK";
+  if (!state.ranks.showPicks) state.ranks.playerPosition = position;
+}
+
 function rankViewModel() {
   if (!rankValuesReady() || leagueLoadBlocksPlayer()) {
     return rankView({ loading: true, failed: valuesLoadFailed && !rankValuesReady(), format: activeRankFormat() });
@@ -1446,7 +1455,7 @@ function rankViewModel() {
     rows: cachedRankRows(),
     priceModel: state.valueBundles?.meta?.price,
     query: state.ranks?.query || "",
-    position: state.ranks?.position || "ALL",
+    position: activeRankPosition(),
     sort: state.ranks?.sort || "rank",
     shown: state.ranks?.shown || RANK_PAGE_SIZE,
     format: activeRankFormat(),
@@ -1733,7 +1742,7 @@ function bootFromUrl() {
   if ((route.name === "trade") && (route.give.length || route.get.length || route.badShare || route.say)) {
     applyTradeRoute(route);
   }
-  if (route.name === "players") state.ranks.position = rankPositionFromSearch(window.location.search) || "ALL";
+  if (route.name === "players") setRankPosition(rankPositionFromSearch(window.location.search) || "ALL");
   const leagueId = route.leagueId || parsed.leagueId;
   if (leagueId) {
     // /players?league=…: the league loads first, then lands on the calculator
@@ -2289,7 +2298,7 @@ function applyDeskPopState(historyState) {
     }
   }
   if (route.name === "players" || route.legacy === "ranks") {
-    state.ranks.position = rankPositionFromSearch(window.location.search) || "ALL";
+    setRankPosition(rankPositionFromSearch(window.location.search) || "ALL");
   }
   if (route.name === "home" || route.name === "connect") {
     state.ranks.selectedId = "";
@@ -2608,7 +2617,7 @@ function buildShareUrl(overrides = {}) {
     get: draftSideIds("right"),
     shareCode: activeShareCode(),
     playersBoard: playersBoardShown(),
-    rankPosition: state.ranks?.position,
+    rankPosition: activeRankPosition(),
     format: state.leagueId ? "" : activeRankFormat(),
   });
   if (href) return `${overrides.origin ?? window.location.origin}${href}`;
@@ -3157,6 +3166,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
     state.playerMetadataFailed = false;
     if (!sameLeague) {
       resetTradeFilters();
+      state.standingsView = "overall";
       state.activePage = DEFAULT_PAGE;
       state.rooms = { ...DEFAULT_ROOMS };
       state.meRosterId = null;
@@ -3189,7 +3199,6 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
     state.selectedTradeId = "";
     state.selectedTradeManagerKey = "";
     leagueTradeSideCache = { key: "", sides: [] };
-    state.standingsView = "overall";
     if (!sameLeague) forgetDraftPartner();
       (draftLoad?.ingested || []).forEach((row) => {
       ingestDraftSelections(row.season, row.draftDetails, row.picks, row.rosters);
@@ -5446,6 +5455,7 @@ function snapshotTradeTalkInput(host) {
   if (!input) return null;
   return {
     value: input.value,
+    activeAssetId: host.querySelector(".smart-trade-option[aria-selected=true] [data-asset-id]")?.dataset.assetId,
     focused: document.activeElement === input,
     start: input.selectionStart,
     end: input.selectionEnd,
@@ -5459,7 +5469,8 @@ function restoreTradeTalkInput(host, snap) {
   input.value = snap.value;
   if (!snap.focused) return;
   input.focus({ preventScroll: true });
-  if (!snap.expanded) dismissSmartTradeList(input);
+  if (snap.expanded && snap.activeAssetId) refreshSmartTradeSearch(input, snap.activeAssetId);
+  else if (!snap.expanded) dismissSmartTradeList(input);
   try {
     input.setSelectionRange(snap.start ?? snap.value.length, snap.end ?? snap.value.length);
   } catch {
@@ -5525,10 +5536,14 @@ function partnerRosterRows(view) {
     .slice(0, 25);
 }
 
-function refreshSmartTradeSearch(input) {
+function refreshSmartTradeSearch(input, activeAssetId) {
   const list = el.calculatorShell?.querySelector("#smart-trade-list");
   if (!list) return;
   const query = input.value.trim();
+  if (!activeAssetId && list.dataset.query === query) {
+    activeAssetId = list.querySelector("[aria-selected=true] [data-asset-id]")?.dataset.assetId;
+  }
+  list.dataset.query = query;
   const view = buildDraftView();
   const names = withPlayerDirectoryNames(view.basis.nameMap, state.players);
   const matches = query ? listValueCalcAssets(view.basis.values, names, { query, limit: 0, minSeason: nextRookieDraftSeason() }) : partnerRosterRows(view);
@@ -5540,11 +5555,13 @@ function refreshSmartTradeSearch(input) {
       const team = escapeHtml(draftReceivingTeam(side, view));
       return `<button type="button" class="calc-item smart-trade-add" data-action="smart-add" data-side="${side}" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="${row.assetType}"${row.leagueId ? ` data-league-id="${escapeHtml(row.leagueId)}"` : ""} aria-label="Add ${escapeHtml(row.name)} to ${team}">→ ${team}</button>`;
     }).join("");
-    return `<div id="smart-option-${index}" class="smart-trade-option" role="option" aria-selected="false">${renderPlayerFace(facePlayerId(row), row.name, { size: "sm" })}<span class="smart-trade-name">${escapeHtml(row.name)} <small>${escapeHtml(detail)}</small></span>${buttons}</div>`;
+    return `<div id="smart-option-${index}" class="smart-trade-option" role="option" aria-selected="${row.assetId === activeAssetId}">${renderPlayerFace(facePlayerId(row), row.name, { size: "sm" })}<span class="smart-trade-name">${escapeHtml(row.name)} <small>${escapeHtml(detail)}</small></span>${buttons}</div>`;
   }).join("");
   list.hidden = !rows.length;
   input.setAttribute("aria-expanded", rows.length ? "true" : "false");
-  input.removeAttribute("aria-activedescendant");
+  const selected = list.querySelector("[aria-selected=true]");
+  if (selected) input.setAttribute("aria-activedescendant", selected.id);
+  else input.removeAttribute("aria-activedescendant");
   const count = document.getElementById("smart-trade-count");
   if (!count) return;
   const smartTradeSide = tradeSearchSide();
@@ -7008,6 +7025,7 @@ function handleWorkspaceKeydown(event) {
     const list = document.getElementById("smart-trade-list");
     if (event.key === "Escape") {
       if (list && !list.hidden) event.preventDefault();
+      list?.querySelector("[aria-selected=true]")?.setAttribute("aria-selected", "false");
       dismissSmartTradeList(smart);
       return;
     }
@@ -7054,6 +7072,11 @@ function handleWorkspaceKeydown(event) {
 
 function handleWorkspacePointerDown(event) {
   if (event.target?.closest?.("[data-action=smart-add]")) { event.preventDefault(); return; }
+  // Keep the list in place until the side button receives its click.
+  if (event.target?.closest?.("[data-action=smart-focus]") && document.activeElement?.id === "trade-talk-input") {
+    event.preventDefault();
+    return;
+  }
   if (!shouldArmCalcSuggestion(event, document)) {
     if (!shouldHoldCalcSearchFocus(event, document)) return;
     event.preventDefault();
@@ -7127,7 +7150,8 @@ function handleWorkspaceClick(event) {
       const input = document.getElementById("trade-talk-input");
       if (input) {
         input.placeholder = tradeSearchPlaceholder();
-        input.focus();
+        if (document.activeElement === input) refreshSmartTradeSearch(input);
+        else input.focus();
       }
       break;
     }
@@ -7209,20 +7233,22 @@ function handleWorkspaceClick(event) {
       goSiteHome({ history: "push" });
       break;
     case "rank-sort":
+      if (state.ranks.showPicks) break;
       state.ranks.sort = target.dataset.sort || "rank";
       state.ranks.shown = RANK_PAGE_SIZE;
       renderRankSurfaces();
       document.querySelector(`.rankings-table [data-action="rank-sort"][data-sort]`)?.closest("table")
         ?.querySelector('th[aria-sort="ascending"] button, th[aria-sort="descending"] button')?.focus({ preventScroll: true });
       break;
-    case "rank-pos":
+    case "rank-pos": {
       clearTimeout(ranksSearchTimer);
-      state.ranks.position = target.dataset.pos || "ALL";
-      if (state.ranks.position === "PICK") state.ranks.sort = "rank";
-      state.ranks.shown = RANK_PAGE_SIZE;
+      const position = target.hasAttribute("data-player-tab") ? state.ranks.playerPosition : target.dataset.pos;
+      if (position !== activeRankPosition()) state.ranks.shown = RANK_PAGE_SIZE;
+      setRankPosition(position);
       renderRankSurfaces();
       updateUrlState({ mode: "replace" });
       break;
+    }
     case "ranks-page": {
       state.ranks.shown = Math.max(RANK_PAGE_SIZE, Number(target.dataset.shown) || RANK_PAGE_SIZE);
       renderRankSurfaces();
@@ -7521,9 +7547,7 @@ function handleWorkspaceInput(event) {
     const host = target.closest("#ranks-dashboard, #public-ranks-board") || el.ranksDashboard;
     clearTimeout(ranksSearchTimer);
     ranksSearchTimer = setTimeout(() => {
-      const next = rankSearchPosition(cachedRankRows(), state.ranks.query, state.ranks.position);
-      if (next === "PICK") state.ranks.sort = "rank";
-      state.ranks.position = next;
+      state.ranks.showPicks = rankSearchShowsPicks(cachedRankRows(), state.ranks.query, state.ranks.showPicks);
       renderRankHost(host);
       updateUrlState({ mode: "replace" });
     }, 180);

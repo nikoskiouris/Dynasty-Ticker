@@ -215,12 +215,12 @@ export function filterRankRows(rows, { query = "", position = "ALL" } = {}) {
 
 // Preserve a chosen position for player searches. Cross over to the other
 // asset tab only when that is the only kind of match for the new query.
-export function rankSearchPosition(rows, query, position) {
-  if (!query.trim()) return position;
+export function rankSearchShowsPicks(rows, query, showPicks) {
+  if (!query.trim()) return showPicks;
   const matches = filterRankRows(rows, { query });
-  if (matches.length && matches.every(row => row.kind === "pick")) return "PICK";
-  if (position === "PICK" && matches.length && matches.every(row => row.kind === "player")) return "ALL";
-  return position;
+  if (matches.length && matches.every(row => row.kind === "pick")) return true;
+  if (matches.length && matches.every(row => row.kind === "player")) return false;
+  return showPicks;
 }
 
 export function sameMoney(rows, assetId, radius = 2) {
@@ -268,7 +268,7 @@ export function rankView({
   updated = null,
   sort = "rank",
 } = {}) {
-  const sortKey = RANK_SORTS.includes(sort) ? sort : "rank";
+  const sortKey = position !== "PICK" && RANK_SORTS.includes(sort) ? sort : "rank";
   const filtered = filterRankRows(rows, { query, position });
   const matches = position === "ALL" ? filtered.filter(row => row.kind === "player") : filtered;
   const visible = sortRankRows(matches, sortKey);

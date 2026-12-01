@@ -96,7 +96,8 @@ export function createState() {
     valueCalc: emptyValueCalcState(),
     ranks: {
       query: "",
-      position: "ALL",
+      playerPosition: "ALL",
+      showPicks: false,
       selectedId: "",
     },
     dealBoard: emptyDealBoard(),
