@@ -215,10 +215,13 @@ export function pageview(route = globalThis.location?.pathname || "/", {
   env = {},
 } = {}) {
   const template = placeholderRoute(route);
-  if (template === lastRoute) return false;
+  // The concrete path stays in memory. Dedupe rerenders, not two distinct
+  // player or league pages that happen to have the same outbound template.
+  const navigation = String(route || "/").split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
+  if (navigation === lastRoute) return false;
   const sink = activeAdapter(env);
   if (!sink) return false;
-  lastRoute = template;
+  lastRoute = navigation;
   const location = env.location ?? globalThis.location;
   const doc = env.doc ?? globalThis.document;
   const context = {};
@@ -254,6 +257,36 @@ export function trackTradeLinkOpened({ drift = false } = {}) {
 const ENGAGEMENT_STORAGE_KEY = "dt-engagement-id-v1";
 const ENGAGEMENT_OPTOUT_KEY = "dt-engagement-opt-out";
 const BROWSER_ID_RE = /^[a-f0-9]{32}$/;
+const SESSION_STORAGE_KEY = "dt-analytics-session-v1";
+const SESSION_IDLE_MS = 30 * 60_000;
+const SESSION_MAX_MS = 24 * 60 * 60_000;
+
+function analyticsSession(now = Date.now()) {
+  try {
+    const storage = globalThis.localStorage;
+    const previous = JSON.parse(storage.getItem(SESSION_STORAGE_KEY) || "null");
+    const valid = previous && BROWSER_ID_RE.test(previous.id)
+      && Number.isSafeInteger(previous.started) && Number.isSafeInteger(previous.last)
+      && previous.started <= previous.last && previous.last <= now
+      && now - previous.last < SESSION_IDLE_MS && now - previous.started < SESSION_MAX_MS;
+    const id = valid ? previous.id : randomBrowserId();
+    storage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ id, started: valid ? previous.started : now, last: now }));
+    return id;
+  } catch {
+    return "";
+  }
+}
+
+function randomBrowserId() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function addProductIdentity(payload, browserId) {
+  if (!browserId) return;
+  const session = analyticsSession();
+  if (session) Object.assign(payload, { a: browserId, s: session });
+}
 
 function engagementBrowserId() {
   try {
@@ -261,8 +294,7 @@ function engagementBrowserId() {
     if (!storage || storage.getItem(ENGAGEMENT_OPTOUT_KEY) === "1") return "";
     const current = storage.getItem(ENGAGEMENT_STORAGE_KEY);
     if (BROWSER_ID_RE.test(current || "")) return current;
-    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-    const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const id = randomBrowserId();
     storage.setItem(ENGAGEMENT_STORAGE_KEY, id);
     return id;
   } catch {
@@ -289,6 +321,7 @@ export function createBeaconAdapter({
       const payload = { e: "visit", p: template };
       if (context.referrer) payload.r = context.referrer;
       if (context.utm_source) payload.u = context.utm_source;
+      addProductIdentity(payload, engagementBrowserId());
       send(payload);
     },
     event(name, props = {}, context = {}) {
@@ -297,6 +330,7 @@ export function createBeaconAdapter({
       if (ENGAGEMENT_EVENTS.includes(name)) {
         const browserId = engagementBrowserId();
         if (browserId) payload.b = browserId;
+        addProductIdentity(payload, browserId);
       }
       send(payload);
     },

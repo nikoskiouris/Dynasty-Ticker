@@ -107,3 +107,19 @@ That writes `searched-users.csv` (gitignored). **This repo is public. Never comm
 - Player assets: `player:<sleeper_player_id>`
 - Pick assets: `pick:<season>:r<round>:<original_owner|any>`
 - Playoff odds are a 4000-season Monte Carlo. Each simulated season draws team quality from the posterior, so a Week 1 favorite is not a 100% lock. 100% / 0% only appear when a team has mathematically clinched or been eliminated.
+
+### Optional PostHog product analytics
+
+Set `POSTHOG_PROJECT_TOKEN` to the project's public `phc_…` token and
+`POSTHOG_REGION` to `us` or `eu` in the production Functions runtime,
+then release. Leave either blank to disable delivery; keep `ANALYTICS_SALT`
+stable. No vendor SDK, capture of text, or session replay. Existing aggregate
+and weekly reports remain active without PostHog.
+
+Build the dashboard from events with `dt_schema = v1`: total `$pageview`
+events, unique browser IDs on pageviews, unique pageview session IDs, and
+pageviews divided by those sessions. Use a rolling 30-day range, and label
+partial windows after launch. For rolling seven-day engaged browsers,
+deduplicate the union of `trade_checked`, `league_connected`, and
+`player_profile_viewed`. Calculate browser conversion and return rates with
+the same captured population and document the window. No historical backfill.

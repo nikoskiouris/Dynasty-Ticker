@@ -32,6 +32,7 @@
         </nav>
       </div>
     </header>
+    <script type="module" src="/modules/privacy-settings.js"></script>
     <div class="legal-shell">
       <main class="legal-card legal-prose">
         <h1>Privacy policy</h1>
@@ -45,7 +46,10 @@
         <p>Netlify hosts the site and processes requested URLs, IP addresses and browser information. Your browser contacts Sleeper for league and player data and ESPN for NFL schedules.</p>
         <p>We count visits, referral sources and tool use. We use a browser identifier to measure weekly activity and may use IP and browser information to count daily visitors. With Do Not Track or Global Privacy Control enabled, your browser skips these analytics requests. Netlify still processes visits, and a successful lookup still updates our search history. We do not use cross-site advertising trackers.</p>
 
+        <p>When our PostHog product analytics is enabled, we send a pseudonymous browser and session identifier, page categories, and whether a trade was checked, a league opened, or a player profile viewed. We do not send raw page URLs, usernames, league IDs, trade text, share codes, or your IP address to PostHog. We do not record sessions. You can turn off browser-level activity measurement below; this does not turn off aggregate traffic counting.</p>
+
         <h2>Your choices</h2>
+        <p><label><input type="checkbox" id="activity-opt-out" disabled> Opt out of browser-level activity measurement</label></p>
         <p>Clear this site’s data in your browser to remove local copies. For access, correction or deletion requests about records we keep, <a href="https://github.com/nikoskiouris/Dynasty-Ticker/issues">contact Dynasty Ticker</a>. This opens a public GitHub issue. Please leave personal details out of your post.</p>
       </main>
       <footer class="legal-foot">
