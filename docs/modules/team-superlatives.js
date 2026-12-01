@@ -105,7 +105,7 @@ export function buildTeamSuperlatives({
   const drafted = bestOf(acquisitions?.drafted);
   if (drafted) {
     const pick = acquisitions.drafted.get(drafted.id);
-    cards.push({ key: "drafted", title: "Best recent draft pick", playerId: drafted.id, name: nameOf(drafted.id), why: `Taken ${pick.label} in the ${pick.season} draft; worth ${formatNumber(drafted.value)} now. Drafts checked: ${acquisitions.span}.` });
+    cards.push({ key: "drafted", title: "Best recent draft pick", playerId: drafted.id, name: nameOf(drafted.id), why: `${pick.selection} in the ${pick.season} draft; worth ${formatNumber(drafted.value)} now. Drafts checked: ${acquisitions.span}.` });
   }
   const pickup = bestOf(acquisitions?.waivered);
   if (pickup) {
@@ -113,6 +113,18 @@ export function buildTeamSuperlatives({
     cards.push({ key: "pickup", title: "Best recent waiver pickup", playerId: pickup.id, name: nameOf(pickup.id), why: `Added ${add.type === "free_agent" ? "as a free agent" : "off waivers"} in ${add.season}${add.week ? ` week ${add.week}` : ""}; worth ${formatNumber(pickup.value)} now. Seasons checked: ${acquisitions.span}.` });
   }
   return cards;
+}
+
+function draftSelection(pick, teamCount) {
+  const round = Number(pick.round);
+  if (!Number.isSafeInteger(round) || round < 1) return "Taken";
+  const overall = Number(pick.pick_no);
+  const teams = Number(teamCount);
+  if (Number.isSafeInteger(teams) && teams > 0 && Number.isSafeInteger(overall) && Math.ceil(overall / teams) === round) {
+    const position = overall - (round - 1) * teams;
+    return `Taken ${round}.${String(position).padStart(2, "0")}`;
+  }
+  return `Taken in round ${round}`;
 }
 
 // Draft picks made and waiver/free-agent adds by this roster, from the league
@@ -127,9 +139,10 @@ export function rosterAcquisitions(archive, rosterId) {
     for (const draft of archive.drafts?.[season] || []) {
       for (const pick of draft.picks || []) {
         if (String(pick.roster_id) !== id || !pick.player_id) continue;
-        const slot = Number(pick.draft_slot) || 0;
-        const label = slot ? `${pick.round}.${String(slot).padStart(2, "0")}` : `in round ${pick.round}`;
-        if (!drafted.has(String(pick.player_id))) drafted.set(String(pick.player_id), { season: String(draft.season || season), round: pick.round, label });
+        if (!drafted.has(String(pick.player_id))) drafted.set(String(pick.player_id), {
+          season: String(draft.season || season),
+          selection: draftSelection(pick, draft.settings?.teams),
+        });
       }
     }
     for (const move of archive.transactions?.[season] || []) {
