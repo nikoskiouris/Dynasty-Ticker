@@ -270,10 +270,11 @@ function analyticsSession(now = Date.now()) {
       && previous.started <= previous.last && previous.last <= now
       && now - previous.last < SESSION_IDLE_MS && now - previous.started < SESSION_MAX_MS;
     const id = valid ? previous.id : randomBrowserId();
-    storage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ id, started: valid ? previous.started : now, last: now }));
-    return id;
+    const started = valid ? previous.started : now;
+    storage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ id, started, last: now }));
+    return { id, started };
   } catch {
-    return "";
+    return null;
   }
 }
 
@@ -285,7 +286,7 @@ function randomBrowserId() {
 function addProductIdentity(payload, browserId) {
   if (!browserId) return;
   const session = analyticsSession();
-  if (session) Object.assign(payload, { a: browserId, s: session });
+  if (session) Object.assign(payload, { a: browserId, s: session.id, st: session.started });
 }
 
 function engagementBrowserId() {
