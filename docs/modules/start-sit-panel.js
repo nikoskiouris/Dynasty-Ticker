@@ -118,7 +118,7 @@ export function createStartSitPanel(panel, { canFill, slotLabel }) {
     const control = event.target;
     if (control.hasAttribute("data-ss-seat")) {
       view.seat = Number(control.value);
-      view.benchId = null;
+      view.benchId = host.querySelector("[data-ss-bench]").value;
     } else if (control.hasAttribute("data-ss-bench")) {
       view.seat = Number(host.querySelector("[data-ss-seat]").value);
       view.benchId = control.value;
