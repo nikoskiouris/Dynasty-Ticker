@@ -107,8 +107,7 @@ function matchingTrades(context) {
       if (transactionId && seen.has(transactionId)) continue;
       if (transactionId) seen.add(transactionId);
       const graded = currentGrade(trade, context);
-      if (team && !graded.sides.some((side) => season === "all"
-        ? managerFor(entry, side.rosterId, archive).managerKey === team : side.rosterId === team)) continue;
+      if (team && !graded.sides.some((side) => managerFor(entry, side.rosterId, archive).managerKey === team.key)) continue;
       const labels = { ...context, entry };
       if (search && !graded.sides.some((side) => [...side.received, ...side.sent].some((asset) =>
         (want && foldSearch(assetLabel(asset, labels)).includes(want)) || asset.assetId.toLowerCase().includes(search)))) continue;
@@ -259,19 +258,17 @@ export function renderTradeLogRows(context = {}) {
     ${rows.length > pageSize ? `<button type="button" data-show-more-trades>Show more trades (${rows.length - pageSize} remaining)</button>` : ""}`;
 }
 
-function teamFilter(archive, season) {
+function teamFilter(archive, season, selected) {
   const teams = new Map();
   for (const entry of selectedSeasons(archive, season)) {
     for (const roster of entry.rosters || []) {
       const id = text(roster.roster_id);
-      if (season === "all") {
-        const manager = managerFor(entry, id, archive);
-        if (!teams.has(manager.managerKey)) teams.set(manager.managerKey, manager.managerName);
-      } else {
-        teams.set(id, rosterLabel(id, entry));
-      }
+      const { managerKey, managerName } = managerFor(entry, id, archive);
+      if (!teams.has(managerKey)) teams.set(managerKey, season === "all" ? managerName : rosterLabel(id, entry));
     }
   }
+  // Keep a departed manager selected so this season shows zero matches.
+  if (selected && !teams.has(selected.key)) teams.set(selected.key, selected.label);
   return [...teams.entries()].sort(([, a], [, b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
 }
 
@@ -279,7 +276,7 @@ export function renderTradeLog(context = {}) {
   const { archive, season, seasons = [], sort, query, team, caveat, loadingMessage } = context;
   const option = (id, label, selected) => `<option value="${escapeHtml(id)}"${id === selected ? " selected" : ""}>${escapeHtml(label)}</option>`;
   const choices = [option("all", "All seasons", season), ...seasons.map((year) => option(text(year), year, season))];
-  const teamOptions = teamFilter(archive, season).map(([id, label]) => option(id, label, team));
+  const teamOptions = teamFilter(archive, season, team).map(([id, label]) => option(id, label, team?.key));
   const issues = archive?.issues || [];
   const missingWeeks = issues.filter((issue) => issue.resource?.startsWith("transactions/") && (season === "all" || text(issue.season) === season));
   const notices = issues.filter((issue) => issue.resource === "nflState" ||

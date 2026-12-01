@@ -85,10 +85,13 @@ function renderComparison(leagueId, history, managers) {
 export function restoreRivalryComparison(chapter, archive, matchup) {
   if (!archive || !matchup) return false;
   const [left, right, extra] = matchup.split("|");
-  if (!left || !right || extra !== undefined || !lookupSeries(seriesHistory(archive), left, right)) return false;
+  if (!left || !right || left === right || extra !== undefined) return false;
   const first = chapter.querySelector('[data-rivalry-side="left"]');
   const second = chapter.querySelector('[data-rivalry-side="right"]');
   if (!first || !second) return false;
+  // Two managers can both be in the archive without ever facing each other.
+  const hasManager = (picker, key) => Array.from(picker.options).some(option => option.value === key);
+  if (!hasManager(first, left) || !hasManager(second, right)) return false;
   first.value = left;
   second.value = right;
   updateRivalryComparison(first, archive);
