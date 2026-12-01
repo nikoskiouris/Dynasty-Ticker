@@ -245,6 +245,7 @@ export function createCollectHandler({
   salt = process.env.ANALYTICS_SALT,
   allowedOrigins = DEFAULT_ORIGINS,
   rateLimit = createRateLimiter(),
+  captureProductEvent,
 } = {}) {
   return async function collectHandler(req, context = {}) {
     if (req.method !== "POST") return jsonResponse({ error: "method" }, { status: 405 });
@@ -279,6 +280,14 @@ export function createCollectHandler({
           const engagement = engagementKey(beacon.browserId, salt);
           if (engagement && !await recordEngagement(store, engagement, now.getTime(), COLLECT_MAX_WRITE_RETRIES)) {
             return jsonResponse({ error: "engagement conflict", retryable: true }, { status: 503 });
+          }
+          // Vendor failure cannot affect the response or undo first-party counts.
+          if (captureProductEvent) {
+            try {
+              await captureProductEvent(beacon, parsed.value, now);
+            } catch {
+              console.warn("PostHog analytics delivery failed");
+            }
           }
           return jsonResponse(null, { status: 204 });
         }

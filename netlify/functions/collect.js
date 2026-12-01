@@ -4,4 +4,9 @@
 import { getStore } from "@netlify/blobs";
 import { COLLECT_STORE, createCollectHandler } from "../lib/site-analytics.js";
 
-export default createCollectHandler({ getStore: () => getStore(COLLECT_STORE) });
+import { createPostHogCapture } from "../lib/posthog-analytics.js";
+
+export default createCollectHandler({
+  getStore: () => getStore(COLLECT_STORE),
+  captureProductEvent: createPostHogCapture(),
+});
