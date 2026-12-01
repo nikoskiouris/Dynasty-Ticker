@@ -969,7 +969,7 @@ let archiveErrorKey = "";
 let archiveErrorMessage = "";
 let archiveProgressMessage = "";
 let tradeLogSearch = "";
-let tradeLogTeam = "";
+let tradeLogTeam = null;
 let tradeLogSort = "newest";
 let tradeLogLimit = 50;
 let showLineupAwards = false;
@@ -985,7 +985,7 @@ function tradeHistoryFromUrl(url) {
 
 function resetTradeFilters() {
   tradeLogSearch = "";
-  tradeLogTeam = "";
+  tradeLogTeam = null;
   tradeLogSort = "newest";
   tradeLogLimit = 50;
 }
@@ -1178,7 +1178,7 @@ function setTradeHistorySelection(season) {
 document.addEventListener("click", event => {
   if (event.target.closest?.("[data-current-trade-season]")) {
     setTradeHistorySelection(String(state.league.season));
-    resetTradeFilters();
+    tradeLogLimit = 50;
     renderLeagueTradePage();
     return;
   }
@@ -1223,12 +1223,11 @@ document.addEventListener("change", (event) => {
   }
   if (event.target?.id === "league-trade-season") {
     setTradeHistorySelection(event.target.value);
-    tradeLogTeam = "";
     tradeLogLimit = 50;
-    // Season changes re-create team choices; search text persists.
     renderLeagueTradePage();
   } else if (event.target?.id === "league-trade-team") {
-    tradeLogTeam = event.target.value || "";
+    const option = event.target.selectedOptions[0];
+    tradeLogTeam = option.value ? { key: option.value, label: option.label } : null;
     tradeLogLimit = 50;
     if (tradeHistoryLocation?.transaction) setTradeHistorySelection(selectedTradeSeason());
     redrawLeagueTradeRows();
@@ -3157,6 +3156,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
     state.trendingLoaded = false;
     state.playerMetadataFailed = false;
     if (!sameLeague) {
+      resetTradeFilters();
       state.activePage = DEFAULT_PAGE;
       state.rooms = { ...DEFAULT_ROOMS };
       state.meRosterId = null;
@@ -3170,7 +3170,6 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
     archiveRequest = null;
     archiveErrorKey = "";
     archiveErrorMessage = "";
-    resetTradeFilters();
     showLineupAwards = false;
     state.transactions = [];
     state.transactionsLoaded = false;
