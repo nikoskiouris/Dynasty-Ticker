@@ -186,16 +186,16 @@ export function mountEspnLeague(container, { leagueId, season, teamId, teamName,
       league = await fetchLeague(leagueId, season, null, lifetime.signal);
     } catch (err) {
       if (lifetime.signal.aborted) return;
-      container.innerHTML = `${leagueReturn}<p role="alert">${e(err.message)}</p>`;
+      container.innerHTML = leagueReturn;
       if (err.status === 403) {
         const importHost = document.createElement("div");
         container.append(importHost);
         renderEspnPrivateImport(importHost, {
-          leagueId, season, signal: lifetime.signal,
+          leagueId, season, teamName, signal: lifetime.signal,
           onImport: (snapshot, weeks) => showLeague(snapshot, weeks),
         });
       } else {
-        container.insertAdjacentHTML("beforeend", '<button type="button" data-espn-retry>Try again</button>');
+        container.insertAdjacentHTML("beforeend", `<p role="alert">${e(err.message)}</p><button type="button" data-espn-retry>Try again</button>`);
       }
       return;
     }
