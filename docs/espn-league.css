@@ -73,3 +73,107 @@
 @media (max-width: 480px) {
   .espn-table :is(th,td) { padding: 8px 4px; font-size: 13px; }
 }
+
+#league-page .espn-connect {
+  display: grid;
+  gap: 12px;
+  max-width: 36rem;
+  margin-top: 16px;
+  color: var(--text);
+  line-height: 1.5;
+}
+#league-page .espn-connect h2 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 27px);
+  line-height: 1.2;
+}
+.espn-connect p { margin: 0; }
+.espn-connect details a { color: var(--green); text-underline-offset: 2px; }
+.espn-connect .espn-source { color: var(--muted); font-size: 13px; }
+.espn-connect :is(.espn-connect-primary, .espn-connect-secondary) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  box-shadow: none;
+  color: var(--green);
+  font: 650 14px/1.35 var(--font-ui);
+  text-align: center;
+  text-decoration: none;
+}
+.espn-connect .espn-connect-primary {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--on-accent);
+}
+.espn-connect :is(button, a):focus-visible,
+.espn-connect :is(textarea, summary, input):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.espn-connect button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+.espn-connect details {
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+#league-page .espn-connect summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--green);
+}
+.espn-connect details[open] > :not(summary):not(:empty) { margin-block: 6px 10px; }
+.espn-connect ol { padding-inline-start: 1.4rem; }
+.espn-connect li + li { margin-top: 7px; }
+.espn-connect label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.espn-connect textarea {
+  display: block;
+  width: 100%;
+  min-height: 6rem;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: 400 16px/1.4 var(--font-ui);
+}
+#league-page .espn-connect input[type="file"] {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 5px;
+  font-weight: 400;
+}
+.espn-connect input::file-selector-button {
+  min-height: 32px;
+  margin-right: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--panel-soft);
+  color: var(--text);
+  font: 600 13px/1.4 var(--font-ui);
+}
+.espn-connect [role="status"]:not(:empty) {
+  border-inline-start: 2px solid var(--line-strong);
+  padding-inline-start: 10px;
+}
+.espn-connect [role="status"]:empty { position: absolute; margin: 0; }
+@media (min-width: 600px) {
+  .espn-connect :is(.espn-connect-primary, .espn-connect-secondary) {
+    justify-self: start;
+    width: fit-content;
+  }
+}
