@@ -1,4 +1,38 @@
 import { espnLeagueUrl, normalizeEspnLeague } from "./espn-normalize.js";
+import { copyTextToClipboard } from "./html.js";
+
+class EspnAccessDenied extends Error {}
+
+function addBrowserHelp(leagueLink, returnStep, signal) {
+  leagueLink.insertAdjacentHTML("afterend", `<details data-espn-app-help>
+    <summary>ESPN opens the app on my phone</summary>
+    <ol>
+      <li>Copy your league address below.</li>
+      <li>Open a new tab in Safari or Chrome. Paste the address directly into the address bar and tap <strong>Go</strong>.</li>
+      <li data-espn-browser-return></li>
+    </ol>
+    <button type="button" class="espn-connect-secondary" data-espn-copy-url>Copy league address</button>
+    <label>League address<textarea data-espn-address readonly rows="2" spellcheck="false"></textarea></label>
+    <p data-espn-address-status role="status"></p>
+    <p>If the app still opens, you can open Dynasty Ticker and sign in to the ESPN Fantasy website on a computer.</p>
+  </details>`);
+  const help = leagueLink.nextElementSibling;
+  help.querySelector("[data-espn-browser-return]").textContent = returnStep;
+  const address = help.querySelector("[data-espn-address]");
+  const status = help.querySelector("[data-espn-address-status]");
+  address.value = leagueLink.href;
+  help.querySelector("[data-espn-copy-url]").addEventListener("click", async () => {
+    const copied = await copyTextToClipboard(leagueLink.href);
+    if (signal?.aborted || !help.isConnected) return;
+    if (copied) {
+      status.textContent = "League address copied.";
+    } else {
+      address.focus();
+      address.select();
+      status.textContent = "The league address is selected. Choose Copy, then paste it into your browser’s address bar.";
+    }
+  }, { signal });
+}
 
 function importSnapshot(text, leagueId, season) {
   let raw;
@@ -6,6 +40,12 @@ function importSnapshot(text, leagueId, season) {
     raw = JSON.parse(text.trim());
   } catch {
     throw new Error("Open the ESPN data link and copy the entire page, or choose the file you saved from it.");
+  }
+  const denied = Array.isArray(raw?.details) && raw.details.some(detail => detail?.type === "AUTH_LEAGUE_NOT_VISIBLE");
+  const denialMessage = Array.isArray(raw?.messages) && raw.messages.some(message =>
+    typeof message === "string" && /not authorized to view this league/i.test(message));
+  if (denied || denialMessage) {
+    throw new EspnAccessDenied("ESPN denied access to this league.");
   }
   const league = Array.isArray(raw) ? raw.find(row => row?.seasonId === season) : raw;
   if (Array.isArray(raw) && !league) {
@@ -43,27 +83,30 @@ export function renderEspnPrivateImport(container, { leagueId, season, teamName,
   leagueUrl.search = new URLSearchParams({ leagueId, seasonId: year });
   container.innerHTML = `<section class="espn-connect" aria-labelledby="espn-connect-heading">
     <h2 id="espn-connect-heading">Connect your private ESPN league</h2>
-    <p data-espn-instructions>Sign in to ESPN in this browser. When you see your team, come back to this tab.</p>
+    <p data-espn-instructions></p>
     <a data-espn-signin class="espn-connect-primary" target="_blank" rel="noopener noreferrer">Open my league on ESPN <span aria-hidden="true">↗</span></a>
-    <button type="button" data-espn-session class="espn-connect-secondary">Already signed in? Connect league</button>
+    <button type="button" data-espn-session class="espn-connect-secondary">Connect league</button>
     <p role="status" data-espn-import-status></p>
     <details data-espn-backup>
-      <summary>Other ways to open this league</summary>
-      <ol>
-        <li><a data-espn-export target="_blank" rel="noopener noreferrer">Open league data on ESPN ↗</a></li>
-        <li>Select all the text on that page and copy it. On a phone, touch and hold the text to find <strong>Select All</strong> and <strong>Copy</strong>.</li>
-        <li>Come back here and paste it below.</li>
-      </ol>
-      <label for="espn-pasted-league">League data from ESPN</label>
-      <textarea id="espn-pasted-league" rows="2" placeholder="Paste here" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-      <button data-espn-paste type="button" class="espn-connect-primary">Open pasted league</button>
-      <details data-espn-file-help>
-        <summary>Use a saved file instead</summary>
-        <p>Save the ESPN data page as a JSON file. On iPhone, if you downloaded it, look in Files → Downloads.</p>
-        <label>Choose your ESPN file <input data-espn-file type="file" accept=".json,.txt,application/json,text/plain"></label>
+      <summary>Check league access on ESPN</summary>
+      <p>Open the data link in this browser. Check whether ESPN shows your league data or an authorization message.</p>
+      <a data-espn-export class="espn-connect-primary" target="_blank" rel="noopener noreferrer">Check league data on ESPN ↗</a>
+      <p>If ESPN says “not authorized,” stop here. That page contains no roster to copy or save.</p>
+      <button data-espn-denied type="button" class="espn-connect-secondary">ESPN says “not authorized”</button>
+      <details data-espn-visible>
+        <summary>I can see my league data</summary>
+        <p>Copy all the text from ESPN’s data page and paste it below. On a phone, touch and hold the text, then choose <strong>Select All</strong> and <strong>Copy</strong>.</p>
+        <label for="espn-pasted-league">League data from ESPN</label>
+        <textarea id="espn-pasted-league" rows="2" placeholder="Paste here" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <button data-espn-paste type="button" class="espn-connect-primary">Open pasted league</button>
+        <details data-espn-file-help>
+          <summary>Use a saved file instead</summary>
+          <p>Choose the JSON file you saved from ESPN’s league data page.</p>
+          <label>Choose your ESPN file <input data-espn-file type="file" accept=".json,.txt,application/json,text/plain"></label>
+        </details>
+        <p data-espn-backup-status role="status"></p>
+        <p class="espn-source">Your league data stays in this tab and clears when you reload.</p>
       </details>
-      <p data-espn-backup-status role="status"></p>
-      <p class="espn-source">Your league data stays in this tab and clears when you reload.</p>
     </details>
   </section>`;
   const find = selector => container.querySelector(selector);
@@ -80,8 +123,26 @@ export function renderEspnPrivateImport(container, { leagueId, season, teamName,
   let busy = false;
 
   signIn.href = leagueUrl.href;
+  addBrowserHelp(signIn, "Sign in on ESPN’s website. Once you see your team, return to this tab and tap Connect league.", signal);
   find("[data-espn-export]").href = dataUrl.href;
-  if (teamName) instructions.textContent = `Sign in to ESPN in this browser. When you see ${teamName}, come back to this tab.`;
+  const team = teamName || "your team";
+  instructions.textContent = `Sign in on fantasy.espn.com in this browser. Come back to this tab once you see ${team}. The ESPN app has a separate sign-in.`;
+
+  function showAccessDenied() {
+    awaitingReturn = false;
+    container.innerHTML = `<section class="espn-connect" aria-labelledby="espn-access-heading">
+      <h2 id="espn-access-heading" tabindex="-1">ESPN denied access to this league</h2>
+      <p data-espn-access-note></p>
+      <a data-espn-official class="espn-connect-primary" target="_blank" rel="noopener noreferrer">View my league on ESPN ↗</a>
+      <p>If your team is visible on the website and ESPN still says “not authorized” on the data page, private import is unavailable for this session.</p>
+    </section>`;
+    find("[data-espn-access-note]").textContent = `Sign in on fantasy.espn.com in this browser and confirm you can see ${team}. The ESPN app has a separate sign-in.`;
+    const official = find("[data-espn-official]");
+    official.href = leagueUrl.href;
+    addBrowserHelp(official, "Sign in on ESPN’s website. If you just signed in and can see your team, return here and reload this tab to check access again.", signal);
+    find("#espn-access-heading").focus();
+  }
+  find("[data-espn-denied]").addEventListener("click", showAccessDenied, { signal });
 
   async function load(read, output, isSession = false) {
     if (busy) return;
@@ -96,12 +157,11 @@ export function renderEspnPrivateImport(container, { leagueId, season, teamName,
     } catch (error) {
       if (signal?.aborted || !container.contains(connect)) return;
       if (isSession) {
-        status.textContent = "ESPN couldn’t connect from this tab. If you can see your team on ESPN, copy your league data below.";
+        status.textContent = "This tab couldn’t read the league. Check what ESPN shows on its data page below.";
         backup.open = true;
         signIn.className = "espn-connect-secondary";
-        find("[data-espn-export]").className = "espn-connect-primary";
-        backup.querySelector("summary").textContent = "Copy your league from ESPN";
-        connect.textContent = "Try connecting again";
+      } else if (error instanceof EspnAccessDenied) {
+        showAccessDenied();
       } else {
         output.textContent = error instanceof TypeError ? "Open the ESPN data link above and try a fresh copy." : error.message;
       }
@@ -126,7 +186,6 @@ export function renderEspnPrivateImport(container, { leagueId, season, teamName,
 
   signIn.addEventListener("click", () => {
     awaitingReturn = true;
-    connect.textContent = "Connect my league";
     status.textContent = "When you return from ESPN, we’ll check your league.";
   }, { signal });
   function checkOnReturn() {
