@@ -18,6 +18,8 @@ export function normalizeLastLeague(raw) {
   const roster = Number(raw.rosterId);
   return {
     leagueId,
+    provider: raw.provider === "espn" ? "espn" : "sleeper",
+    season: /^\d{4}$/.test(String(raw.season)) ? String(raw.season) : "",
     leagueName: cleanText(raw.leagueName),
     rosterId: Number.isInteger(roster) && roster > 0 ? roster : null,
     managerName: cleanText(raw.managerName),
@@ -55,6 +57,7 @@ export function forgetLastLeague(storage = safeStorage("localStorage")) {
 export function lastLeagueHref(entry) {
   const row = normalizeLastLeague(entry);
   if (!row) return "";
+  if (row.provider === "espn") return `/leagues?espn=${row.leagueId}${row.season ? "&season=" + row.season : ""}${row.rosterId ? "&team=" + row.rosterId : ""}`;
   return `/l/${row.leagueId}${row.rosterId ? `?me=${row.rosterId}` : ""}`;
 }
 

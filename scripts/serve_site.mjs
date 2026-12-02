@@ -7,6 +7,7 @@ import { createMarketHandler, isMarketFile } from "../netlify/lib/market-data.js
 import { createSharePageHandler } from "../netlify/lib/trade-share.js";
 import { createTradeCardHandler } from "../netlify/lib/trade-card.js";
 import { createPlayerPageHandler } from "../netlify/lib/player-share.js";
+import espnLeague from "../netlify/functions/espn-league.mjs";
 
 const root = join(process.cwd(), "docs");
 const port = Number(process.env.PORT || 4173);
@@ -49,6 +50,7 @@ function decodePath(pathname) {
 export function classifyRequest(pathname) {
   const clean = decodePath(pathname);
   if (clean == null) return { status: 400, file: null };
+  if (clean === "/.netlify/functions/espn-league") return { status: 200, file: null, fn: "espn-league" };
   if (clean.startsWith("/api/") || clean.startsWith("/.netlify/")) return { status: 404, file: fileAt("/404.html") };
   if (isMarketFile(clean.slice(1))) return { status: 200, file: null, fn: "market" };
   // Same as netlify.toml: shared trades and their cards go to the functions.
@@ -72,6 +74,7 @@ async function sendResponse(res, response) {
 export function createSiteServer(deps = {}) {
   const origin = deps.origin || `http://127.0.0.1:${port}`;
   const fns = {
+    "espn-league": espnLeague,
     market: createMarketHandler(),
     "trade-page": createSharePageHandler({ origin, ...deps }),
     "trade-card": createTradeCardHandler({ origin, ...deps }),
@@ -85,7 +88,7 @@ export function createSiteServer(deps = {}) {
       classified = { status: 400, file: null };
     }
     if (classified.fn) {
-      fns[classified.fn](new Request(new URL(req.url || "/", origin)))
+      fns[classified.fn](new Request(new URL(req.url || "/", origin), { method: req.method }))
         .then((response) => sendResponse(res, response))
         .catch(() => {
           res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });

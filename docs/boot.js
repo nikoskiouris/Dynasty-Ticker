@@ -50,21 +50,36 @@ async function loadPageShells() {
   return parts.join("\n");
 }
 
-try {
-  const html = await loadPageShells();
-  if (!host) throw new Error("Missing #ui-pages");
-  mountHtmlPreservingUsernames(host, html, document);
-  armBootChrome();
-} catch (err) {
-  document.documentElement.removeAttribute("data-booting");
-  showBootError();
-  throw err;
+async function openDesk() {
+  try {
+    const html = await loadPageShells();
+    if (!host) throw new Error("Missing #ui-pages");
+    mountHtmlPreservingUsernames(host, html, document);
+    armBootChrome();
+  } catch (err) {
+    document.documentElement.removeAttribute("data-booting");
+    showBootError();
+    throw err;
+  }
+  await watchBootImport({
+    importApp: async () => await import("./app.js"),
+    host,
+    onlineTarget: window,
+    reload: () => location.reload(),
+    storage: safeStorage("sessionStorage"),
+  });
 }
-await watchBootImport({
-  importApp: async () => await import("./app.js"),
-  host,
-  onlineTarget: window,
-  reload: () => location.reload(),
-  storage: safeStorage("sessionStorage"),
-});
+
+const params = new URLSearchParams(location.search);
+if (/^\/leagues\/?$/.test(location.pathname) && params.has("espn")) {
+  try {
+    const { openEspnLeague } = await import("./modules/espn-entry.js");
+    openEspnLeague(host, params);
+  } catch (err) {
+    showBootError();
+    console.error("ESPN league page failed to open", err);
+  }
+} else {
+  await openDesk();
+}
 document.documentElement.removeAttribute("data-booting");

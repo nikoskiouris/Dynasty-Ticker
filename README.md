@@ -1,6 +1,6 @@
 # Dynasty Ticker
 
-Dynasty Ticker helps a Sleeper dynasty manager answer three questions: what is this player worth, is this trade fair, and does this move help my team. The site publishes one dynasty value per supported asset for 12-team superflex PPR leagues. Player point projections come directly from Sleeper. The site is static. It talks to Sleeper from the browser.
+Dynasty Ticker helps a Sleeper dynasty manager answer three questions: what is this player worth, is this trade fair, and does this move help my team. The site publishes one dynasty value per supported asset for 12-team superflex PPR leagues. Player point projections come directly from Sleeper. The site reads Sleeper from the browser and public ESPN Fantasy Football leagues through a Netlify function.
 
 ## What is in this repo
 - **Web app:** `docs/` — the site at [dynastyticker.com](https://dynastyticker.com/).
@@ -18,6 +18,8 @@ Home opens Player Rankings. The header links to Rankings, Trade calculator and L
 1. **Trade Calculator** (`/trade?give=…&get=…`) — two columns (Team 1 receives / Team 2 receives) and one trade draft. Type a whole trade in plain words in the talk box ("Gibbs and a 1st for Nabers", "is Gibbs for Bijan fair?", "undo") or add pieces by search. One verdict on a fairness scale (Even, Close, Unfair, Lopsided), an "Even it up" suggestion, and **Get trade advice** (rules, no AI). The calculator is never team-specific: with or without a league it shows Team 1 / Team 2 and no ownership or Team impact. Connecting Sleeper keeps the trade. **Share trade** makes a `/t/<code>` link with its own preview card.
 2. **Player Rankings** (`/players`) — every priced player and pick, sortable, with search (nicknames like JSN work). Player pages (`/player/<sleeper id>`) show the price, the factors behind it, its trend, production, and similar values.
 3. **My Leagues** (`/leagues`, then `/l/<league>`) — enter a Sleeper username or league ID. Open **Lineup** for weekly Start/Sit and your roster, **Standings** for records and playoff odds, **Trades** for past deals and grades, or **History** for champions, records and rivalries. Leagues without weekly lineup decisions show **My Team** for roster value, picks and position ranks.
+
+The ESPN field under **My Leagues** accepts a football league ID or a fantasy.espn.com league or team link. It shows team rosters with current Dynasty Ticker values, weekly matchups, and standings. ESPN team links carry the selected team and season. For a private league, sign in to ESPN in the same browser and choose **Open with my ESPN session**. If the browser restricts cross-site cookies, open the ESPN data link, save its JSON, and select the file in Dynasty Ticker. The imported snapshot stays in the current tab and clears on reload. Future pick ownership and trade history are available through the Sleeper integration.
 
 Old links (`?tab=…`, `?view=ranks`, removed rooms like Find a trade) still open the closest page.
 

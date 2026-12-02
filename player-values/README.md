@@ -12,6 +12,8 @@ These are estimates of football outcomes. An individual manager’s trade price 
 
 Week-by-week timestamps describe retrieval time. Sleeper does not consistently supply an individual forecast revision time. The checked board records which inputs were available and the source of completed-season totals. Each regular-season refresh also saves the pregame Sleeper projections and the model's scoring pace by game so the two can be compared with final box scores. [Forecast archive](research/forecast-history/README.md)
 
+The daily build attaches ESPN player IDs from exact Sleeper and ESPN ID pairs in nflverse rosters. It retains known IDs for free agents and during source outages. ESPN roster entries without a unique priced match display as unpriced. [nflverse roster data](https://github.com/nflverse/nflverse-data/releases/tag/rosters)
+
 The model omits IDP and kicking production. Short-term starting opportunities, injuries, unusually late career changes and custom league settings can all move actual outcomes away from the estimate.
 
 [Surplus calibration and 2023 holdout](research/utility-scale.md) · [Historical age, production and rookie evidence](research/production-evidence.md) · [Remaining-season forecast](research/inseason-forecast.md)

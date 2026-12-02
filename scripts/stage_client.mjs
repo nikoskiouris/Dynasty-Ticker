@@ -13,10 +13,11 @@ await cp("docs", outdir, { recursive: true });
 const options = { bundle: true, minify: true, format: "esm", target: "es2022", outdir };
 // Keep the app import boundary so boot can display its existing retry UI.
 await build({ ...options, entryPoints: ["docs/app.js"] });
+await build({ ...options, entryPoints: ["docs/modules/espn-entry.js"], outbase: "docs" });
 const templates = await Promise.all(PAGE_FILES.map(file => readFile(resolve("docs", file), "utf8")));
 await build({
   ...options,
   entryPoints: ["docs/boot.js"],
-  external: ["./app.js"],
+  external: ["./app.js", "./modules/espn-entry.js"],
   define: { __BUNDLED_PAGE_SHELLS__: JSON.stringify(templates.join("\n")) },
 });

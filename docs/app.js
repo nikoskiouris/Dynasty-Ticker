@@ -1,3 +1,4 @@
+import { espnLeagueHref } from "./modules/espn-link.js";
 import { createStartSitPanel } from "./modules/start-sit-panel.js";
 import { syncSiteNavigation } from "./modules/site-menu.js";
 import { moveLeagueControls, renderLeagueRecent } from "./modules/tool-picker.js";
@@ -484,6 +485,14 @@ el.workspace?.addEventListener("submit", (event) => {
   event.preventDefault();
   void openPlayerLeagueList(form);
 });
+document.querySelector("#espn-league-form")?.addEventListener("submit", event => {
+  event.preventDefault();
+  const input = document.querySelector("#espn-league-id");
+  const href = espnLeagueHref(input.value, true);
+  if (href) { location.assign(href); return; }
+  setFieldError(input, document.querySelector("#espn-entry-error"), "Enter an ESPN football league ID or paste a fantasy.espn.com football league link.");
+  input.focus();
+});
 el.leagueLoadForm?.addEventListener("submit", requestLoadLeague);
 el.loadLeagueBtn?.addEventListener("pointerdown", handleLoadLeaguePointerDown);
 el.loadLeagueBtn?.addEventListener("click", requestLoadLeague);
@@ -798,6 +807,7 @@ function navigateTool(href) {
     playersBoardOpen = false; state.ranks.selectedId = "";
     openRoom("trades", "calculator", { history: "push" }); return;
   }
+  if (url.pathname === "/leagues" && url.searchParams.has("espn")) { location.assign(url.href); return; }
   if (url.pathname === "/leagues") {
     setActivePage("leagues", { history: "push", scroll: "top" }); return;
   }
@@ -1692,7 +1702,7 @@ function restoreLeagueManager(leagueId, requestedRosterId) {
   // A shared URL can choose a team to view. Only this browser's own saved
   // selection identifies its manager.
   const last = leagueId ? readLastLeague() : null;
-  const savedRoster = last?.leagueId === String(leagueId) ? last.rosterId : null;
+  const savedRoster = last?.provider === "sleeper" && last.leagueId === String(leagueId) ? last.rosterId : null;
   state.pendingMeRosterId = savedRoster || null;
   state.pendingLensRosterId = requestedRosterId || null;
 }
@@ -2811,6 +2821,8 @@ function handleLeaguePickClick(event) {
 
 function requestLoadLeague(event) {
   event?.preventDefault?.();
+  const espnHref = espnLeagueHref(el.leagueId?.value);
+  if (espnHref) { location.assign(espnHref); return; }
   const classified = classifyLeagueField(el.leagueId?.value, el.sleeperUsername?.value);
   if (classified.kind === "empty") {
     setFieldError(el.leagueId, el.leagueIdError, "Paste a Sleeper league ID or URL.");
@@ -2846,7 +2858,10 @@ function requestFindLeagues(event) {
     return;
   }
   syncUsernameFields(event?.currentTarget === el.landingUsernameForm ? el.landingUsername : el.sleeperUsername);
-  const classified = classifyUsernameField(el.sleeperUsername?.value || el.landingUsername?.value);
+  const input = el.sleeperUsername?.value || el.landingUsername?.value;
+  const espnHref = espnLeagueHref(input);
+  if (espnHref) { location.assign(espnHref); return; }
+  const classified = classifyUsernameField(input);
   if (classified.kind === "empty") {
     setUsernameError("Enter a Sleeper username.");
     setStatus("");
