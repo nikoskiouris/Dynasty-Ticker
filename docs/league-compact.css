@@ -457,3 +457,5 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
   .ss-lineup .ss-tag { grid-column: 2; text-align: start; }
   .ss-lineup .ss-player:has(.player-face) + .ss-tag { padding-inline-start: 36px; }
 }
+
+#league-entry-controls #espn-league-form { margin-top: 18px; }
