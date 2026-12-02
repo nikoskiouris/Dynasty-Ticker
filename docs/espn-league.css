@@ -177,3 +177,8 @@
     width: fit-content;
   }
 }
+.espn-connect [data-espn-address] {
+  min-height: 4rem;
+  resize: none;
+  overflow-wrap: anywhere;
+}
