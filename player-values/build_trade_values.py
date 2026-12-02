@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from dynasty_value import VALUE_SCALE, value_board
+from espn_player_ids import attach_espn_ids
 from rookie_picks import rookie_pick_board
 from value_inputs import DATA, ROOT, collect
 
@@ -91,6 +92,7 @@ def main():
     if args.save_inputs:
         save(args.save_inputs, inputs)
     board = assemble(inputs)
+    attach_espn_ids(board, DATA / "player_values.json")
     errors, _ = check_player_values(board, datetime.now(timezone.utc), 1, fail_on_age=True)
     if errors:
         raise ValueError(", ".join(errors))
