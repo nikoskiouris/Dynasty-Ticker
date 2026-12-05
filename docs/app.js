@@ -5604,7 +5604,8 @@ function refreshSmartTradeSearch(input, activeAssetId) {
 
 function pickSmartTradeAsset(target) {
   if (!target?.dataset?.assetId) return;
-  addDraftAsset(target.dataset.side, { assetId: target.dataset.assetId, name: target.dataset.name, assetType: target.dataset.kind, leagueId: target.dataset.leagueId || "" });
+  const added = addDraftAsset(target.dataset.side, { assetId: target.dataset.assetId, name: target.dataset.name, assetType: target.dataset.kind, leagueId: target.dataset.leagueId || "" });
+  if (!added) return;
   patchTradeDraft();
   announceDraftEdit(`Added ${target.dataset.name} to ${draftReceivingTeam(target.dataset.side, buildDraftView())}.`);
   const input = document.getElementById("trade-talk-input");
@@ -6688,7 +6689,9 @@ function showShareToast(text) {
     toast.setAttribute("aria-hidden", "true");
     document.body.appendChild(toast);
   }
-  toast.textContent = text;
+  const football = document.createElement("span");
+  football.className = "football-loader football-sendoff";
+  toast.replaceChildren(football, text);
   toast.classList.add("is-visible");
   clearTimeout(shareToastTimer);
   shareToastTimer = setTimeout(() => toast.classList.remove("is-visible"), SHARE_STATUS_MS);
@@ -6714,6 +6717,7 @@ async function sharePlayerPage(button) {
     try {
       await navigator.share({ title: `${name} · Dynasty Ticker`, text, url });
       say("Shared.");
+      showShareToast("Shared");
       return;
     } catch (error) {
       if (error?.name === "AbortError") {
@@ -6768,6 +6772,7 @@ async function shareDraftTradeOnce(button) {
       await navigator.share({ title: "Dynasty Ticker trade check", text, url });
       trackShareTapped("webshare");
       say("Shared.");
+      showShareToast("Shared");
       return;
     } catch (error) {
       if (error?.name === "AbortError") {
@@ -6864,10 +6869,29 @@ function renderDraftTeam(view) {
   `;
 }
 
+function showDraftReceipt(side) {
+  if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  // Adds can navigate here from a player page. Wait for the caller to paint the side.
+  requestAnimationFrame(() => {
+    const button = el.calculatorShell?.querySelector(`.draft-add-focus[data-side="${side}"]`);
+    if (!button) return;
+    button.querySelector(".football-receipt")?.remove();
+    const receipt = document.createElement("span");
+    receipt.className = "football-loader football-receipt";
+    receipt.setAttribute("aria-hidden", "true");
+    receipt.addEventListener("animationend", (event) => {
+      if (!event.pseudoElement) receipt.remove();
+    });
+    button.appendChild(receipt);
+  });
+}
+
 function addDraftAsset(side, asset, { fromTalk = false } = {}) {
-  const next = addValueCalcItem(state.valueCalc, side === "right" ? "right" : "left", asset);
+  const receivingSide = side === "right" ? "right" : "left";
+  const next = addValueCalcItem(state.valueCalc, receivingSide, asset);
   if (next === state.valueCalc) return false;
   setDraft(next, { fromTalk });
+  showDraftReceipt(receivingSide);
   return true;
 }
 

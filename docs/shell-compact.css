@@ -111,7 +111,6 @@ body.compact-app.trades-open #workspace-header { display: none; }
 html:not([data-booting]) #boot-status { display: none; }
 #boot-status { color: var(--muted); font: 400 14px/1.5 var(--font-ui); }
 
-/* The field belongs to the pending status, so it leaves with the loading text. */
 #league-load-progress { flex-direction: column; gap: 0; }
 .football-loader {
   --field-width: 10rem;
@@ -164,4 +163,55 @@ html:not([data-booting]) #boot-status { display: none; }
 @keyframes football-hop {
   0%, 100% { transform: rotate(-12deg); animation-timing-function: ease-out; }
   50% { transform: translateY(-.45rem) rotate(18deg); animation-timing-function: ease-in; }
+}
+
+/* Trade feedback uses a single, shorter trip across the same field. */
+.football-receipt, .football-sendoff {
+  --field-width: 4rem;
+  --ball-width: 1.125rem;
+  height: 1.6rem;
+  margin: 0;
+  pointer-events: none;
+}
+.football-receipt::before, .football-sendoff::before {
+  height: .35rem;
+}
+.football-receipt::after, .football-sendoff::after {
+  bottom: .3rem;
+  height: .8rem;
+}
+.draft-add-focus { position: relative; }
+.football-receipt {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  background: var(--panel);
+}
+.share-toast:has(.football-sendoff) {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .football-receipt { animation: receipt-fade 920ms both; }
+  .football-sendoff { animation: none; }
+  .football-receipt::after, .football-sendoff::after {
+    animation: football-pass 720ms cubic-bezier(.22,.68,.3,1) both;
+  }
+}
+@keyframes football-pass {
+  from { left: 0; translate: 0; transform: rotate(-20deg); }
+  52% { transform: translateY(-.46rem) rotate(18deg); }
+  to { left: 100%; translate: -100%; transform: rotate(-10deg); }
+}
+@keyframes receipt-fade {
+  0%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .football-receipt { display: none; }
+  .share-toast:has(.football-sendoff) { transition: none; }
 }
