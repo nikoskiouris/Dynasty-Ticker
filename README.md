@@ -3,7 +3,7 @@
 Dynasty Ticker helps a Sleeper dynasty manager answer three questions: what is this player worth, is this trade fair, and does this move help my team. The site publishes one dynasty value per supported asset for 12-team superflex PPR leagues. Player point projections come directly from Sleeper. The site reads Sleeper from the browser and public ESPN Fantasy Football leagues through a Netlify function.
 
 ## What is in this repo
-- **Web app:** `docs/` — the site at [dynastyticker.com](https://dynastyticker.com/).
+- **Web app:** React and TypeScript screens in `docs/react/`. Vite builds the static site into `dist/`.
 - **Modules:** `docs/modules/` — routing, Sleeper client, values, verdict copy, trade talk, rankings, league history, season engine.
 - **Functions:** `netlify/` — shared-trade pages and cards (`/t/<code>`), the daily player-value file (`market`), first-party page counts, the searched-username list.
 - **Player values:** `player-values/` — the valuation model, daily builder and historical evaluation.
@@ -11,7 +11,7 @@ Dynasty Ticker helps a Sleeper dynasty manager answer three questions: what is t
 
 ## Web app
 
-Open `docs/` locally (`npm run serve`) or [dynastyticker.com](https://dynastyticker.com/).
+Install dependencies with `npm ci`, then run `npm run serve`. This type-checks the frontend, creates a production build, and serves it at http://127.0.0.1:4173 with the local market, ESPN, player-page, and trade-share handlers. Run `npm run build` after editing to rebuild while the server is running.
 
 Home opens Player Rankings. The header links to Rankings, Trade calculator and League history on phones and larger screens. Rankings and the calculator work before a league is connected.
 
@@ -52,7 +52,7 @@ Netlify emails on a GitHub merge do **not** mean credits were spent. On credit p
 
 1. GitHub → **Settings → General → Default branch:** `develop`. Scheduled jobs run only from the default branch. While that setting stays on `main`, the daily player-value refresh never starts, and `docs/data` goes stale.
 2. Open [Netlify](https://app.netlify.com/), sign up with GitHub, **Add new site → Import an existing project**, pick this repo.
-3. Netlify reads `netlify.toml` (`publish = docs`). First deploy gives a `*.netlify.app` URL.
+3. Netlify reads `netlify.toml` (`publish = dist`). First deploy gives a `*.netlify.app` URL.
 4. **Domain management → Add custom domain:** `dynastyticker.com` and `www.dynastyticker.com`.
 5. In **Namecheap** (you just bought this name there), paste the DNS records Netlify shows. Apex `A` / `www` `CNAME`. Wait for SSL.
 6. Repo **Settings → Secrets and variables → Actions**, add:

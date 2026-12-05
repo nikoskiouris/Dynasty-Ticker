@@ -1,14 +1,4 @@
 const SLEEPER_PLAYER_THUMB_BASE = "https://sleepercdn.com/content/nfl/players/thumb/";
-const FACE_SIZES = new Set(["xs", "sm", "md"]);
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 export { SLEEPER_PLAYER_THUMB_BASE };
 
@@ -48,21 +38,4 @@ export function facePlayerId(record) {
   const direct = String(record.playerId || "").replace(/^player:/, "").trim();
   if (direct && direct !== "0") return direct;
   return playerIdFromAssetId(record.assetId);
-}
-
-export function renderPlayerFace(playerId, name = "", { size = "sm" } = {}) {
-  const id = String(playerId || "").replace(/^player:/, "").trim();
-  if (!id || id === "0" || id.startsWith("pick:")) return "";
-  const faceSize = FACE_SIZES.has(size) ? size : "sm";
-  const src = sleeperPlayerThumbUrl(id);
-  const photo = src ? `<img class="player-face-photo" src="${escapeHtml(src)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : "";
-  return `<span class="player-face player-face-${faceSize}" aria-hidden="true">${photo}<span class="player-face-initials">${escapeHtml(playerInitials(name))}</span></span>`;
-}
-
-export function renderPlayerLabel(name, playerId, { size = "sm", tag = "span" } = {}) {
-  const safeTag = tag === "strong" ? "strong" : "span";
-  const text = escapeHtml(name || "");
-  const face = renderPlayerFace(playerId, name, { size });
-  if (!face) return safeTag === "strong" ? `<strong>${text}</strong>` : text;
-  return `<${safeTag} class="player-name">${face}<span class="player-name-text">${text}</span></${safeTag}>`;
 }

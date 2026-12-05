@@ -3,7 +3,7 @@
 [build]
   command = "bash ./scripts/netlify-git-build.sh"
   ignore = "bash ./scripts/netlify-ignore.sh"
-  publish = "docs"
+  publish = "dist"
 
 [build.environment]
   PYTHON_VERSION = "3.12"
@@ -18,7 +18,7 @@
   node_bundler = "esbuild"
   # Shared-trade cards read the deploy's own prices, fonts, and the resvg wasm.
   included_files = [
-    "docs/index.html",
+    "dist/index.html",
     "docs/data/player_values.json",
     "docs/data/nfl_players_slim.json",
     "docs/data/trade-receipts.json",

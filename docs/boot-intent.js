@@ -1,4 +1,4 @@
-// Classic script in <head>. Catches Find presses before boot.js (a deferred module) downloads.
+// Classic script in <head>. Catches Find presses before the React boot module downloads.
 // Shares the queue with docs/modules/boot-gate.js via __dynastyBootFind.
 (function () {
   var host = typeof globalThis !== "undefined" ? globalThis : window;
@@ -8,13 +8,18 @@
   document.documentElement.setAttribute("data-booting", "");
   // If the boot module itself fails, its own import-recovery UI cannot run.
   document.addEventListener("error", function (event) {
-    if (event.target?.id !== "app-boot") return;
-    var status = document.getElementById("boot-status");
-    if (!status) return;
-    status.querySelector("p").textContent = "Dynasty Ticker couldn’t load.";
-    var retry = status.querySelector("button");
-    retry.hidden = false;
-    retry.addEventListener("click", function () { location.reload(); });
+    // Vite emits the entry script in the head without its source HTML id.
+    if (event.target?.tagName !== "SCRIPT" || event.target.type !== "module") return;
+    function showFailure() {
+      var status = document.getElementById("boot-status");
+      if (!status || !document.documentElement.hasAttribute("data-booting")) return;
+      status.querySelector("p").textContent = "Dynasty Ticker couldn’t load.";
+      var retry = status.querySelector("button");
+      retry.hidden = false;
+      retry.onclick = function () { location.reload(); };
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showFailure, { once: true });
+    else showFailure();
   }, true);
 
   function remember(name) {

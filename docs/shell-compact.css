@@ -4,67 +4,13 @@
   --shell-left: max(var(--shell-gutter), env(safe-area-inset-left));
   --shell-right: max(var(--shell-gutter), env(safe-area-inset-right));
 }
-.site-masthead {
-  padding-top: env(safe-area-inset-top);
-  border-bottom: 1px solid #daddd5;
-  background: white;
-}
-.masthead-inner,
 .site-foot nav {
   box-sizing: border-box;
   max-width: 956px;
   margin-inline: auto;
   padding-inline: var(--shell-left) var(--shell-right);
 }
-.masthead-inner {
-  display: flex;
-  align-items: center;
-  gap: 50px;
-  min-height: 54px;
-}
-.masthead-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  color: #202c29;
-  font: 700 19px/1.4 var(--font-ui);
-  letter-spacing: -.065em;
-  white-space: nowrap;
-  text-decoration: none;
-}
-.masthead-brand img { display: block; }
-.masthead-tools {
-  display: flex;
-  align-self: stretch;
-  gap: 26px;
-}
-.masthead-tools a {
-  display: flex;
-  align-items: center;
-  position: relative;
-  color: #58665e;
-  font: 400 13px/1.4 var(--font-ui);
-  white-space: nowrap;
-  text-decoration: none;
-}
-.masthead-tools a[aria-current] { color: #146248; font-weight: 700; }
-.masthead-tools a[aria-current]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: currentColor;
-}
-@keyframes masthead-underline-in {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .masthead-tools a[aria-current]::after {
-    transform-origin: left center;
-    animation: masthead-underline-in 160ms ease-out;
-  }
   :is(.rank-asset-tabs, .rank-pager, .calc-actions, .talk-row, .league-load-form) button:enabled {
     transition: translate 80ms ease-out, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   }
@@ -72,9 +18,7 @@
     translate: 0 1px;
   }
 }
-.site-masthead a:hover,
 .site-foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.site-masthead a:focus-visible,
 .site-foot a:focus-visible { outline: 2px solid #146248; outline-offset: 2px; }
 body.compact-app { display: flex; flex-flow: column; min-height: 100vh; min-height: 100dvh; padding: 0; }
 html body.compact-app .app-frame { display: block; flex: 1; width: 100%; min-height: 0; margin: 0; padding: 0; }
@@ -91,11 +35,7 @@ body.compact-app.trades-open #workspace-header { display: none; }
 .site-foot nav { display: flex; gap: 18px; justify-content: flex-end; padding-block: 18px; }
 .site-foot a { font: 400 12px/1.5 var(--font-ui); color: #58665e; text-decoration: none; }
 @media (max-width: 620px) {
-  .masthead-inner { display: block; }
   :root { --shell-gutter: 16px; }
-  .masthead-brand { min-height: 44px; font-size: 18px; }
-  .masthead-tools { min-height: 44px; gap: 23px; }
-  .masthead-tools a { font-size: 12px; }
   html body.compact-app #workspace { padding-top: 21px; }
 }
 @media (pointer: coarse) {
@@ -108,8 +48,7 @@ body.compact-app.trades-open #workspace-header { display: none; }
   padding-bottom: max(32px, env(safe-area-inset-bottom));
 }
 
-html:not([data-booting]) #boot-status { display: none; }
-#boot-status { color: var(--muted); font: 400 14px/1.5 var(--font-ui); }
+#app-shell { display: contents; }
 
 #league-load-progress { flex-direction: column; gap: 0; }
 .football-loader {

@@ -1,7 +1,9 @@
 import { apiGetWithRetry, sleeperLeaguePath } from "./sleeper.js";
 import { loadWeeklySlate, WEEKLY_SLATE_TTL_MS } from "./weekly-slate.js";
 import { buildStartSitModel } from "./start-sit.js";
-import { renderStartSit } from "./start-sit-view.js";
+import { createElement } from "react";
+import { renderInto } from "../react/render";
+import { StartSit } from "../react/league/StartSit";
 
 const defaultView = () => ({ tab: "decisions", seat: null, benchId: null });
 
@@ -36,7 +38,7 @@ export function createStartSitPanel(panel, { canFill, slotLabel }) {
     if (!context || !model) return;
     const previousFocus = host.contains(document.activeElement) ? document.activeElement.id : null;
     const openBench = host.querySelector(".ss-bench")?.open;
-    host.innerHTML = renderStartSit({ model, view, slate, league: context.league, slotLabel });
+    renderInto(host, createElement(StartSit, { model, view, slate, league: context.league, slotLabel }));
     const benchDetails = host.querySelector(".ss-bench");
     if (openBench && benchDetails) benchDetails.open = true;
     if (focusTarget || previousFocus) {
@@ -66,7 +68,7 @@ export function createStartSitPanel(panel, { canFill, slotLabel }) {
     try {
       // Re-evaluate kickoff locks immediately while the replacement slate loads.
       if (model && slate) rebuild();
-      else host.innerHTML = '<p role="status">Checking your submitted lineup and this week’s games…</p>';
+      else renderInto(host, createElement("p", { role: "status" }, "Checking your submitted lineup and this week’s games…"));
       const [weekly, rows] = await Promise.all([
         loadWeeklySlate({ signal: job.signal }),
         fetchRows("rosters"),
@@ -90,7 +92,8 @@ export function createStartSitPanel(panel, { canFill, slotLabel }) {
       if (job.signal.aborted) return;
       slate = null;
       model = null;
-      host.innerHTML = '<p role="status">Weekly lineup advice is unavailable. <button type="button" class="ghost-btn" data-refresh-lineup>Try again</button></p>';
+      renderInto(host, createElement("p", { role: "status" }, "Weekly lineup advice is unavailable. ",
+        createElement("button", { type: "button", className: "ghost-btn", "data-refresh-lineup": "" }, "Try again")));
       nextRefresh = Date.now() + WEEKLY_SLATE_TTL_MS;
     } finally {
       if (controller === job) {
@@ -136,7 +139,7 @@ export function createStartSitPanel(panel, { canFill, slotLabel }) {
     if (teamChanged) {
       view = defaultView();
       model = null;
-      host.replaceChildren();
+      renderInto(host, null);
     }
     if (leagueChanged) {
       controller?.abort();
@@ -157,7 +160,7 @@ export function createStartSitPanel(panel, { canFill, slotLabel }) {
       void refresh();
     }
     if (teamChanged && controller && !model) {
-      host.innerHTML = '<p role="status">Checking your submitted lineup and this week’s games…</p>';
+      renderInto(host, createElement("p", { role: "status" }, "Checking your submitted lineup and this week’s games…"));
     }
   };
 }
