@@ -99,24 +99,6 @@ html[data-players-board] body #ranks-section .panel-heading h2,
   border-radius: 5px;
   background: white;
 }
-#ranks-section .rank-glass {
-  position: relative;
-  flex: none;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--board-muted);
-  border-radius: 50%;
-}
-#ranks-section .rank-glass::after {
-  content: "";
-  position: absolute;
-  right: -4px;
-  bottom: -2px;
-  width: 5px;
-  height: 1.5px;
-  transform: rotate(45deg);
-  background: var(--board-muted);
-}
 #ranks-section .ranks-search {
   width: 0;
   flex: 1 1 0;
@@ -145,7 +127,6 @@ html[data-players-board] body #ranks-section .panel-heading h2,
   color: var(--board-green);
   font-weight: 600;
 }
-#ranks-section .rank-options-inner { display: grid; gap: 8px; padding-bottom: 12px; }
 #ranks-section .ranks-filters { justify-content: flex-start; }
 #ranks-section .ranks-filters[hidden] { display: none; }
 #ranks-section .rank-options select { width: auto; min-height: 32px; margin-left: 6px; }

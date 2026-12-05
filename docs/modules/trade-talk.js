@@ -1,12 +1,9 @@
+import { reduceDraft } from "./draft-reducer.ts";
 import { PLAYER_ALIASES } from "./player-aliases.js";
 import { formatGenericPickAssetLabel, parsePickAssetId } from "./values.js";
 import {
   expandPickSlotQuery,
-  addValueCalcItem,
-  clearValueCalcSides,
   emptyValueCalcState,
-  removeValueCalcItem,
-  swapValueCalcSides,
   valueCalcHasAsset,
 } from "./value-calc.js";
 
@@ -906,8 +903,8 @@ export function applyTradeTalk(draft, plan) {
   const added = [];
   const skipped = [];
   const removed = [];
-  if (plan.intent === "clear") return { draft: clearValueCalcSides(next), added, skipped, removed };
-  if (plan.intent === "flip") return { draft: swapValueCalcSides(next), added, skipped, removed };
+  if (plan.intent === "clear") return { draft: reduceDraft(next, { type: "clear" }), added, skipped, removed };
+  if (plan.intent === "flip") return { draft: reduceDraft(next, { type: "swap" }), added, skipped, removed };
   // Stage the entire edit. A miss, unresolved choice or repeated player in
   // a new offer must never commit only the pieces we happened to understand.
   const hold = (issue = "") => ({ draft: original, added: [], skipped: [], removed: [], held: true, issue });
@@ -917,11 +914,11 @@ export function applyTradeTalk(draft, plan) {
     return hold("Enter at least one player or pick on each side.");
   }
   if (plan.replace && plan.adds.length) {
-    next = { ...clearValueCalcSides(next), partnerRosterId: null };
+    next = { ...reduceDraft(next, { type: "clear" }), partnerRosterId: null };
   }
   plan.removes.forEach((gone) => {
     const before = next;
-    next = removeValueCalcItem(next, gone.side, gone.uid);
+    next = reduceDraft(next, { type: "remove", side: gone.side, uid: gone.uid });
     if (next !== before) removed.push(gone);
   });
   plan.adds.forEach((add) => {
@@ -930,7 +927,7 @@ export function applyTradeTalk(draft, plan) {
       skipped.push({ ...add, side });
       return;
     }
-    next = addValueCalcItem(next, side, add.asset);
+    next = reduceDraft(next, { type: "add", side, asset: add.asset });
     added.push({ ...add, side });
   });
   if (skipped.length && (plan.replace || plan.removes.length || added.length)) {

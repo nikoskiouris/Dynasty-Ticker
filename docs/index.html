@@ -8,10 +8,9 @@
     <title>Dynasty Ticker — Trade Calculator, Player Rankings & My Leagues</title>
     <meta name="description" content="Trade Calculator, Player Rankings and tools for your Sleeper or ESPN fantasy football league. Values optimized for 12-team Superflex PPR dynasty." />
     <meta name="theme-color" content="#fafaf7" />
-    <link rel="modulepreload" href="./app.js" />
-    <link rel="preload" as="fetch" crossorigin href="./data/player_values.json" />
+    <link vite-ignore rel="preload" as="fetch" crossorigin href="./data/player_values.json" />
     <script type="module" src="./modules/button-football.js"></script>
-    <script src="./boot-intent.js"></script>
+    <script vite-ignore src="/boot-intent.js"></script>
     <meta property="og:title" content="Dynasty Ticker — Trade Calculator, Player Rankings & My Leagues" />
     <meta property="og:description" content="Trade Calculator, Player Rankings and tools for your Sleeper or ESPN fantasy football league. Values optimized for 12-team Superflex PPR dynasty." />
     <meta property="og:type" content="website" />
@@ -28,7 +27,7 @@
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="manifest" href="./site.webmanifest" />
+    <link vite-ignore rel="manifest" href="./site.webmanifest" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="./fonts/dm-sans-latin.woff2" />
     <link rel="stylesheet" href="./tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
@@ -37,7 +36,6 @@
     <link rel="stylesheet" href="./rankings-compact.css" />
     <link rel="stylesheet" href="./trade-compact.css" />
     <link rel="stylesheet" href="./league-compact.css" />
-    <link rel="stylesheet" href="./espn-league.css" />
     <link rel="stylesheet" href="./almanac-archive.css" />
     <link rel="stylesheet" href="./almanac-contents.css" />
     <link rel="stylesheet" href="./almanac-faceoff.css" />
@@ -46,161 +44,8 @@
             crossorigin="anonymous"></script>
   </head>
   <body class="compact-app">
-    <a class="skip-link" href="#workspace">Skip to content</a>
-    <div id="route-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-    <header class="site-masthead">
-      <div class="masthead-inner">
-        <a class="masthead-brand" href="/" aria-label="Dynasty Ticker home">
-          <img src="/brand/compact-mark.svg" width="22" height="20" alt="" />
-          Dynasty Ticker
-        </a>
-        <nav class="masthead-tools" aria-label="Tools">
-          <a href="/players" data-tool="rankings">Rankings</a>
-          <a href="/trade" data-tool="trade">Trade calculator</a>
-          <a href="/leagues" data-tool="leagues">My Leagues</a>
-        </nav>
-      </div>
-      <section class="market-ticker" aria-label="Player value risers" hidden>
-        <div class="market-ticker-inner">
-          <div class="market-ticker-heading"><strong>Value risers</strong><small data-ticker-dates></small></div>
-          <div class="market-ticker-actions">
-            <button type="button" data-ticker-pause aria-label="Pause ticker" hidden><span class="ticker-icon" aria-hidden="true"></span></button>
-            <button type="button" data-ticker-board aria-expanded="false" aria-controls="market-risers-board" hidden>View all</button>
-          </div>
-          <div class="market-ticker-viewport">
-            <p class="market-ticker-status">Loading price changes…</p>
-          </div>
-        </div>
-        <div id="market-risers-board" class="market-ticker-board" hidden></div>
-      </section>
-    </header>
-    <div class="app-frame">
-      <!-- Sleeper connect controls. moveLeagueControls() mounts them on /leagues. -->
-      <div id="league-controls" class="league-controls" hidden>
-        <section class="rail-module league-module">
-          <div class="module-heading">
-            <span class="step-badge">01</span>
-            <div>
-              <span class="eyebrow">Sleeper</span>
-              <h2>League source</h2>
-            </div>
-          </div>
-
-          <form id="username-search-form" class="league-load-form" novalidate>
-            <label for="sleeper-username">Sleeper username</label>
-            <input
-              id="sleeper-username"
-              name="sleeper-username"
-              maxlength="120"
-              autocomplete="off"
-              value=""
-              autocapitalize="none"
-              autocorrect="off"
-              spellcheck="false"
-              enterkeyhint="search"
-              required
-              aria-describedby="username-error"
-            />
-            <p id="username-error" class="field-error" hidden role="alert"></p>
-            <button id="find-leagues-btn" type="submit" data-idle-label="Connect my league" aria-disabled="true" aria-busy="true" data-boot-loading="1">Loading…</button>
-          </form>
-          <div id="league-picker" class="league-picker hidden" data-league-picker></div>
-
-          <details id="league-id-fallback" class="league-id-fallback">
-            <summary>Have a league ID or URL instead?</summary>
-            <form id="league-load-form" class="league-load-form" novalidate>
-              <label for="league-id">League ID or link</label>
-              <input
-                id="league-id"
-                name="league-id"
-                autocomplete="off"
-                value=""
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                enterkeyhint="go"
-                aria-describedby="league-id-error"
-              />
-              <p id="league-id-error" class="field-error" hidden role="alert"></p>
-              <button id="load-league-btn" type="submit">Open league</button>
-            </form>
-          </details>
-
-          <form id="espn-league-form" class="league-load-form" novalidate>
-            <label for="espn-league-id">ESPN football league ID or link</label>
-            <input id="espn-league-id" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="espn-entry-error" enterkeyhint="go" />
-            <p id="espn-entry-error" class="field-error" hidden role="alert"></p>
-            <button type="submit">Open ESPN league</button>
-          </form>
-          <div id="league-status" class="status muted hidden" aria-live="polite">
-            <span id="league-status-loader" class="status-loader hidden" aria-hidden="true"></span>
-            <span id="league-status-text"></span>
-            <button type="button" id="league-status-retry" class="ghost-btn status-retry hidden">Retry</button>
-          </div>
-        </section>
-
-        <section class="rail-module hidden" id="identity-section">
-          <div class="module-heading">
-            <span class="step-badge">02</span>
-            <div>
-              <span class="eyebrow">Manager</span>
-              <h2>Your team</h2>
-            </div>
-          </div>
-          <label for="me-select">Team</label>
-          <select id="me-select" aria-label="Team"></select>
-        </section>
-
-        <div class="rail-footer">
-          <button id="disconnect-btn" type="button" class="ghost-btn hidden" data-action="disconnect-league">Disconnect league</button>
-        </div>
-      </div>
-
-      <main class="workspace" id="workspace" tabindex="-1">
-        <h1 id="route-title" class="sr-only">Dynasty Ticker</h1>
-        <header class="workspace-header" id="workspace-header">
-          <details class="league-season-details">
-            <summary id="league-season-summary">Season details</summary>
-            <div class="league-hero">
-              <div class="league-avatar" id="league-avatar">
-                <img class="league-mark" src="./brand/mark.svg" width="148" height="132" alt="" decoding="async" />
-              </div>
-              <div class="league-hero-copy">
-                <span class="eyebrow" id="hero-eyebrow">Sleeper dynasty league</span>
-                <p id="hero-title">Your Sleeper league</p>
-                <p class="workspace-lede" id="hero-lede"></p>
-              </div>
-            </div>
-          </details>
-        </header>
-
-        <div id="league-load-progress" class="status loading hidden" role="status">
-          <span class="football-loader" aria-hidden="true"></span>
-          Opening league from Sleeper…
-        </div>
-        <div id="desk-load-alert" class="status error desk-load-alert hidden" role="alert">
-          <span id="desk-load-alert-text"></span>
-          <button type="button" id="desk-load-retry" class="ghost-btn status-retry">Retry</button>
-          <button type="button" id="desk-load-dismiss" class="ghost-btn status-retry">Dismiss</button>
-        </div>
-
-        <noscript>
-          <section class="boot-error">
-            <h2>Dynasty Ticker needs JavaScript</h2>
-            <p>Enable JavaScript and reload.</p>
-          </section>
-        </noscript>
-        <div id="boot-status" role="status">
-          <p><span class="football-loader" aria-hidden="true"></span>Opening Dynasty Ticker…</p>
-          <button type="button" hidden>Reload page</button>
-        </div>
-        <div id="ui-pages"></div>
-      </main>
-    </div>
-
-    <footer class="site-foot">
-      <nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
-    </footer>
-    <script id="app-boot" type="module" src="./boot.js"></script>
+    <noscript><section class="boot-error"><h2>Dynasty Ticker needs JavaScript</h2><p>Enable JavaScript and reload.</p></section></noscript>
+    <div id="app-shell"><!--dynasty-shell--></div>
+    <script id="app-boot" type="module" src="./react/boot.tsx"></script>
   </body>
 </html>

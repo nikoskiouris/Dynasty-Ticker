@@ -1,10 +1,8 @@
-import { escapeHtml } from "./html.js";
 import { formatGenericPickAssetLabel, parsePickAssetId } from "./values.js";
 
 const RECENT_MS = 60 * 86400000;
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 let loadingSample;
-const rendered = new WeakMap();
 
 function receiptId(id) {
   const pick = parsePickAssetId(id);
@@ -101,36 +99,8 @@ function receiptRow(match, assetName) {
   const { trade, sides, diffs } = match;
   const date = dateFormat.format(trade.accepted);
   const url = `/l/${encodeURIComponent(trade.league)}/trades?receipt=1#trade-${encodeURIComponent(trade.transaction)}`;
-  const packages = sides.map(side => side.map(id => escapeHtml(assetName(id))).join(" + "));
-  return `<article class="receipt-row">
-    <a class="receipt-date" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="View trade from ${date} in a new tab">${date} ↗</a>
-    <p><strong>${packages[0]}</strong> <span class="muted">for</span> <strong>${packages[1]}</strong></p>
-    <p class="receipt-note">${escapeHtml(differenceNote(diffs, assetName))}</p></article>`;
-}
-
-function showReceipts(host, status, body) {
-  // Keep the same summary while the request settles, including focus and open state.
-  if (!host.querySelector(".receipt-disclosure")) {
-    host.innerHTML = `<details class="receipt-disclosure"><summary>Comparable trades <span class="receipt-count"></span></summary>
-      <div class="receipt-evidence"></div></details>`;
-  }
-  host.querySelector(".receipt-count").textContent = status;
-  host.querySelector(".receipt-evidence").innerHTML = body;
-}
-
-function showSample(host, sample, offer, { nameMap, values }, players) {
-  const assetName = id => isPlayer(id) ? nameMap[`player:${id}`] : formatGenericPickAssetLabel(id);
-  const matches = recentMatches(sample, offer, players, assetName, values);
-  const shown = matches.slice(0, 3);
-  const date = dateFormat.format(new Date(sample.asOf));
-  const picks = shown.some(match => match.sides.some(side => side.some(id => !isPlayer(id))));
-  const rows = shown.map(match => receiptRow(match, assetName));
-  const count = !matches.length ? "No matches" : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`;
-  const note = picks ? "Pick slots unreported." : "";
-  const evidence = rows.length ? rows.join("") : '<p class="receipt-empty">No close matches in the past 60 days.</p>';
-  showReceipts(host, count, `<p class="receipt-source">Sleeper · 12-team Superflex PPR · Through ${date}</p>
-    ${matches.length > shown.length ? '<p class="receipt-note">Three closest matches shown.</p>' : ""}
-    ${evidence}${note ? `<p class="receipt-note">${note}</p>` : ""}`);
+  const packages = sides.map(side => side.map(assetName).join(" + "));
+  return { url, date, packages, note: differenceNote(diffs, assetName) };
 }
 
 function loadSample() {
@@ -145,26 +115,16 @@ function loadSample() {
   return loadingSample;
 }
 
-export async function updateTradeReceipts(host, view, players) {
-  if (!host) return;
-  const offer = [view.draft.left, view.draft.right].map(side => side.map(item => receiptId(item.assetId)));
-  const key = JSON.stringify(offer);
-  if (rendered.get(host) === key) return;
-  rendered.set(host, key);
-  if (offer.some(side => !side.length)) {
-    host.replaceChildren();
-    return;
-  }
-  showReceipts(host, "Loading…", '<p class="receipt-source" role="status">Loading trades…</p>');
-  try {
-    const sample = await loadSample();
-    if (host.isConnected && rendered.get(host) === key) showSample(host, sample, offer, view.basis, players);
-  } catch {
-    if (!host.isConnected || rendered.get(host) !== key) return;
-    showReceipts(host, "Unavailable", '<p class="receipt-empty">Trade sample unavailable. <button type="button" class="link-btn">Try again</button></p>');
-    host.querySelector("button").addEventListener("click", () => {
-      rendered.delete(host);
-      void updateTradeReceipts(host, view, players);
-    }, { once: true });
-  }
+export async function tradeReceiptEvidence(offerIds, basis, players) {
+  const offer = offerIds.map(side => side.map(receiptId));
+  const sample = await loadSample();
+  const assetName = id => isPlayer(id) ? basis.nameMap[`player:${id}`] : formatGenericPickAssetLabel(id);
+  const matches = recentMatches(sample, offer, players, assetName, basis.values);
+  const shown = matches.slice(0, 3);
+  return {
+    date: dateFormat.format(new Date(sample.asOf)),
+    count: matches.length,
+    picks: shown.some(match => match.sides.some(side => side.some(id => !isPlayer(id)))),
+    rows: shown.map(match => receiptRow(match, assetName)),
+  };
 }
