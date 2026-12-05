@@ -1532,7 +1532,8 @@ function renderRankHost(host) {
     stamp.textContent = date ? `Values as of ${date}${status.stale ? " · " + status.label : ""}` : "";
     stamp.title = status?.absolute || "";
   }
-  if (view.loading || !host.querySelector("[data-ranks-body]")) {
+  const surface = view.loading ? "[data-ranks-loading]" : "[data-ranks-body]";
+  if (view.failed || !host.querySelector(surface)) {
     host.innerHTML = renderRanksMarkup(view);
   }
 
@@ -5303,7 +5304,8 @@ function paintTradeDraft() {
       host.innerHTML = `${renderBadShareNotice()}<p class="muted" role="status">Couldn't load model values.${kept} <button type="button" class="ghost-btn" data-action="retry-values">Try again</button></p>`;
       return;
     }
-    host.innerHTML = `${renderBadShareNotice()}<p class="muted">Loading model values…</p>`;
+    const pending = `${renderBadShareNotice()}<p class="muted" role="status"><span class="football-loader" aria-hidden="true"></span>Loading model values…</p>`;
+    if (host.innerHTML !== pending) host.innerHTML = pending;
     // The calculator needs prices, not last season's stat lines (a 1.2MB
     // Sleeper file). Player cards and the board still load those.
     if (!state.leagueId) void ensureCalcPrices();
