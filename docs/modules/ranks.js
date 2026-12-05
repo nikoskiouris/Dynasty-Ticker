@@ -390,7 +390,7 @@ export function renderRanksMarkup(view) {
     return `<div class="ranks" data-ranks-root><p class="muted" role="status">Couldn't load player values. <button type="button" class="ghost-btn" data-action="retry-values">Try again</button></p></div>`;
   }
   if (view?.loading) {
-    return `<div class="ranks" data-ranks-root><p class="muted">Loading player values…</p></div>`;
+    return `<div class="ranks" data-ranks-root data-ranks-loading><p class="muted" role="status"><span class="football-loader" aria-hidden="true"></span>Loading player values…</p></div>`;
   }
   return `
     <div class="ranks" data-ranks-root>
