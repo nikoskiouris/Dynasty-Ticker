@@ -1,6 +1,7 @@
 import { espnLeagueHref } from "./modules/espn-link.js";
 import { createStartSitPanel } from "./modules/start-sit-panel.js";
 import { syncSiteNavigation } from "./modules/site-menu.js";
+import { mountMarketTicker } from "./modules/market-ticker.js";
 import { moveLeagueControls, renderLeagueRecent } from "./modules/tool-picker.js";
 import { recentChampion, renderLeagueHub, renderTeamPick } from "./modules/league-hub.js";
 import { findLeagueOffers, offerAssets, renderLeagueOffers } from "./modules/league-offers.js";
@@ -774,6 +775,7 @@ window.addEventListener("pageshow", (event) => {
 syncDocumentMeta();
 reportRoute();
 appBooted = true;
+void mountMarketTicker();
 focusColdPlayerHeading();
 const runQueuedFind = releaseBootGate(document);
 if (runQueuedFind) scheduleBootFind(() => requestFindLeagues());
@@ -802,6 +804,8 @@ function navigateTool(href) {
   }
   hideSleeperUnreachable();
   hideLeagueNotFound();
+  const playerId = playerIdFromPathname(url.pathname);
+  if (playerId) { openPlayerPage(`player:${playerId}`); return; }
   if (url.pathname === "/" || url.pathname === "/players") { openPlayerBoard({ history: "push" }); return; }
   if (url.pathname === "/trade") {
     playersBoardOpen = false; state.ranks.selectedId = "";
@@ -1532,7 +1536,8 @@ function renderRankHost(host) {
     stamp.textContent = date ? `Values as of ${date}${status.stale ? " · " + status.label : ""}` : "";
     stamp.title = status?.absolute || "";
   }
-  if (view.loading || !host.querySelector("[data-ranks-body]")) {
+  const surface = view.loading ? "[data-ranks-loading]" : "[data-ranks-body]";
+  if (view.failed || !host.querySelector(surface)) {
     host.innerHTML = renderRanksMarkup(view);
   }
 
@@ -1899,6 +1904,16 @@ function focusLeagueRoomHeading(room) {
 // Opening a player from a row or link moves focus to his name, as a route change does.
 function focusOpenedPlayerHeading() {
   focusHeadingWhenPresent(document, PLAYER_HEADING_SELECTOR, { maxMs: 8000, takeover: true });
+}
+
+// Animate the stable host so a profile repaint can't restart or interrupt the trace.
+function revealOpenedPlayerTrend() {
+  if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    el.ranksDashboard?.animate?.(
+      [{ "--player-trend-inset": "100%" }, { "--player-trend-inset": "0%" }],
+      { duration: 220, easing: "ease-out" },
+    );
+  }
 }
 
 function focusColdPlayerHeading() {
@@ -2571,6 +2586,7 @@ function syncLaunchChrome() {
 function openPlayerPage(assetId) {
   const id = String(assetId || "");
   if (!/^player:\d+$/.test(id)) return;
+  const sameProfile = id === `player:${playerIdFromPathname(window.location.pathname)}`;
   prepareDeskPush();
   state.ranks.selectedId = id;
   setRoom("trades", "calculator");
@@ -2583,6 +2599,7 @@ function openPlayerPage(assetId) {
   syncDocumentMeta();
   window.scrollTo(0, 0);
   focusOpenedPlayerHeading();
+  if (!sameProfile) revealOpenedPlayerTrend();
 }
 
 function playerLinkHtml(asset) {
@@ -5303,7 +5320,8 @@ function paintTradeDraft() {
       host.innerHTML = `${renderBadShareNotice()}<p class="muted" role="status">Couldn't load model values.${kept} <button type="button" class="ghost-btn" data-action="retry-values">Try again</button></p>`;
       return;
     }
-    host.innerHTML = `${renderBadShareNotice()}<p class="muted">Loading model values…</p>`;
+    const pending = `${renderBadShareNotice()}<p class="muted" role="status"><span class="football-loader" aria-hidden="true"></span>Loading model values…</p>`;
+    if (host.innerHTML !== pending) host.innerHTML = pending;
     // The calculator needs prices, not last season's stat lines (a 1.2MB
     // Sleeper file). Player cards and the board still load those.
     if (!state.leagueId) void ensureCalcPrices();
@@ -6955,10 +6973,6 @@ function openConnectPrompt() {
 }
 
 // ---------------------------------------------------------------------------
-// Ticker
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Workspace event delegation
 // ---------------------------------------------------------------------------
 
@@ -7225,6 +7239,7 @@ function handleWorkspaceClick(event) {
       if (document.documentElement.hasAttribute("data-player-page")) window.scrollTo(0, 0);
       else document.querySelector(".ranks-card")?.scrollIntoView({ block: "nearest" });
       focusOpenedPlayerHeading();
+      revealOpenedPlayerTrend();
       break;
     }
     case "rank-close":

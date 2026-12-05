@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="./tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./shell-compact.css" />
+    <link rel="stylesheet" href="./market-ticker.css" />
     <link rel="stylesheet" href="./rankings-compact.css" />
     <link rel="stylesheet" href="./trade-compact.css" />
     <link rel="stylesheet" href="./league-compact.css" />
@@ -58,6 +59,19 @@
           <a href="/leagues" data-tool="leagues">My Leagues</a>
         </nav>
       </div>
+      <section class="market-ticker" aria-label="Player value risers" hidden>
+        <div class="market-ticker-inner">
+          <div class="market-ticker-heading"><strong>Value risers</strong><small data-ticker-dates></small></div>
+          <div class="market-ticker-actions">
+            <button type="button" data-ticker-pause aria-label="Pause ticker" hidden><span class="ticker-icon" aria-hidden="true"></span></button>
+            <button type="button" data-ticker-board aria-expanded="false" aria-controls="market-risers-board" hidden>View all</button>
+          </div>
+          <div class="market-ticker-viewport">
+            <p class="market-ticker-status">Loading price changes…</p>
+          </div>
+        </div>
+        <div id="market-risers-board" class="market-ticker-board" hidden></div>
+      </section>
     </header>
     <div class="app-frame">
       <!-- Sleeper connect controls. moveLeagueControls() mounts them on /leagues. -->
@@ -160,7 +174,7 @@
         </header>
 
         <div id="league-load-progress" class="status loading hidden" role="status">
-          <span class="status-loader" aria-hidden="true"></span>
+          <span class="football-loader" aria-hidden="true"></span>
           Opening league from Sleeper…
         </div>
         <div id="desk-load-alert" class="status error desk-load-alert hidden" role="alert">
@@ -176,7 +190,7 @@
           </section>
         </noscript>
         <div id="boot-status" role="status">
-          <p>Opening Dynasty Ticker…</p>
+          <p><span class="football-loader" aria-hidden="true"></span>Opening Dynasty Ticker…</p>
           <button type="button" hidden>Reload page</button>
         </div>
         <div id="ui-pages"></div>

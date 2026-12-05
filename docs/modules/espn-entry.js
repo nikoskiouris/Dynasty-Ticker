@@ -1,8 +1,10 @@
 import { mountEspnLeague } from "./espn-league.js";
+import { mountMarketTicker } from "./market-ticker.js";
 import { writeLastLeague } from "./last-league.js";
 import { createBeaconAdapter, pageview, setAnalyticsAdapter, track } from "./analytics.js";
 
 export function openEspnLeague(host, params) {
+  void mountMarketTicker();
   document.querySelector("#workspace-header").hidden = true;
   document.querySelector("#route-title").hidden = true;
   document.querySelector('[data-tool="leagues"]').setAttribute("aria-current", "page");
