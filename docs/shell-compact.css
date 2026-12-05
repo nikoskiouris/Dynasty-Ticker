@@ -111,7 +111,6 @@ body.compact-app.trades-open #workspace-header { display: none; }
 html:not([data-booting]) #boot-status { display: none; }
 #boot-status { color: var(--muted); font: 400 14px/1.5 var(--font-ui); }
 
-/* The field belongs to the pending status, so it leaves with the loading text. */
 #league-load-progress { flex-direction: column; gap: 0; }
 .football-loader {
   --field-width: 10rem;
@@ -164,4 +163,68 @@ html:not([data-booting]) #boot-status { display: none; }
 @keyframes football-hop {
   0%, 100% { transform: rotate(-12deg); animation-timing-function: ease-out; }
   50% { transform: translateY(-.45rem) rotate(18deg); animation-timing-function: ease-in; }
+}
+
+/* Button feedback uses a single, shorter trip across the same field. */
+.draft-add-focus { position: relative; }
+.football-receipt {
+  --ball-width: 1.125rem;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: inherit;
+  background: var(--panel);
+  pointer-events: none;
+}
+.football-receipt::before { height: .35rem; }
+.football-receipt::after { bottom: .3rem; height: .8rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .football-receipt { animation: receipt-fade 920ms both; }
+  .football-receipt::after {
+    animation: football-pass 720ms cubic-bezier(.22,.68,.3,1) both;
+  }
+}
+@keyframes football-pass {
+  from { left: 0; translate: 0; transform: rotate(-20deg); }
+  52% { transform: translateY(-.46rem) rotate(18deg); }
+  to { left: 100%; translate: -100%; transform: rotate(-10deg); }
+}
+@keyframes receipt-fade {
+  0%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .football-receipt { display: none; }
+  .share-toast { transition: none; }
+}
+
+/* Paint on the control itself so the field follows its size, clipping and scroll
+   position. Its original contents continue to size and name the control. */
+@media (prefers-reduced-motion: no-preference) {
+  .football-button-pass {
+    --turf-width: min(4rem, 92%);
+    --ball-start: max(4%, calc(50% - 1.44rem));
+    --ball-end: min(96%, calc(50% + 1.44rem));
+    --turf-position: center calc(50% + .54rem);
+    -webkit-text-fill-color: transparent !important;
+    text-shadow: none !important;
+    background-image:
+      url("./brand/loading-football.svg"),
+      repeating-linear-gradient(90deg, #fff9 0 1px, transparent 1px 10%),
+      repeating-linear-gradient(90deg, #397653 0 10%, #46845e 10% 20%) !important;
+    background-size: min(1.125rem, 35%) .8rem, var(--turf-width) .2rem, var(--turf-width) .35rem !important;
+    background-repeat: no-repeat !important;
+    animation: button-football-pass 720ms cubic-bezier(.22,.68,.3,1) both !important;
+  }
+  .football-button-pass > *, .football-button-pass::before, .football-button-pass::after {
+    opacity: 0 !important;
+  }
+  .football-button-pass::marker { color: transparent; }
+}
+@keyframes button-football-pass {
+  from { background-position: var(--ball-start) center, var(--turf-position), var(--turf-position); }
+  52% { background-position: center calc(50% - .35rem), var(--turf-position), var(--turf-position); }
+  to { background-position: var(--ball-end) center, var(--turf-position), var(--turf-position); }
 }
