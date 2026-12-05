@@ -166,50 +166,23 @@ html:not([data-booting]) #boot-status { display: none; }
 }
 
 /* Button feedback uses a single, shorter trip across the same field. */
-.football-receipt, .football-sendoff, .football-button-pass {
-  --field-width: 4rem;
-  --ball-width: 1.125rem;
-  height: 1.6rem;
-  margin: 0;
-  pointer-events: none;
-}
-.football-receipt::before, .football-sendoff::before, .football-button-pass::before {
-  height: .35rem;
-}
-.football-receipt::after, .football-sendoff::after, .football-button-pass::after {
-  bottom: .3rem;
-  height: .8rem;
-}
 .draft-add-focus { position: relative; }
 .football-receipt {
+  --ball-width: 1.125rem;
   position: absolute;
   inset: 0;
   width: auto;
   height: auto;
+  margin: 0;
   border-radius: inherit;
   background: var(--panel);
+  pointer-events: none;
 }
-.football-button-pass {
-  position: fixed;
-  inset: auto;
-  translate: -50% 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  overflow: visible;
-  z-index: 1000;
-}
-.share-toast:has(.football-sendoff) {
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  white-space: nowrap;
-}
+.football-receipt::before { height: .35rem; }
+.football-receipt::after { bottom: .3rem; height: .8rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .football-button-pass { animation: receipt-fade 820ms both; }
   .football-receipt { animation: receipt-fade 920ms both; }
-  .football-sendoff { animation: none; }
-  .football-receipt::after, .football-sendoff::after, .football-button-pass::after {
+  .football-receipt::after {
     animation: football-pass 720ms cubic-bezier(.22,.68,.3,1) both;
   }
 }
@@ -223,12 +196,35 @@ html:not([data-booting]) #boot-status { display: none; }
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .football-receipt, .football-button-pass { display: none; }
-  .share-toast:has(.football-sendoff) { transition: none; }
+  .football-receipt { display: none; }
+  .share-toast { transition: none; }
 }
 
-.football-landed::after {
-  animation: none;
-  left: 100%;
-  translate: -100%;
+/* Paint on the control itself so the field follows its size, clipping and scroll
+   position. Its original contents continue to size and name the control. */
+@media (prefers-reduced-motion: no-preference) {
+  .football-button-pass {
+    --turf-width: min(4rem, 92%);
+    --ball-start: max(4%, calc(50% - 1.44rem));
+    --ball-end: min(96%, calc(50% + 1.44rem));
+    --turf-position: center calc(50% + .54rem);
+    -webkit-text-fill-color: transparent !important;
+    text-shadow: none !important;
+    background-image:
+      url("./brand/loading-football.svg"),
+      repeating-linear-gradient(90deg, #fff9 0 1px, transparent 1px 10%),
+      repeating-linear-gradient(90deg, #397653 0 10%, #46845e 10% 20%) !important;
+    background-size: min(1.125rem, 35%) .8rem, var(--turf-width) .2rem, var(--turf-width) .35rem !important;
+    background-repeat: no-repeat !important;
+    animation: button-football-pass 720ms cubic-bezier(.22,.68,.3,1) both !important;
+  }
+  .football-button-pass > *, .football-button-pass::before, .football-button-pass::after {
+    opacity: 0 !important;
+  }
+  .football-button-pass::marker { color: transparent; }
+}
+@keyframes button-football-pass {
+  from { background-position: var(--ball-start) center, var(--turf-position), var(--turf-position); }
+  52% { background-position: center calc(50% - .35rem), var(--turf-position), var(--turf-position); }
+  to { background-position: var(--ball-end) center, var(--turf-position), var(--turf-position); }
 }
