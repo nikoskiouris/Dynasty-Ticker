@@ -1,3 +1,4 @@
+import { cancelPendingPass, passOnPointerDown } from "./modules/button-football.js";
 import { espnLeagueHref } from "./modules/espn-link.js";
 import { createStartSitPanel } from "./modules/start-sit-panel.js";
 import { syncSiteNavigation } from "./modules/site-menu.js";
@@ -2935,8 +2936,9 @@ function isPrimaryPointer(event) {
 }
 
 function handleLoadLeaguePointerDown(event) {
-  if (!isPrimaryPointer(event)) return;
+  if (!isPrimaryPointer(event) || event.currentTarget.disabled) return;
   event.preventDefault();
+  passOnPointerDown(event.currentTarget);
   void requestLoadLeague(event);
 }
 
@@ -5604,7 +5606,8 @@ function refreshSmartTradeSearch(input, activeAssetId) {
 
 function pickSmartTradeAsset(target) {
   if (!target?.dataset?.assetId) return;
-  addDraftAsset(target.dataset.side, { assetId: target.dataset.assetId, name: target.dataset.name, assetType: target.dataset.kind, leagueId: target.dataset.leagueId || "" });
+  const added = addDraftAsset(target.dataset.side, { assetId: target.dataset.assetId, name: target.dataset.name, assetType: target.dataset.kind, leagueId: target.dataset.leagueId || "" });
+  if (!added) return;
   patchTradeDraft();
   announceDraftEdit(`Added ${target.dataset.name} to ${draftReceivingTeam(target.dataset.side, buildDraftView())}.`);
   const input = document.getElementById("trade-talk-input");
@@ -6714,6 +6717,7 @@ async function sharePlayerPage(button) {
     try {
       await navigator.share({ title: `${name} · Dynasty Ticker`, text, url });
       say("Shared.");
+      showShareToast("Shared");
       return;
     } catch (error) {
       if (error?.name === "AbortError") {
@@ -6768,6 +6772,7 @@ async function shareDraftTradeOnce(button) {
       await navigator.share({ title: "Dynasty Ticker trade check", text, url });
       trackShareTapped("webshare");
       say("Shared.");
+      showShareToast("Shared");
       return;
     } catch (error) {
       if (error?.name === "AbortError") {
@@ -6864,10 +6869,30 @@ function renderDraftTeam(view) {
   `;
 }
 
+function showDraftReceipt(side) {
+  cancelPendingPass();
+  if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  // Adds can navigate here from a player page. Wait for the caller to paint the side.
+  requestAnimationFrame(() => {
+    const button = el.calculatorShell?.querySelector(`.draft-add-focus[data-side="${side}"]`);
+    if (!button) return;
+    button.querySelector(".football-receipt")?.remove();
+    const receipt = document.createElement("span");
+    receipt.className = "football-loader football-receipt";
+    receipt.setAttribute("aria-hidden", "true");
+    receipt.addEventListener("animationend", (event) => {
+      if (!event.pseudoElement) receipt.remove();
+    });
+    button.appendChild(receipt);
+  });
+}
+
 function addDraftAsset(side, asset, { fromTalk = false } = {}) {
-  const next = addValueCalcItem(state.valueCalc, side === "right" ? "right" : "left", asset);
+  const receivingSide = side === "right" ? "right" : "left";
+  const next = addValueCalcItem(state.valueCalc, receivingSide, asset);
   if (next === state.valueCalc) return false;
   setDraft(next, { fromTalk });
+  showDraftReceipt(receivingSide);
   return true;
 }
 
@@ -6986,6 +7011,7 @@ function armCalcClickSwallow() {
 
 function swallowArmedCalcClick(event) {
   if (!swallowCalcClick) return;
+  cancelPendingPass();
   swallowCalcClick = false;
   clearTimeout(swallowCalcTimer);
   event.preventDefault();
