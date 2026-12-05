@@ -165,18 +165,18 @@ html:not([data-booting]) #boot-status { display: none; }
   50% { transform: translateY(-.45rem) rotate(18deg); animation-timing-function: ease-in; }
 }
 
-/* Trade feedback uses a single, shorter trip across the same field. */
-.football-receipt, .football-sendoff {
+/* Button feedback uses a single, shorter trip across the same field. */
+.football-receipt, .football-sendoff, .football-button-pass {
   --field-width: 4rem;
   --ball-width: 1.125rem;
   height: 1.6rem;
   margin: 0;
   pointer-events: none;
 }
-.football-receipt::before, .football-sendoff::before {
+.football-receipt::before, .football-sendoff::before, .football-button-pass::before {
   height: .35rem;
 }
-.football-receipt::after, .football-sendoff::after {
+.football-receipt::after, .football-sendoff::after, .football-button-pass::after {
   bottom: .3rem;
   height: .8rem;
 }
@@ -189,6 +189,16 @@ html:not([data-booting]) #boot-status { display: none; }
   border-radius: inherit;
   background: var(--panel);
 }
+.football-button-pass {
+  position: fixed;
+  inset: auto;
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  z-index: 1000;
+}
 .share-toast:has(.football-sendoff) {
   display: flex;
   align-items: center;
@@ -196,9 +206,10 @@ html:not([data-booting]) #boot-status { display: none; }
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .football-button-pass { animation: receipt-fade 820ms both; }
   .football-receipt { animation: receipt-fade 920ms both; }
   .football-sendoff { animation: none; }
-  .football-receipt::after, .football-sendoff::after {
+  .football-receipt::after, .football-sendoff::after, .football-button-pass::after {
     animation: football-pass 720ms cubic-bezier(.22,.68,.3,1) both;
   }
 }
@@ -212,6 +223,12 @@ html:not([data-booting]) #boot-status { display: none; }
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .football-receipt { display: none; }
+  .football-receipt, .football-button-pass { display: none; }
   .share-toast:has(.football-sendoff) { transition: none; }
+}
+
+.football-landed::after {
+  animation: none;
+  left: 100%;
+  translate: -100%;
 }

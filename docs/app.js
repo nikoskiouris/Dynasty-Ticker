@@ -1,3 +1,4 @@
+import { cancelPendingPass, passOnPointerDown } from "./modules/button-football.js";
 import { espnLeagueHref } from "./modules/espn-link.js";
 import { createStartSitPanel } from "./modules/start-sit-panel.js";
 import { syncSiteNavigation } from "./modules/site-menu.js";
@@ -2935,8 +2936,9 @@ function isPrimaryPointer(event) {
 }
 
 function handleLoadLeaguePointerDown(event) {
-  if (!isPrimaryPointer(event)) return;
+  if (!isPrimaryPointer(event) || event.currentTarget.disabled) return;
   event.preventDefault();
+  passOnPointerDown(event.currentTarget);
   void requestLoadLeague(event);
 }
 
@@ -6677,7 +6679,7 @@ let shareInFlight = false;
 let shareToastTimer = 0;
 
 // A toast the user can see wherever the button sits (the inline status can scroll away).
-function showShareToast(text) {
+function showShareToast(text, button) {
   if (typeof document === "undefined" || !document.body) return;
   let toast = document.getElementById("share-toast");
   if (!toast) {
@@ -6691,6 +6693,9 @@ function showShareToast(text) {
   }
   const football = document.createElement("span");
   football.className = "football-loader football-sendoff";
+  // A quick copy can land the pending pass in the toast. A later confirmation
+  // shows the ball at rest after the button has already played its pass.
+  if (!cancelPendingPass(button)) football.classList.add("football-landed");
   toast.replaceChildren(football, text);
   toast.classList.add("is-visible");
   clearTimeout(shareToastTimer);
@@ -6717,7 +6722,7 @@ async function sharePlayerPage(button) {
     try {
       await navigator.share({ title: `${name} · Dynasty Ticker`, text, url });
       say("Shared.");
-      showShareToast("Shared");
+      showShareToast("Shared", button);
       return;
     } catch (error) {
       if (error?.name === "AbortError") {
@@ -6729,7 +6734,7 @@ async function sharePlayerPage(button) {
   try {
     await navigator.clipboard.writeText(url);
     say("Link copied.");
-    showShareToast("Link copied");
+    showShareToast("Link copied", button);
   } catch {
     say(`Copy this link: ${url}`, true);
   }
@@ -6772,7 +6777,7 @@ async function shareDraftTradeOnce(button) {
       await navigator.share({ title: "Dynasty Ticker trade check", text, url });
       trackShareTapped("webshare");
       say("Shared.");
-      showShareToast("Shared");
+      showShareToast("Shared", button);
       return;
     } catch (error) {
       if (error?.name === "AbortError") {
@@ -6785,7 +6790,7 @@ async function shareDraftTradeOnce(button) {
     await navigator.clipboard.writeText(url);
     trackShareTapped("copy");
     say("Link copied.");
-    showShareToast("Link copied");
+    showShareToast("Link copied", button);
   } catch {
     say(`Copy this link: ${url}`);
   }
@@ -6870,6 +6875,7 @@ function renderDraftTeam(view) {
 }
 
 function showDraftReceipt(side) {
+  cancelPendingPass();
   if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
   // Adds can navigate here from a player page. Wait for the caller to paint the side.
   requestAnimationFrame(() => {
@@ -7010,6 +7016,7 @@ function armCalcClickSwallow() {
 
 function swallowArmedCalcClick(event) {
   if (!swallowCalcClick) return;
+  cancelPendingPass();
   swallowCalcClick = false;
   clearTimeout(swallowCalcTimer);
   event.preventDefault();
