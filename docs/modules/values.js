@@ -44,7 +44,8 @@ export function snapshotPrices(snapshot) {
 
 // Trend and peak comparisons use the same valuation model at both endpoints.
 function comparableSnapshot(snapshot, row) {
-  if (!isCurrentValueBoard(snapshot) || !snapshot.sf || snapshot.asOf !== row.asOf) return null;
+  if (!isCurrentValueBoard(snapshot) || snapshot.asOf !== row.asOf) return null;
+  if (!snapshot.sf || typeof snapshot.sf !== "object" || Array.isArray(snapshot.sf) || !Object.keys(snapshot.sf).length) return null;
   return { asOf: snapshot.asOf, stamp: row.stamp, modelVersion: snapshot.modelVersion, valueScale: snapshot.valueScale, sf: snapshot.sf };
 }
 
@@ -557,32 +558,53 @@ async function loadValuationBundles(fetchImpl) {
   };
 }
 
+// The ticker, ranking trends and league peaks share one archive per document.
+// Release failed reads so a later visit to another tool can retry.
+const historyReads = new Map();
+
+function sharedHistoryRead(key, fetchImpl, load) {
+  if (fetchImpl !== globalThis.fetch) return load();
+  if (!historyReads.has(key)) {
+    const pending = load().catch(() => null).then(result => {
+      if (result == null) historyReads.delete(key);
+      return result;
+    });
+    historyReads.set(key, pending);
+  }
+  return historyReads.get(key);
+}
+
+export function fetchHistoryRows(fetchImpl = globalThis.fetch) {
+  return sharedHistoryRead(PRICE_HISTORY_INDEX_PATH, fetchImpl, async () => {
+    const index = await readJsonIfOk(fetchImpl, PRICE_HISTORY_INDEX_PATH);
+    if (!Array.isArray(index?.snapshots) || (index.schemaVersion != null && index.schemaVersion !== 1)) return null;
+    return index.snapshots.filter(row => isCurrentValueBoard(row) && /^20\d{10}$/.test(row.stamp));
+  });
+}
+
+export function fetchHistorySnapshot(row, fetchImpl = globalThis.fetch) {
+  if (!isCurrentValueBoard(row) || !/^20\d{10}$/.test(row.stamp)) return Promise.resolve(null);
+  return sharedHistoryRead(`${row.stamp}:${row.asOf}`, fetchImpl, async () => {
+    const snapshot = await readJsonIfOk(fetchImpl, `./data/price-history/${row.stamp}.json`);
+    return comparableSnapshot(snapshot, row);
+  });
+}
+
 export async function fetchPriceHistory(fetchImpl = globalThis.fetch, { now = new Date(), days = TREND_WINDOW_DAYS } = {}) {
-  const index = await readJsonIfOk(fetchImpl, PRICE_HISTORY_INDEX_PATH);
-  if (!index || typeof index !== "object") return null;
-  if (index.schemaVersion != null && index.schemaVersion !== 1) return null;
-  // A new model reprices everyone at once. That is not a player moving, so a
-  // trend only compares prices the current model produced.
-  const listed = (Array.isArray(index.snapshots) ? index.snapshots : [])
-    .filter(isCurrentValueBoard);
+  const listed = await fetchHistoryRows(fetchImpl);
+  if (!listed) return null;
   const needed = stampsForWindow(listed, { now, days });
   const rowsByStamp = new Map(listed.map(row => [row.stamp, row]));
-  const loaded = await Promise.all(needed.map(async (row) => {
-    const snap = await readJsonIfOk(fetchImpl, `./data/price-history/${row.stamp}.json`);
-    return comparableSnapshot(snap, rowsByStamp.get(row.stamp));
-  }));
+  const loaded = await Promise.all(needed.map(row => fetchHistorySnapshot(rowsByStamp.get(row.stamp), fetchImpl)));
   const history = normalizePriceHistory(loaded.filter(Boolean));
   return history.snapshots.length ? history : null;
 }
 
 // Only prices on the current scale can be compared with the star threshold.
 export async function fetchPeakValues(fetchImpl = globalThis.fetch) {
-  const index = await readJsonIfOk(fetchImpl, PRICE_HISTORY_INDEX_PATH);
-  const rows = (Array.isArray(index?.snapshots) ? index.snapshots : [])
-    .filter(row => isCurrentValueBoard(row) && /^20\d{10}$/.test(row.stamp));
-  const snaps = await Promise.all(rows.map(async row => comparableSnapshot(
-    await readJsonIfOk(fetchImpl, `./data/price-history/${row.stamp}.json`), row,
-  )));
+  const rows = await fetchHistoryRows(fetchImpl);
+  if (!rows) return null;
+  const snaps = await Promise.all(rows.map(row => fetchHistorySnapshot(row, fetchImpl)));
   const peaks = {};
   let since = "";
   for (const snap of snaps) {

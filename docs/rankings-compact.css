@@ -226,6 +226,14 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 #ranks-section .player-detail-header { gap: 12px; margin: 0 0 14px; align-items: center; }
 #ranks-section .player-detail-header p { color: var(--board-muted); font-size: 13px; line-height: 1.4; margin: 3px 0 0; }
 #ranks-section .player-detail-value { background: #f0f5ee; border: 1px solid var(--board-rule); border-radius: 7px; padding: 14px 17px; gap: 5px 12px; font-size: 13px; }
+@property --player-trend-inset {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player-detail-value .value-spark { clip-path: inset(0 var(--player-trend-inset, 0%) 0 0); }
+}
 #ranks-section .player-value-caption { width: 100%; color: var(--board-muted); font-size: 12px; font-weight: 600; }
 #ranks-section .player-detail-value > strong { font-size: 32px; line-height: 1.2; letter-spacing: -.045em; color: var(--board-green); }
 #ranks-section .player-detail-value .player-pick-ref { margin-top: 4px; color: var(--board-ink); font-weight: 600; }
