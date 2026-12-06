@@ -381,6 +381,7 @@ let connectNextPlace = null;
 // The draft a Review trade, a new partner, or Clear replaced, so one tap brings it back.
 const REPLACED_DRAFT_KEY = "dynasty_ticker_trade_draft_replaced_v1";
 let draftReplaced = readReplacedDraft();
+let draftAddition = null;
 let counterofferOriginalKey = null;
 // The full players board is open (Look up a player / All players).
 // The player page heading (#player-detail-name); older cards used h2.
@@ -4608,6 +4609,7 @@ function rememberRemovedSides(before, after) {
 // Talk confirmations and unanswered choices describe a specific trade. An
 // outside edit invalidates them and ends that sequence of undoable talk edits.
 function storeDraft(next, fromTalk = false) {
+  draftAddition = null;
   if (!fromTalk && (tradeTalkLog.length || tradeTalkUndo.length) && talkDraftKey(state.valueCalc) !== talkDraftKey(next)) {
     tradeTalkLog = [];
     tradeTalkUndo = [];
@@ -4811,6 +4813,7 @@ function paintTradeDraft() {
   const notice = draftNoticeText({ note: draftReplaced?.note || "", saved: draftReplaced?.draft, current: view.draft });
   renderInto(host, createElement(Calculator, {
     shared, freshness, notice, comparison, explanation, incompleteMessage,
+    addition: draftAddition?.draft === view.draft && performance.now() < draftAddition.expiresAt ? draftAddition : null,
     legacy: state.legacyValueLink, dropped: state.droppedPlayerNote,
     ready: tradeAdviceReady(view), hasAssets: !isDraftEmpty(view.draft),
     canShare: Boolean(draftShareCode(view)), maxSide: SHARE_MAX_SIDE,
@@ -5069,7 +5072,10 @@ function runTradeTalk(text, pendingPlan = null) {
     tradeTalkUndo = recordTalkEdit(tradeTalkUndo, say, state.valueCalc, result.draft);
     if (plan.intent === "clear") replaceDraft(result.draft, "Cleared both sides.", { fromTalk: true });
     else if (plan.replace) replaceDraft(result.draft, "", { fromTalk: true });
-    else setDraft(result.draft, { fromTalk: true });
+    else {
+      setDraft(result.draft, { fromTalk: true });
+      if (result.added.length) showDraftReceipt(result.draft, result.added.map(item => item.uid));
+    }
   }
   const after = buildDraftView();
   // Name the sides the way the columns do: "Team 2 receives: Gibbs".
@@ -5640,22 +5646,10 @@ async function shareDraftTradeOnce(button) {
   }
 }
 
-function showDraftReceipt(side) {
+function showDraftReceipt(draft, uids) {
   cancelPendingPass();
-  if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-  // Adds can navigate here from a player page. Wait for the caller to paint the side.
-  requestAnimationFrame(() => {
-    const button = el.calculatorShell?.querySelector(`.draft-add-focus[data-side="${side}"]`);
-    if (!button) return;
-    button.querySelector(".football-receipt")?.remove();
-    const receipt = document.createElement("span");
-    receipt.className = "football-loader football-receipt";
-    receipt.setAttribute("aria-hidden", "true");
-    receipt.addEventListener("animationend", (event) => {
-      if (!event.pseudoElement) receipt.remove();
-    });
-    button.appendChild(receipt);
-  });
+  // Only explicit adds carry this transient cue. Persisted or restored drafts have none.
+  draftAddition = { draft, uids: new Set(uids), expiresAt: performance.now() + 1200 };
 }
 
 function addDraftAsset(side, asset, { fromTalk = false } = {}) {
@@ -5663,7 +5657,7 @@ function addDraftAsset(side, asset, { fromTalk = false } = {}) {
   const next = reduceDraft(state.valueCalc, { type: "add", side: receivingSide, asset });
   if (next === state.valueCalc) return false;
   setDraft(next, { fromTalk });
-  showDraftReceipt(receivingSide);
+  showDraftReceipt(next, [next[receivingSide].at(-1).uid]);
   return true;
 }
 

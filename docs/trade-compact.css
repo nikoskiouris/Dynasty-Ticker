@@ -130,6 +130,14 @@
 #calculator-shell .trade-adjustment { padding: 3px 0 7px; color: var(--muted); font-size: 14px; }
 #calculator-shell .trade-total { border-top: 1px solid var(--line); padding: 7px 0; font-size: 15px; font-weight: 600; }
 #calculator-shell .trade-total strong { font: inherit; }
+#calculator-shell .calc-pane [data-added] {
+  background-color: color-mix(in srgb, var(--team-accent) 16%, var(--panel));
+}
+@media (prefers-reduced-motion: no-preference) {
+  #calculator-shell .calc-pane :is(.selected-token, .trade-total) {
+    transition: background-color 220ms ease-out;
+  }
+}
 #calculator-shell .pick-slot-control { display: inline-flex; align-items: center; gap: 7px; margin: 3px 12px 3px 0; font: 550 13px/1.4 var(--font-ui); }
 #calculator-shell .pick-slot-control select { width: auto; min-height: 36px; padding: 3px 8px; }
 #calculator-shell .trade-fairness-track { margin: 15px 25px 12px; border-color: var(--line-strong); }

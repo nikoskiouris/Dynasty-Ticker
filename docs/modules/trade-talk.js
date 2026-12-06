@@ -923,12 +923,13 @@ export function applyTradeTalk(draft, plan) {
   });
   plan.adds.forEach((add) => {
     const side = add.side === "right" || add.side === "left" ? add.side : (plan.defaultSide === "left" ? "left" : "right");
-    if (valueCalcHasAsset(next, add.asset)) {
+    const updated = reduceDraft(next, { type: "add", side, asset: add.asset });
+    if (updated === next) {
       skipped.push({ ...add, side });
       return;
     }
-    next = reduceDraft(next, { type: "add", side, asset: add.asset });
-    added.push({ ...add, side });
+    next = updated;
+    added.push({ ...add, side, uid: next[side].at(-1).uid });
   });
   if (skipped.length && (plan.replace || plan.removes.length || added.length)) {
     return hold(`Each player or owned pick can appear only once. Check ${listNames(skipped)}.`);
