@@ -196,8 +196,10 @@ function Comparison({ first, second, season, week, strategy }: {
       <div className={styles.cards}>
         {profiles.map((profile, i) => (
           <article className={styles.card} key={profile.id} data-start={starter?.id === profile.id}>
-            {starter && <span className={styles.callLabel}>{profile.id === starter.id ? "Start" : "Sit"}</span>}
-            <h3>{profile.name}</h3>
+            <div className={styles.cardHeading}>
+              {starter && <span className={styles.callLabel}>{profile.id === starter.id ? "Start" : "Sit"}</span>}
+              <h3>{profile.name}</h3>
+            </div>
             <p className={styles.meta}>{[rows[i].position, rows[i].team, rows[i].opponent && `${rows[i].away ? "at" : "vs"} ${rows[i].opponent}`, rows[i].status].filter(Boolean).join(" · ")}</p>
             {profile.reason && <p className={styles.reason}>{profile.reason}</p>}
             <p className={styles.rangeTitle}>Recent PPR outcomes</p>
@@ -206,8 +208,10 @@ function Comparison({ first, second, season, week, strategy }: {
                 <div key={label}><dt>{label}</dt><dd>{pointLabel(value)}</dd></div>
               ))}
             </dl>
-            <p className={styles.baseline}>Sleeper projection <strong>{pointLabel(profile.projection)}</strong></p>
-            {(i === 0 ? firstAvailable : secondAvailable) && <p className={styles.sample}>{profile.games} recent {profile.games === 1 ? "game" : "games"} in sample</p>}
+            <div className={styles.cardFoot}>
+              <p className={styles.baseline}>Sleeper projection <strong>{pointLabel(profile.projection)}</strong></p>
+              {(i === 0 ? firstAvailable : secondAvailable) && <p className={styles.sample}>{profile.games} recent {profile.games === 1 ? "game" : "games"} in sample</p>}
+            </div>
           </article>
         ))}
       </div>
@@ -245,8 +249,10 @@ export function StartSitScreen() {
   return (
     <div className={styles.screen}>
       <header className={styles.head}>
-        {slate?.week && <p className={styles.edition}>{slate.season} season <span>·</span> Week {slate.week} <span>·</span> Full PPR</p>}
-        <h1 id="start-sit-heading" tabIndex={-1}>Start<span>/</span>Sit</h1>
+        <div className={styles.headline}>
+          <h1 id="start-sit-heading" tabIndex={-1}>Start<span>/</span>Sit</h1>
+          {slate?.week && <p className={styles.edition}>{slate.season} season <span>·</span> Week {slate.week} <span>·</span> Full PPR</p>}
+        </div>
         <p>Compare two QBs, RBs, WRs, or TEs for one starting spot. Do you need a steady score or a big week?</p>
       </header>
       {failed ? <p className={styles.notice} role="status">This week’s projections and schedule couldn’t load. <button type="button" className={styles.change} onClick={retry}>Try again</button></p>
