@@ -1353,11 +1353,47 @@ function leagueLoadBlocksPlayer() {
   return Boolean(state.ranks?.selectedId);
 }
 
+const RANK_WATCH_PREFIX = "dt:rank-watch:v1:";
+const rankStorage = safeStorage("localStorage");
+const rankWatchlist = new Set();
+try {
+  for (let i = 0; i < (rankStorage?.length || 0); i++) {
+    const key = rankStorage.key(i);
+    if (key?.startsWith(RANK_WATCH_PREFIX)) rankWatchlist.add(key.slice(RANK_WATCH_PREFIX.length));
+  }
+} catch { /* The watchlist still works in memory when storage is blocked. */ }
+
+window.addEventListener("storage", event => {
+  if (event.storageArea !== rankStorage) return;
+  if (event.key === null) rankWatchlist.clear();
+  else if (event.key.startsWith(RANK_WATCH_PREFIX)) {
+    const id = event.key.slice(RANK_WATCH_PREFIX.length);
+    if (event.newValue === null) rankWatchlist.delete(id);
+    else rankWatchlist.add(id);
+  } else return;
+  renderRankSurfaces();
+});
+
+function toggleRankWatchlist(id) {
+  const remove = rankWatchlist.has(id);
+  if (remove) rankWatchlist.delete(id);
+  else rankWatchlist.add(id);
+  // Independent keys let two open tabs save different assets concurrently.
+  try {
+    if (remove) rankStorage?.removeItem(RANK_WATCH_PREFIX + id);
+    else rankStorage?.setItem(RANK_WATCH_PREFIX + id, "1");
+  } catch { /* Keep this visit's changes when storage is full or blocked. */ }
+  renderRankSurfaces();
+}
+
 function activeRankPosition() {
+  if (state.ranks.showWatchlist) return "WATCHLIST";
   return state.ranks.showPicks ? "PICK" : state.ranks.playerPosition;
 }
 
 function setRankPosition(position) {
+  state.ranks.showWatchlist = position === "WATCHLIST";
+  if (state.ranks.showWatchlist) return;
   state.ranks.showPicks = position === "PICK";
   if (!state.ranks.showPicks) state.ranks.playerPosition = position;
 }
@@ -1368,6 +1404,7 @@ function rankViewModel() {
   }
   const view = rankView({
     rows: cachedRankRows(),
+    watchlist: rankWatchlist,
     priceModel: state.valueBundles?.meta?.price,
     query: state.ranks?.query || "",
     position: activeRankPosition(),
@@ -1402,7 +1439,7 @@ function updateRankQuery(query) {
   state.ranks.shown = RANK_PAGE_SIZE;
   clearTimeout(ranksSearchTimer);
   ranksSearchTimer = setTimeout(() => {
-    state.ranks.showPicks = rankSearchShowsPicks(cachedRankRows(), state.ranks.query, state.ranks.showPicks);
+    if (!state.ranks.showWatchlist) state.ranks.showPicks = rankSearchShowsPicks(cachedRankRows(), state.ranks.query, state.ranks.showPicks);
     renderRankSurfaces();
     updateUrlState({ mode: "replace" });
   }, 180);
@@ -1429,8 +1466,19 @@ function renderRankHost(host) {
     actions: {
       search: updateRankQuery,
       sort: updateRankSort,
+      toggleWatch: (id, keyboard) => {
+        const index = keyboard && state.ranks.showWatchlist
+          ? [...host.querySelectorAll(".rank-watch")].indexOf(document.activeElement) : -1;
+        toggleRankWatchlist(id);
+        if (index >= 0) {
+          const buttons = host.querySelectorAll(".rank-watch");
+          const target = buttons[Math.min(index, buttons.length - 1)] || host.querySelector("[data-watchlist-tab]");
+          target?.focus({ preventScroll: true });
+        }
+      },
       position: (next = state.ranks.playerPosition) => {
         clearTimeout(ranksSearchTimer);
+        if (next === "WATCHLIST" && !state.ranks.showWatchlist) state.ranks.query = "";
         if (next !== activeRankPosition()) state.ranks.shown = RANK_PAGE_SIZE;
         setRankPosition(next);
         renderRankSurfaces();

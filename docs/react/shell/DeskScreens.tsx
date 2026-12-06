@@ -58,8 +58,8 @@ function PlayerTools() {
         <section className="workspace-panel" id="ranks-section">
           <div className="panel-heading">
             <div>
-              <h2>Player rankings</h2>
               <p className="rank-format">12-team Superflex · Full PPR</p>
+              <h2>Player <em>rankings</em></h2>
             </div>
             <p className="rank-date" data-rank-date=""></p>
           </div>

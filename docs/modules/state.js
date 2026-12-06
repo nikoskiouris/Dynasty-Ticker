@@ -98,6 +98,7 @@ export function createState() {
       query: "",
       playerPosition: "ALL",
       showPicks: false,
+      showWatchlist: false,
       selectedId: "",
     },
     dealBoard: emptyDealBoard(),

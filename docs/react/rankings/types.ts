@@ -58,6 +58,7 @@ export interface PlayerCard extends ComparisonPlayer {
 
 export interface RankView {
   rows: RankRow[];
+  watchlist: ReadonlySet<string>;
   card?: PlayerCard | null;
   loading: boolean;
   failed: boolean;
@@ -83,6 +84,7 @@ export interface RankView {
 
 export interface RankingActions {
   search(query: string): void;
+  toggleWatch(assetId: string, keyboard: boolean): void;
   sort(sort: string): void;
   position(position?: string): void;
   page(shown: number, keyboard: boolean): void;

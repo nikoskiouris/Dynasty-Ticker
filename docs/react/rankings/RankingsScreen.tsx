@@ -8,6 +8,7 @@ import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
 import styles from "./Rankings.module.css";
+import "../../rankings-watchlist.css";
 import type { RankView, RankRow, RankingActions } from "./types";
 
 interface ScreenProps {
@@ -24,6 +25,7 @@ const sortOptions = [
 
 function RankToolbar({ view, actions }: ScreenProps) {
   const picks = view.position === "PICK";
+  const watching = view.position === "WATCHLIST";
   const input = useRef<HTMLInputElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const initialQuery = useRef(view.query);
@@ -56,12 +58,15 @@ function RankToolbar({ view, actions }: ScreenProps) {
   return (
     <div ref={toolbar} className="ranks-toolbar" data-ranks-toolbar="">
       <div className="rank-tools">
-        <div className="rank-asset-tabs" role="group" aria-label="Asset type">
-          <button type="button" onClick={() => actions.position()} aria-pressed={!picks}>
+        <div className="rank-asset-tabs" role="group" aria-label="Rankings view">
+          <button type="button" onClick={() => actions.position()} aria-pressed={!picks && !watching}>
             Players
           </button>
           <button type="button" onClick={() => actions.position("PICK")} aria-pressed={picks}>
             Draft picks
+          </button>
+          <button type="button" data-watchlist-tab="" onClick={() => actions.position("WATCHLIST")} aria-pressed={watching}>
+            Watchlist
           </button>
         </div>
         <label className="rank-search-label">
@@ -72,7 +77,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
             type="search"
             aria-label="Search players, picks or an NFL team"
             defaultValue={initialQuery.current}
-            placeholder={picks ? "Search picks" : "Search players"}
+            placeholder={watching ? "Search watchlist" : picks ? "Search picks" : "Search players"}
             data-ranks-query=""
             autoComplete="off"
             autoCapitalize="none"
@@ -88,14 +93,14 @@ function RankToolbar({ view, actions }: ScreenProps) {
       </div>
       {!picks && (
         <div className={styles.filters}>
-          <label>
+          {!watching && <label>
             <span>Position</span>
             <select value={view.position} onChange={(event) => actions.position(event.currentTarget.value)}>
               {RANK_POSITIONS.filter(position => position !== "PICK").map(position => (
                 <option key={position} value={position}>{rankPositionLabel(position)}</option>
               ))}
             </select>
-          </label>
+          </label>}
           <label>
             <span>Sort by</span>
             <select value={view.sort} onChange={(event) => actions.sort(event.currentTarget.value)}>
@@ -135,6 +140,7 @@ function SortHeader({ by, sort, actions }: { by: "rank" | "team"; sort: string; 
 function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
   const pick = row.kind === "pick";
   const trend = !pick && row.value > 0 ? playerValueTrend(view.history, row.assetId, "sf") : null;
+  const watched = view.watchlist.has(row.assetId);
   const owner = row.owner?.mine ? "On your team" : row.owner?.name;
   const more = [row.boardRank, !pick && Number.isFinite(row.age) ? `Age ${Number(row.age).toFixed(1)}` : ""]
     .filter(Boolean)
@@ -186,19 +192,33 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
           </a>
         )}
       </th>
-      <td>{pick ? row.round : row.position || "—"}</td>
+      <td>{pick ? view.position === "WATCHLIST" ? "Pick" : row.round : row.position || "—"}</td>
       <td>{pick ? row.season : row.team || "FA"}</td>
       <td className="rank-table-value">
         {row.value > 0 ? formatNumber(row.value) : <span aria-label="Value unavailable">—</span>}
         {!pick && (
           <span className={styles.movement}>
             {trend && trend.first > 0 ? (
-              <ValueTrend trend={trend} />
+              <ValueTrend trend={trend} spark />
             ) : (
               <span title="A change needs two comparable player prices">No trend</span>
             )}
           </span>
         )}
+      </td>
+      <td className="rank-watch-cell">
+        <button
+          type="button"
+          className="rank-watch"
+          aria-label={`Watch ${row.name}`}
+          aria-pressed={watched}
+          title={watched ? `Remove ${row.name} from watchlist` : `Add ${row.name} to watchlist`}
+          onClick={(event) => actions.toggleWatch(row.assetId, event.detail === 0)}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" focusable="false">
+            <path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z" />
+          </svg>
+        </button>
       </td>
     </tr>
   );
@@ -212,7 +232,8 @@ function RankTable({ view, actions }: ScreenProps) {
       </p>
     );
   const picks = view.position === "PICK";
-  const noun = view.query.trim() ? "result" : picks ? "draft pick" : "player";
+  const watching = view.position === "WATCHLIST";
+  const noun = view.query.trim() || watching ? "result" : picks ? "draft pick" : "player";
   const count =
     view.total === 1
       ? `1 ${noun}`
@@ -223,21 +244,22 @@ function RankTable({ view, actions }: ScreenProps) {
         <table className="rankings-table">
           <caption className="sr-only">Dynasty values on a scale of 0 to 100</caption>
           <colgroup>
-            {["rank", "name", "position", "team", "value"].map((col) => (
+            {["rank", "name", "position", "team", "value", "watchlist"].map((col) => (
               <col key={col} className={`col-${col}`} />
             ))}
           </colgroup>
           <thead>
             <tr>
               <th scope="col">Rank</th>
-              <th scope="col">{picks ? "Draft pick" : "Player"}</th>
-              <th scope="col">{picks ? "Rd." : "Pos."}</th>
-              {picks ? (
+              <th scope="col">{watching ? "Player / pick" : picks ? "Draft pick" : "Player"}</th>
+              <th scope="col">{watching ? "Type" : picks ? "Rd." : "Pos."}</th>
+              {watching ? <th scope="col">Team / year</th> : picks ? (
                 <th scope="col">Year</th>
               ) : (
                 <SortHeader by="team" sort={view.sort} actions={actions} />
               )}
               <SortHeader by="rank" sort={view.sort} actions={actions} />
+              <th scope="col"><span className="sr-only">Watchlist</span></th>
             </tr>
           </thead>
           <tbody>
