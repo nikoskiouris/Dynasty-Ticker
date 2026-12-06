@@ -5,16 +5,16 @@
   font: 400 14px/1.45 var(--font-ui);
 }
 .head {
-  padding: 0 0 20px;
+  padding: 0 0 var(--sp-3);
   border-bottom: 2px solid var(--text);
 }
 .screen .head h1 {
   margin: 0;
-  font: 400 clamp(44px, 7vw, 64px)/1 var(--font-editorial);
-  letter-spacing: -.045em;
+  font: 400 var(--fs-h1)/1.15 var(--font-editorial);
+  letter-spacing: -.025em;
 }
 .head h1 span { margin-inline: .05em; color: var(--green); }
-.head p { margin: 10px 0 0; color: var(--muted-strong); }
+.head p { margin: 6px 0 0; color: var(--muted-strong); }
 .head .edition, .callLabel {
   margin: 0 0 8px;
   color: var(--green);
@@ -143,7 +143,7 @@
 }
 .screen .verdict h2 {
   margin: 0;
-  font: 400 clamp(26px, 4vw, 36px)/1.12 var(--font-editorial);
+  font: 400 20px/1.2 var(--font-editorial);
 }
 .verdict p { margin: 6px 0 0; }
 .card {
@@ -157,7 +157,7 @@
 .card[data-start="true"] { border-top-color: var(--green); }
 .card .callLabel { display: block; margin-bottom: 2px; color: var(--muted); }
 .card[data-start="true"] .callLabel { color: var(--green); }
-.screen .card h3 { margin: 0; font: 650 18px/1.35 var(--font-ui); }
+.screen .card h3 { margin: 0; font: 650 var(--fs-h2)/1.35 var(--font-ui); }
 .meta, .sample, .baseline { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
 .reason { margin: 6px 0 0; font-weight: 600; color: var(--amber); }
 .rangeTitle { margin: 12px 0 0; color: var(--muted-strong); font-size: 12px; font-weight: 600; }
@@ -170,7 +170,7 @@
   border-block: 1px solid var(--line);
 }
 .points dt { color: var(--muted); font-size: 12px; }
-.points dd { margin: 0; font: 650 23px/1.25 var(--font-ui); font-variant-numeric: tabular-nums; }
+.points dd { margin: 0; font: 650 var(--fs-num-lg)/1.25 var(--font-ui); font-variant-numeric: tabular-nums; }
 .baseline strong { margin-left: 5px; color: var(--text); }
 .notice { margin: 0; color: var(--muted-strong); }
 .method { padding-top: 12px; border-top: 1px solid var(--line); }
