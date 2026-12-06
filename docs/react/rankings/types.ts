@@ -40,8 +40,11 @@ export interface RankRow {
   spread?: { label: string; value: number }[];
 }
 
-export interface PlayerCard extends RankRow {
+export interface ComparisonPlayer extends RankRow {
   model?: PlayerModel | null;
+}
+
+export interface PlayerCard extends ComparisonPlayer {
   raw?: { years_exp?: number; injury_status?: string } | null;
   draft?: { pick: number; year?: number; round?: number };
   injuryStatus?: string;
@@ -74,6 +77,7 @@ export interface RankView {
     ratingReference?: { pprPerPoint?: number };
   } | null;
   history: unknown;
+  comparisonPlayers?: ComparisonPlayer[];
   updated?: ValueUpdate | null;
 }
 
@@ -84,6 +88,7 @@ export interface RankingActions {
   page(shown: number, keyboard: boolean): void;
   openPlayer(assetId: string, link: HTMLAnchorElement): void;
   openTradeDialog(assetId: string, inspectPick?: boolean): void;
+  startComparisonTrade(teamOnePlayerId: string, teamTwoPlayerId: string): void;
   returnToRankings(): void;
   sharePlayer(button: HTMLButtonElement): void;
 }

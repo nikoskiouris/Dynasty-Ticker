@@ -146,18 +146,12 @@ export function AlmanacEdition({
         </p>
       )}
       {more.length > 0 && (
-        <section className="almanac-dispatches" aria-label="More league stories">
-          <h2>More from the league</h2>
-          <div className="almanac-stories">{more.slice(0, 2).map(storyCard)}</div>
-          {more.length > 2 && (
-            <details className="almanac-more-stories">
-              <summary>
-                Read {more.length - 2} more {more.length === 3 ? "story" : "stories"}
-              </summary>
-              <div className="almanac-stories">{more.slice(2).map(storyCard)}</div>
-            </details>
-          )}
-        </section>
+        <details className="almanac-more-stories">
+          <summary>
+            {more.length} more {more.length === 1 ? "league story" : "league stories"}
+          </summary>
+          <div className="almanac-stories">{more.map(storyCard)}</div>
+        </details>
       )}
       {caveat && <p className="muted small calc-market-caveat">{caveat}</p>}
     </>

@@ -316,12 +316,18 @@ export function sortRankRows(rows, sort = "rank") {
 
 // What a screen reader hears after a search or a position chip: the list
 // changed under it, and only the count says how.
-const RANK_POSITION_WORDS = { QB: "quarterbacks", RB: "running backs", WR: "wide receivers", TE: "tight ends", PICK: "picks" };
+const RANK_POSITION_LABELS = {
+  ALL: "All positions", QB: "Quarterbacks", RB: "Running backs",
+  WR: "Wide receivers", TE: "Tight ends", PICK: "Draft picks",
+};
+export function rankPositionLabel(position) {
+  return RANK_POSITION_LABELS[position] || position;
+}
 export function rankCountMessage(view) {
   if (!view || view.loading || view.failed) return "";
   const total = view.total;
   if (!total) return String(view.emptyLabel || "No results.");
-  const where = view.position && view.position !== "ALL" ? ` among ${RANK_POSITION_WORDS[view.position] || view.position}` : "";
+  const where = view.position && view.position !== "ALL" ? ` among ${rankPositionLabel(view.position).toLowerCase()}` : "";
   const query = String(view.query || "").trim();
   return `${total} ${total === 1 ? "result" : "results"}${query ? ` for “${query}”` : ""}${where}.`;
 }

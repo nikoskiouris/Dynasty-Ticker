@@ -92,7 +92,27 @@ function LeagueHistory(props: Props) {
   const missing = issues.some((issue) => !issue.stale && !["cache", "historyLimit"].includes(issue.resource));
   return (
     <div className="league-history-page" data-archive-league={archive.leagueId}>
-      <LeagueBack leagueId={archive.leagueId} />
+      <nav className="almanac-navigation" aria-label="League archive">
+        <LeagueBack leagueId={archive.leagueId} />
+        <label className="history-jump">
+          <span className="sr-only">Jump to chapter</span>
+          <select id="history-jump" defaultValue="">
+            <option value="">Jump to chapter</option>
+            {chapters.map(([group, rows]) => (
+              <optgroup label={group} key={group}>
+                {rows.map(
+                  ([id, title, body]) =>
+                    body && (
+                      <option key={id} value={`archive-${id}`}>
+                        {title}
+                      </option>
+                    )
+                )}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      </nav>
       <AlmanacEdition archive={archive} savedNote={savedNote} caveat={caveat} />
       {issues.length > 0 && (
         <details className="almanac-coverage">
@@ -107,24 +127,6 @@ function LeagueHistory(props: Props) {
       <section className="almanac-library" aria-labelledby="almanac-library-title">
         <div className="almanac-library-header">
           <h2 id="almanac-library-title">Inside the archive</h2>
-          <label className="history-jump">
-            <span className="sr-only">Jump to history section</span>
-            <select id="history-jump" defaultValue="">
-              <option value="">Jump to a chapter</option>
-              {chapters.map(([group, rows]) => (
-                <optgroup label={group} key={group}>
-                  {rows.map(
-                    ([id, title, body]) =>
-                      body && (
-                        <option key={id} value={`archive-${id}`}>
-                          {title}
-                        </option>
-                      )
-                  )}
-                </optgroup>
-              ))}
-            </select>
-          </label>
         </div>
         {chapters.map(([group, rows]) => (
           <section className="almanac-shelf" key={group}>

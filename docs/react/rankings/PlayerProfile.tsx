@@ -1,4 +1,5 @@
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
+import { PlayerComparisonPanel } from "./PlayerComparison";
 import { pathForPlace } from "../../modules/history-route.js";
 import { formatNumber } from "../../modules/html.js";
 import { playerValueTrend } from "../../modules/value-scale.js";
@@ -151,6 +152,7 @@ export function PlayerProfile({
   view: RankView;
   actions: RankingActions;
 }) {
+  const [comparing, setComparing] = useState(false);
   const injury = String(row.injuryStatus ?? row.raw?.injury_status ?? "").trim();
   const bio = [
     row.position,
@@ -225,28 +227,40 @@ export function PlayerProfile({
           <ValuesFreshness status={view.updated} />
         </div>
       </section>
-      {priced && (
-        <div className="player-detail-actions">
-          <button
-            type="button"
-            className="player-trade-action"
-            aria-haspopup="dialog"
-            onClick={() => actions.openTradeDialog(row.assetId)}
-          >
-            Add to trade
-          </button>
-          <button
-            type="button"
-            className="ghost-btn player-share"
-            onClick={(event) => actions.sharePlayer(event.currentTarget)}
-            data-name={row.name}
-            data-value={formatNumber(row.value)}
-          >
-            Share player
-          </button>
-          <p className="player-share-status" role="status" aria-live="polite" />
-        </div>
-      )}
+      <div className="player-detail-actions">
+        {priced && (
+          <>
+            <button
+              type="button"
+              className="player-trade-action"
+              aria-haspopup="dialog"
+              onClick={() => actions.openTradeDialog(row.assetId)}
+            >
+              Add to trade
+            </button>
+            <button
+              type="button"
+              className="ghost-btn player-share"
+              onClick={(event) => actions.sharePlayer(event.currentTarget)}
+              data-name={row.name}
+              data-value={formatNumber(row.value)}
+            >
+              Share player
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className="ghost-btn"
+          aria-expanded={comparing}
+          aria-controls="player-comparison"
+          onClick={() => setComparing((open) => !open)}
+        >
+          Compare players
+        </button>
+        <p className="player-share-status" role="status" aria-live="polite" />
+      </div>
+      <PlayerComparisonPanel open={comparing} row={row} view={view} actions={actions} />
       <div className="player-evidence">
         <ValueBreakdown row={row} view={view} />
         <StatsAndProjections row={row} view={view} />
