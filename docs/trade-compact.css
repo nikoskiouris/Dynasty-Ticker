@@ -66,19 +66,6 @@
 #calculator-shell .smart-trade-name { font-weight: 600; }
 #calculator-shell .smart-trade-name small { color: var(--muted); font-weight: 400; }
 #calculator-shell .smart-trade-add { min-width: 54px; width: auto; min-height: 36px; padding: 2px 7px; font: 600 12px var(--font-ui); }
-#calculator-shell .calc-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-@media (min-width: 760px) {
-  #calculator-shell .calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 #calculator-shell .calc-pane {
   --team-accent: var(--green);
   gap: 0;
@@ -241,17 +228,7 @@
   letter-spacing: .055em;
   text-transform: uppercase;
 }
-.shared-glance-head h1,
-#calculator-shell .editor-verdict h3 {
-  margin: 0;
-  color: var(--text);
-  font: 700 clamp(28px, 5vw, 38px)/1.12 var(--font-ui);
-  letter-spacing: -.04em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
 #calculator-shell .editor-verdict:has(h3) { display: grid; gap: 5px; padding-top: 10px; border-top: 1px solid var(--line); }
-#calculator-shell .editor-verdict h3 { font-size: clamp(23px, 4vw, 30px); }
 #calculator-shell .editor-details[hidden] { display: none; }
 .shared-format { margin: 0; color: var(--muted); font: 450 13px/1.4 var(--font-ui); }
 .shared-packages {
@@ -292,20 +269,7 @@
 }
 .shared-asset .player-link:hover { color: var(--green); text-decoration-color: currentColor; }
 .shared-price-notes:empty { display: none; }
-.shared-total {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px;
-  margin: auto 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font: 500 12px/1.4 var(--font-ui);
-}
-.shared-total strong { color: var(--text); font: 700 20px/1.2 var(--font-ui); letter-spacing: -.03em; }
-.shared-meter { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 4px; background: var(--line); }
+.shared-meter { height: 4px; margin-top: auto; overflow: hidden; border-radius: 4px; background: var(--line); }
 .shared-meter > span { display: block; height: 100%; background: var(--line-strong); }
 .shared-package[data-leading="true"] .shared-meter > span { background: var(--green); }
 #calculator-shell[data-shared-view="1"] .calc-actions {

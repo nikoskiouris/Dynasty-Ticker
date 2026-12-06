@@ -94,7 +94,7 @@ export function staticDeployProblems(root) {
   if (want.functions.includes("market") && !includedFiles.includes("docs/data/trade-receipts.json")) {
     problems.push("included_files lacks docs/data/trade-receipts.json for the market function");
   }
-  const files = [...listFiles(join(root, "docs"), root), ...listFiles(join(root, "netlify"), root), ...listFiles(join(root, "node_modules/@resvg"), root)];
+  const files = [...listFiles(join(root, "dist"), root), ...listFiles(join(root, "docs"), root), ...listFiles(join(root, "netlify"), root), ...listFiles(join(root, "node_modules/@resvg"), root)];
   for (const glob of includedFiles) {
     const re = globToRegExp(glob);
     if (!files.some((file) => re.test(file))) problems.push(`included_files ${glob} matches nothing`);

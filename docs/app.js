@@ -1,19 +1,31 @@
+import { createElement, Fragment } from "react";
+import { renderInto, unmountFrom } from "./react/render";
+import { TeamHeader, PowerDashboard, TeamHighlights, RosterDirectory, RosterSheet } from "./react/league/Team";
+import { LeagueBack, LeaguePicker, ManagerOptions } from "./react/league/LeaguePicker";
+import { LeagueHub } from "./react/league/LeagueHub";
+import { LeagueOffers } from "./react/league/LeagueOffers";
+import { Standings, StandingsPage } from "./react/league/Standings";
+import { TradeLog } from "./react/league/TradeLog";
+import { paintLeagueHero, paintGuestTeam, paintLeagueEmpty } from "./react/league/LeagueHero.tsx";
 import { cancelPendingPass, passOnPointerDown } from "./modules/button-football.js";
 import { espnLeagueHref } from "./modules/espn-link.js";
 import { createStartSitPanel } from "./modules/start-sit-panel.js";
-import { syncSiteNavigation } from "./modules/site-menu.js";
-import { mountMarketTicker } from "./modules/market-ticker.js";
-import { moveLeagueControls, renderLeagueRecent } from "./modules/tool-picker.js";
-import { recentChampion, renderLeagueHub, renderTeamPick } from "./modules/league-hub.js";
-import { findLeagueOffers, offerAssets, renderLeagueOffers } from "./modules/league-offers.js";
+import { syncSiteNavigation } from "./react/shell/navigation.ts";
+import { mountMarketTicker } from "./react/MarketTicker.tsx";
+import { renderLeagueRecent } from "./react/shell/RecentLeague.tsx";
+import { recentChampion, leagueHubSummary } from "./modules/league-hub.js";
+import { findLeagueOffers, offerAssets } from "./modules/league-offers.js";
 import { leagueArchive, readDeskSnapshot, saveDeskSnapshot } from "./modules/league-archive.js";
-import { buildTradeAdvice, closeTradeAdvice, onTradeAdviceBack, openTradeAdvice, renderTradeAdviceButton, renderTradeAdvicePanel, tradeAdviceOpen } from "./modules/trade-advice.js";
-import { updateTradeReceipts } from "./modules/trade-receipts.js";
-import { renderTradeLog, renderTradeLogRows, showTradeDateGrade } from "./modules/trade-log.js";
-import { restoreRivalryComparison, updateRivalryComparison } from "./modules/league-rivalries-page.js";
-import { renderArchiveLoading, renderLeagueHistory } from "./modules/league-history-page.js";
-import { renderTradeScale, tradeValueExplanation } from "./modules/trade-fairness.js";
-import { sharedPackages, renderSharedPackages, renderSharedBreakdown } from "./modules/shared-trade-glance.js";
+import { buildTradeAdvice } from "./modules/trade-advice.js";
+import { closeTradeAdvice, onTradeAdviceBack, openTradeAdvice, tradeAdviceOpen } from "./react/trade/Advice";
+import { BrokenShare, Calculator, TradeLoading } from "./react/trade/Calculator";
+import { tradeSearch } from "./react/trade/TradeSearch";
+import { draftAssetKey, recordTalkEdit, reduceDraft, talkDraftKey, undoTalkEdit } from "./modules/draft-reducer.ts";
+import { tradeLogView, showTradeDateGrade } from "./modules/trade-log.js";
+import { restoreRivalryComparison } from "./react/almanac/Rivalries.tsx";
+import { mountArchiveLoading, mountLeagueHistory } from "./react/almanac/LeagueHistory.tsx";
+import { tradeFairness, tradeValueExplanation } from "./modules/trade-fairness.js";
+import { sharedPackages } from "./modules/shared-trade-glance.js";
 import { readDatedValueSnapshot } from "./modules/trade-date-price.js";
 import { safeStorage } from "./modules/safe-storage.js";
 import { forgetLastLeague, readLastLeague, writeLastLeague } from "./modules/last-league.js";
@@ -22,7 +34,6 @@ import {
   simulateSeason,
   simulatePublishedPlayoffs,
   formatPoints,
-  formatOddsPct,
   ordinal,
   blendSimPrior,
   compareRosterRecord,
@@ -107,11 +118,7 @@ import {
 } from "./modules/values.js";
 import {
   playerValueTrend,
-  renderTrendSoon,
-  renderValueTierBadge,
   tierForValue,
-  renderValueTrend,
-  renderValuesFreshness,
   valuationStamp,
   valuesUpdatedStatus,
 } from "./modules/value-scale.js";
@@ -121,31 +128,18 @@ import {
   formatNumber,
   countLabel,
   clamp,
-  renderConnectGate,
   } from "./modules/html.js";
-import {
-  renderAvatar,
-  renderPositionMeter,
-  renderPowerStat,
-  } from "./modules/roster-markup.js";
-import { facePlayerId, playerIdFromAssetId, renderPlayerFace, renderPlayerLabel } from "./modules/player-face.js";
+import { facePlayerId, playerIdFromAssetId } from "./modules/player-face.js";
 import { buildTeamSuperlatives, latestStartersFor, rosterAcquisitions } from "./modules/team-superlatives.js";
 import {
   VALUE_CALC_BUCKETS,
-  addValueCalcItem,
-  clearValueCalcSides,
   emptyValueCalcState,
   isGenericPickAssetId,
   isLeaguePickAssetId,
   listGenericPicks,
-  pastPickSeasonHint,
   listValueCalcAssets,
   playerDisplayName,
-  removeValueCalcItem,
-  swapValueCalcSides,
-  valueCalcAssetMatchesQuery,
   valueCalcHasAsset,
-  wholeRoundPickHint,
   tradeRowName,
   withPlayerDirectoryNames,
 } from "./modules/value-calc.js";
@@ -158,16 +152,13 @@ import {
   tradeTalkReply,
 } from "./modules/trade-talk.js";
 import {
-  describeDraftItem,
   draftFromReview,
   draftMarketPrice,
   draftNoticeText,
   evenUpTradePick,
   draftVerdictModel,
   draftSideForAsset,
-  draftTeamSummary,
   isDraftEmpty,
-  leaguePickForGeneric,
   placeAfterConnect,
   readStoredDraft,
   restoreDraft,
@@ -176,20 +167,6 @@ import {
   useLeaguePick,
   writeStoredDraft,
 } from "./modules/trade-draft.js";
-import {
-  calcListDomId,
-  calcOptionAttrs,
-  calcSuggestionItem,
-  clearCalcSearchBox,
-  handleCalcComboboxKey,
-  keepCalcSearchFocused,
-  renderCalcSearchInput,
-  setCalcListOpen,
-  shouldArmCalcSuggestion,
-  shouldHoldCalcSearchFocus,
-  shouldResetCalcSearchOnPick,
-  syncCalcCombobox,
-} from "./modules/calc-search.js";
 import {
   applyBootFieldValue,
   bootIsPending,
@@ -200,9 +177,7 @@ import {
 import { roundPrice } from "./modules/price-units.js";
 import {
   describeUserSearchFailure,
-  renderLeaguePickerMarkup,
-  renderLeagueSearchNote,
-  renderMeSelectOptions,
+  seasonSearchSoftFailNote,
   resolveDefaultMeRoster,
   seasonSearchHardFailField,
   seasonSearchHardFailStatus,
@@ -222,7 +197,6 @@ import {
   assetIdFromRoute,
   backTarget,
   decideHistoryWrite,
-  isRankAssetId,
   matchRoute,
   pathForPlace,
   playerIdFromPathname,
@@ -242,12 +216,10 @@ import {
   oldPctToMore,
   STAR_PREMIUM_KEY,
   barLabel,
-  fewerBetterOffer,
   verdictCopy,
   verdictLineNamed,
   evenUpOptionsCopy,
 } from "./modules/verdict-copy.js";
-import { bindInfoTips, infoTipMarkup } from "./modules/info-tip.js";
 import { SHARE_MAX_SIDE, decodeTradeShare, encodeTradeShare, shareAssetIdFor, missingBoardNote, priceStamp, sameVerdict, shareMessage, sharePath, sharedVerdictLine, shareSummary, snapshotPath, stampLabel } from "./modules/trade-share.js";
 import { chooseBestLineup, positionalStarterCutoff } from "./modules/lineup.js";
 import { createPageRenderQueue, isTextEntry } from "./modules/page-render.js";
@@ -261,7 +233,6 @@ import {
   slotToRosterIdFromDraft,
 } from "./modules/draft-picks.js";
 import {
-  compareTradeSearchPicks,
   formatPickLabel,
   projectPickSlots,
   resolvePickProjection,
@@ -285,15 +256,11 @@ import {
   formatSeasonStats,
   lookupNflDraftPick,
 } from "./modules/player-notes.js";
+import { renderRankings, renderRankAssetDialog } from "./react/rankings/RankingsScreen.tsx";
 import {
   buildRankBoard,
   RANK_PAGE_SIZE,
-  rankFormatLabel,
   rankView,
-  renderPlayerConnect,
-  renderRanksBody,
-  renderRanksMarkup,
-  rankCountMessage,
   rankSearchShowsPicks,
   } from "./modules/ranks.js";
 import {
@@ -322,7 +289,7 @@ const leagueStrengthCache = { key: "", baseline: null };
 const powerBoardCache = { key: "", profiles: null, context: null };
 let teamsPaintGeneration = 0;
 
-moveLeagueControls(document.querySelector("#leagues-page-content"));
+renderLeagueRecent(document.querySelector("#leagues-page-content"));
 
 const el = {
   sleeperUsername: document.querySelector("#sleeper-username"),
@@ -363,10 +330,6 @@ const el = {
   usernameError: document.querySelector("#username-error"),
   leagueIdError: document.querySelector("#league-id-error"),
   routeTitle: document.querySelector("#route-title"),
-  heroTitle: document.querySelector("#hero-title"),
-  heroLede: document.querySelector("#hero-lede"),
-  heroEyebrow: document.querySelector("#hero-eyebrow"),
-  leagueAvatar: document.querySelector("#league-avatar"),
 };
 
 const updateStartSit = createStartSitPanel(document.querySelector("#team-start-sit"), {
@@ -434,13 +397,10 @@ let calcPricesPromise = null;
 let tradeTalkLog = [];
 // What the talk box changed, newest last, so "undo" can take it back.
 let tradeTalkUndo = [];
-const TRADE_TALK_UNDO_MAX = 10;
 const TRADE_TALK_UNDO = /^(?:undo|undo (?:that|it|this|last)|go back|take (?:that|it) back|never ?mind|nvm)$/;
 let pendingTradeTalk = "";
 // Picking a suggestion cancels the click. Swallow the follow-up so it cannot
 // land on Clear both sides after the list re-renders.
-let swallowCalcClick = false;
-let swallowCalcTimer = 0;
 let ranksSearchTimer = 0;
 let draftBasisCache = { bundles: null, format: "", basis: null };
 let rankBoardCache = { key: "", rows: [] };
@@ -487,26 +447,9 @@ el.workspace?.addEventListener("submit", (event) => {
   event.preventDefault();
   void openPlayerLeagueList(form);
 });
-document.querySelector("#espn-league-form")?.addEventListener("submit", event => {
-  event.preventDefault();
-  const input = document.querySelector("#espn-league-id");
-  const href = espnLeagueHref(input.value, true);
-  if (href) { location.assign(href); return; }
-  setFieldError(input, document.querySelector("#espn-entry-error"), "Enter an ESPN football league ID or paste a fantasy.espn.com football league link.");
-  input.focus();
-});
 el.leagueLoadForm?.addEventListener("submit", requestLoadLeague);
 el.loadLeagueBtn?.addEventListener("pointerdown", handleLoadLeaguePointerDown);
 el.loadLeagueBtn?.addEventListener("click", requestLoadLeague);
-el.leagueId?.addEventListener("focus", (event) => {
-  if (!event.currentTarget.value) return;
-  event.currentTarget.select();
-});
-el.leagueId?.addEventListener("mouseup", (event) => {
-  if (!event.currentTarget.value) return;
-  event.preventDefault();
-  event.currentTarget.select();
-});
 el.leagueId?.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     event.preventDefault();
@@ -550,13 +493,10 @@ document.addEventListener("input", (event) => {
   syncUsernameFields(event.target);
 }, true);
 el.leagueId?.addEventListener("input", () => setFieldError(el.leagueId, el.leagueIdError, ""));
-el.workspace?.addEventListener("click", swallowArmedCalcClick, true);
 el.workspace?.addEventListener("click", handleWorkspaceClick);
 el.workspace?.addEventListener("keydown", handleWorkspaceKeydown);
-el.workspace?.addEventListener("focusin", handleCalcSearchFocus);
 el.workspace?.addEventListener("pointerdown", handleWorkspacePointerDown);
 el.workspace?.addEventListener("change", handleWorkspaceChange);
-el.workspace?.addEventListener("input", handleWorkspaceInput);
 el.workspace?.addEventListener("focusout", () => {
   // Focus lands after focusout; a tap on another field keeps the render held.
   setTimeout(() => pageRenderQueue.release(), 0);
@@ -596,7 +536,7 @@ function leagueOfferPanel() {
   const status = !mine ? "Choose your team above to find offers."
     : !pricesReady() ? (valuesLoadFailed ? "Player prices unavailable." : "Loading player prices…")
     : !players.length ? "No priced players on this roster." : "";
-  return renderLeagueOffers({ players, selected, offers, totalTeams: state.normalizedRosters.length, status });
+  return createElement(LeagueOffers, { players, selected, offers, totalTeams: state.normalizedRosters.length, status });
 }
 
 document.addEventListener("change", event => {
@@ -706,7 +646,6 @@ if (bootRoute?.badLeague) {
   setRoom(place.page, place.room);
   setActivePage(place.page, { history: "silent" });
 }
-bindInfoTips(document);
 // In-page links (#some-id): scroll to the
 // target and open it when it is a <details>, without a history entry.
 document.addEventListener("click", (event) => {
@@ -1028,7 +967,7 @@ function openRequestedArchiveChapter() {
     const address = new URL(window.location.href);
     address.hash = requested.id;
     address.searchParams.delete("matchup");
-    if (requested.id === "archive-rivalries" && restoreRivalryComparison(target, leagueArchive.snapshot, requested.matchup)) {
+    if (requested.id === "archive-rivalries" && restoreRivalryComparison(target, requested.leagueId, requested.matchup)) {
       address.searchParams.set("matchup", requested.matchup);
     }
     window.history.replaceState(window.history.state, "", address.href);
@@ -1115,21 +1054,8 @@ function tradeLogContext(archive, season) {
   };
 }
 
-function replaceTradeLog(host, html) {
-  const expanded = Array.from(host.querySelectorAll(".trade-log-card > details[open]"),
-    node => node.parentElement.id);
-  const active = document.activeElement;
-  const focusedSummary = active?.matches(".trade-log-card > details > summary")
-    ? active.closest(".trade-log-card").id : "";
-  const focusedControl = active?.id && host.contains(active) ? active.id : "";
-  host.innerHTML = html;
-  for (const id of expanded) {
-    const details = document.getElementById(id)?.querySelector("details");
-    if (details) details.open = true;
-  }
-  const focus = focusedSummary ? document.getElementById(focusedSummary)?.querySelector("summary")
-    : focusedControl ? document.getElementById(focusedControl) : null;
-  if (focus && host.contains(focus)) focus.focus({ preventScroll: true });
+function paintTradeLog(host, context) {
+  renderInto(host, createElement(TradeLog, { key: state.leagueId, view: tradeLogView(context) }));
 }
 
 function renderLeagueTradePage() {
@@ -1142,33 +1068,28 @@ function renderLeagueTradePage() {
   if (!archiveCovers(archive, scope, state.leagueId)) {
     const message = archiveErrorMessage || archiveProgressMessage || "Loading league trades…";
     if (archive?.leagueId === String(state.leagueId)) {
-      replaceTradeLog(host, renderTradeLog({ ...tradeLogContext(archive, season), loadingMessage: message }));
+      paintTradeLog(host, { ...tradeLogContext(archive, season), loadingMessage: message });
     } else {
-      host.innerHTML = `<p><a class="league-back" href="/l/${encodeURIComponent(state.leagueId)}">← League</a></p>
-        <p role="status">${escapeHtml(message)}</p>`;
+      renderInto(host, createElement(Fragment, null, createElement(LeagueBack, { leagueId: state.leagueId }),
+        createElement("p", { role: "status" }, message)));
     }
     return;
   }
   if (season !== "all" && !archive.seasons.some(entry => String(entry.season) === season)) {
-    host.innerHTML = `<p role="status">Season ${escapeHtml(season)} is outside this league’s available Sleeper history.</p>
-      <button type="button" data-current-trade-season>Show this season</button>`;
+    renderInto(host, createElement(Fragment, null,
+      createElement("p", { role: "status" }, `Season ${season} is outside this league’s available Sleeper history.`),
+      createElement("button", { type: "button", "data-current-trade-season": "" }, "Show this season")));
     return;
   }
   const ctx = tradeLogContext(archive, season);
-  replaceTradeLog(host, renderTradeLog(ctx));
+  paintTradeLog(host, ctx);
   const requested = tradeHistoryLocation;
   if (!requested?.transaction || requested.focused || requested.leagueId !== String(state.leagueId)) return;
   requestAnimationFrame(() => {
     if (requested !== tradeHistoryLocation || requested.focused || getRoom() !== "trades" || state.activePage !== "league") return;
     requested.focused = true;
     const target = document.getElementById(`trade-${requested.transaction}`);
-    if (!target) {
-      const status = document.createElement("p");
-      status.setAttribute("role", "status");
-      status.textContent = "This trade was not found in the available season history.";
-      host.prepend(status);
-      return;
-    }
+    if (!target) return;
     const details = target.querySelector("details");
     if (details) details.open = true;
     claimRouteFocus();
@@ -1181,8 +1102,8 @@ function redrawLeagueTradeRows() {
   const archive = leagueArchive.snapshot;
   const season = selectedTradeSeason();
   if (!archiveCovers(archive, `trades:${season}`, state.leagueId)) return;
-  const host = document.querySelector("#league-trade-results");
-  if (host) replaceTradeLog(host, renderTradeLogRows(tradeLogContext(archive, season)));
+  const host = document.querySelector("#league-trades-content");
+  if (host) paintTradeLog(host, tradeLogContext(archive, season));
 }
 
 function setTradeHistorySelection(season) {
@@ -1207,7 +1128,7 @@ document.addEventListener("click", event => {
     return;
   }
   const grade = event.target.closest?.("[data-trade-date]");
-  if (grade) void showTradeDateGrade(grade, leagueArchive.snapshot);
+  if (grade) void showTradeDateGrade(grade, leagueArchive.snapshot, redrawLeagueTradeRows);
 });
 document.addEventListener("input", (event) => {
   if (event.target?.id !== "league-trade-search") return;
@@ -1217,16 +1138,6 @@ document.addEventListener("input", (event) => {
   redrawLeagueTradeRows(); // Keep the search input mounted and focused.
 });
 document.addEventListener("change", (event) => {
-  if (event.target?.matches("[data-rivalry-side]")) {
-    const matchup = updateRivalryComparison(event.target, leagueArchive.snapshot);
-    if (matchup) {
-      const address = new URL(window.location.href);
-      address.hash = "archive-rivalries";
-      address.searchParams.set("matchup", matchup);
-      window.history.replaceState(window.history.state, "", address.href);
-    }
-    return;
-  }
   if (event.target?.id === "history-jump") {
     const target = document.getElementById(event.target.value);
     if (!target) return;
@@ -1275,30 +1186,24 @@ function renderActivePage() {
   // is visible. Room data and archive requests need the loaded league.
   if (page === "league" && !state.league && leagueLoader.busy()) return;
   if (livePoller && !(page === "league" && room === "standings")) stopLivePolling();
-  if (page === "leagues") { moveLeagueControls(document.querySelector("#leagues-page-content")); return; }
+  if (page === "leagues") { renderLeagueRecent(document.querySelector("#leagues-page-content")); return; }
   if (page === "league" && room === "hub") {
     const archive = leagueArchive.snapshot;
     const host = document.querySelector("#league-hub-content");
     const heading = document.getElementById("league-hub-heading");
     if (heading) heading.textContent = state.league?.name || "My Leagues";
-    const markup = renderLeagueHub({ league: state.league, leagueId: state.leagueId,
+    const myRosterId = connectedRosterId();
+    const summary = leagueHubSummary({
+      league: state.league, leagueId: state.leagueId, myRosterId, weekly: weeklyLeagueActive(),
       seasons: archive?.leagueId === state.leagueId ? archive.seasons : state.leagueHistory,
-      myTeam: hubTeamName(), weekly: weeklyLeagueActive(),
-      myRosterId: connectedRosterId(),
-      caveat: marketCaveat(state.league),
-      teams: matchedSleeperRosterId() ? [] : leagueTeamChoices(),
       model: getSeasonModel(), transactions: state.transactions, tradesLoaded: state.transactionsLoaded,
-      loading: !(archive?.leagueId === state.leagueId || state.leagueHistory.length),
-      savedNote: savedLeagueNote(),
-      offers: leagueOfferPanel(),
     });
-    if (host && host.leagueMarkup !== markup) {
-      const focused = host.contains(document.activeElement) ? document.activeElement : null;
-      host.innerHTML = markup;
-      host.leagueMarkup = markup;
-      if (focused?.id) document.getElementById(focused.id)?.focus({ preventScroll: true });
-      else if (focused?.matches("a")) [...host.querySelectorAll("a")].find(link => link.href === focused.href)?.focus({ preventScroll: true });
-    }
+    if (host) renderInto(host, createElement(LeagueHub, {
+      league: state.league, leagueId: state.leagueId, summary, myTeam: hubTeamName(), myRosterId,
+      teams: matchedSleeperRosterId() ? [] : leagueTeamChoices(), caveat: marketCaveat(state.league),
+      savedNote: savedLeagueNote(), loading: !(archive?.leagueId === state.leagueId || state.leagueHistory.length),
+      offers: leagueOfferPanel(),
+    }));
     return;
   }
   if (page === "league" && room === "standings") {
@@ -1308,12 +1213,11 @@ function renderActivePage() {
       const sim = model ? getSimulation(model) : null;
       const savedAt = state.seasonSavedAt || state.leagueSavedAt;
       const live = model?.currentWeekEntry?.isLive && !savedAt;
-      host.innerHTML = `<p><a class="league-back" href="/l/${encodeURIComponent(state.leagueId)}">← League</a></p>
-        <h2>${escapeHtml(state.leagueName || "League")}</h2>
-        <p class="muted small">${state.league?.status === "pre_draft" ? "This league hasn't drafted yet." : `${live ? `Live · Week ${model.currentWeek}` : `Week ${model?.currentWeek || "—"}`}`}</p>
-        ${savedAt ? `<p class="league-saved-note" role="status">${escapeHtml(savedLeagueNote(savedAt))}</p>` : ""}
-        ${model ? `${renderMyPlayoffStanding(model, sim)}${renderStandingsPanel(model, sim)}${renderPlayoffOddsPanel(model, sim)}`
-          : '<p role="status">Standings are loading from Sleeper…</p>'}`;
+      renderInto(host, createElement(StandingsPage, {
+        leagueId: state.leagueId, name: state.leagueName || "League", savedNote: savedAt ? savedLeagueNote(savedAt) : "",
+        status: state.league?.status === "pre_draft" ? "This league hasn't drafted yet." : `${live ? "Live · " : ""}Week ${model?.currentWeek || "—"}`,
+        standings: model && standingsProps(model, sim, true),
+      }));
     }
     startStandingsPolling();
     return;
@@ -1327,26 +1231,22 @@ function renderActivePage() {
     }
     const host = document.querySelector("#league-history-content");
     const archive = leagueArchive.snapshot;
-    const previousEdition = host?.querySelector("[data-archive-league]");
-    const openChapters = new Set();
-    if (previousEdition?.dataset.archiveLeague === String(state.leagueId)) {
-      previousEdition.querySelectorAll(".almanac-chapter[open]").forEach(chapter => openChapters.add(chapter.id));
-      if (previousEdition.querySelector(".almanac-more-stories[open]")) openChapters.add("more-stories");
-      if (previousEdition.querySelector(".almanac-coverage[open]")) openChapters.add("coverage");
+    if (!host) return;
+    if (archiveCovers(archive, "all", state.leagueId)) {
+      mountLeagueHistory(host, {
+        archive,
+        valueNames: state.valueBundles?.names || state.valueNameMap || {},
+        values: state.valueBundles?.sf?.values || state.values || {},
+        players: state.players || {},
+        peaks: state.valuePeaks || null,
+        showLineup: showLineupAwards,
+        savedNote: savedLeagueNote(),
+        caveat: marketCaveat(state.league),
+      });
+      openRequestedArchiveChapter();
+    } else {
+      mountArchiveLoading(host, { leagueId: state.leagueId, leagueName: state.league?.name, progress: archiveProgressMessage, error: archiveErrorMessage, champion: recentChampion(state.leagueHistory) });
     }
-    if (host) host.innerHTML = archiveCovers(archive, "all", state.leagueId)
-      ? renderLeagueHistory(archive, {
-          valueNames: state.valueBundles?.names || state.valueNameMap || {},
-          values: state.valueBundles?.sf?.values || state.values || {},
-          players: state.players || {},
-          peaks: state.valuePeaks || null,
-          showLineup: showLineupAwards,
-          openChapters,
-          savedNote: savedLeagueNote(),
-          caveat: marketCaveat(state.league),
-        })
-      : renderArchiveLoading({ leagueId: state.leagueId, leagueName: state.league?.name, progress: archiveProgressMessage, error: archiveErrorMessage, champion: recentChampion(state.leagueHistory) });
-    if (archiveCovers(archive, "all", state.leagueId)) openRequestedArchiveChapter();
     return;
   }
   if (page === "league" && room !== "team") return;
@@ -1453,11 +1353,47 @@ function leagueLoadBlocksPlayer() {
   return Boolean(state.ranks?.selectedId);
 }
 
+const RANK_WATCH_PREFIX = "dt:rank-watch:v1:";
+const rankStorage = safeStorage("localStorage");
+const rankWatchlist = new Set();
+try {
+  for (let i = 0; i < (rankStorage?.length || 0); i++) {
+    const key = rankStorage.key(i);
+    if (key?.startsWith(RANK_WATCH_PREFIX)) rankWatchlist.add(key.slice(RANK_WATCH_PREFIX.length));
+  }
+} catch { /* The watchlist still works in memory when storage is blocked. */ }
+
+window.addEventListener("storage", event => {
+  if (event.storageArea !== rankStorage) return;
+  if (event.key === null) rankWatchlist.clear();
+  else if (event.key.startsWith(RANK_WATCH_PREFIX)) {
+    const id = event.key.slice(RANK_WATCH_PREFIX.length);
+    if (event.newValue === null) rankWatchlist.delete(id);
+    else rankWatchlist.add(id);
+  } else return;
+  renderRankSurfaces();
+});
+
+function toggleRankWatchlist(id) {
+  const remove = rankWatchlist.has(id);
+  if (remove) rankWatchlist.delete(id);
+  else rankWatchlist.add(id);
+  // Independent keys let two open tabs save different assets concurrently.
+  try {
+    if (remove) rankStorage?.removeItem(RANK_WATCH_PREFIX + id);
+    else rankStorage?.setItem(RANK_WATCH_PREFIX + id, "1");
+  } catch { /* Keep this visit's changes when storage is full or blocked. */ }
+  renderRankSurfaces();
+}
+
 function activeRankPosition() {
+  if (state.ranks.showWatchlist) return "WATCHLIST";
   return state.ranks.showPicks ? "PICK" : state.ranks.playerPosition;
 }
 
 function setRankPosition(position) {
+  state.ranks.showWatchlist = position === "WATCHLIST";
+  if (state.ranks.showWatchlist) return;
   state.ranks.showPicks = position === "PICK";
   if (!state.ranks.showPicks) state.ranks.playerPosition = position;
 }
@@ -1468,6 +1404,7 @@ function rankViewModel() {
   }
   const view = rankView({
     rows: cachedRankRows(),
+    watchlist: rankWatchlist,
     priceModel: state.valueBundles?.meta?.price,
     query: state.ranks?.query || "",
     position: activeRankPosition(),
@@ -1483,6 +1420,7 @@ function rankViewModel() {
     updated: valuesFreshness(),
   });
   if (view.card?.kind === "player") {
+    view.comparisonPlayers = cachedRankRows().filter(row => row.kind === "player");
     const { playerId, raw } = view.card;
     const directoryEntry = slimDirectory?.[playerId];
     if (directoryEntry) {
@@ -1496,77 +1434,69 @@ function rankViewModel() {
   return view;
 }
 
-function paintRankToolbar(toolbar, view, typing) {
-  if (!toolbar) return;
-  toolbar.querySelectorAll("[data-action='rank-pos']").forEach((button) => {
-    const on = button.hasAttribute("data-player-tab") ? view.position !== "PICK" : button.dataset.pos === view.position;
-    button.classList.toggle("active", on);
-    button.setAttribute("aria-pressed", String(on));
-  });
-  const positions = toolbar.querySelector(".ranks-filters");
-  if (positions) positions.hidden = view.position === "PICK";
-  const sort = toolbar.querySelector('[data-change="ranks-sort"]');
-  if (sort) {
-    sort.value = view.sort;
-    sort.closest("label").hidden = view.position === "PICK";
-  }
-  const optionsLabel = toolbar.querySelector(".rank-options summary");
-  if (optionsLabel) optionsLabel.textContent = view.position === "PICK" ? "Value scale" : "Filters & sort";
-  const note = toolbar.querySelector(".ranks-note");
-  if (note) note.textContent = view.note;
-  const input = toolbar.querySelector("[data-ranks-query]");
-  if (input && !typing) input.value = view.query;
-  // Announce only when the search or the chip changed, not on every paint
-  // (load, sort, Show more).
-  const status = toolbar.querySelector("[data-ranks-count]");
-  const key = `${view.position}|${String(view.query || "").trim().toLowerCase()}`;
-  if (status && !view.loading && key !== rankCountKey) {
-    if (rankCountKey !== null) status.textContent = rankCountMessage(view);
-    rankCountKey = key;
-  }
+function updateRankQuery(query) {
+  state.ranks.query = query;
+  state.ranks.shown = RANK_PAGE_SIZE;
+  clearTimeout(ranksSearchTimer);
+  ranksSearchTimer = setTimeout(() => {
+    if (!state.ranks.showWatchlist) state.ranks.showPicks = rankSearchShowsPicks(cachedRankRows(), state.ranks.query, state.ranks.showPicks);
+    renderRankSurfaces();
+    updateUrlState({ mode: "replace" });
+  }, 180);
 }
-let rankCountKey = null;
+
+function updateRankSort(sort) {
+  state.ranks.sort = sort;
+  state.ranks.shown = RANK_PAGE_SIZE;
+  renderRankSurfaces();
+}
 
 function renderRankHost(host) {
   if (!host) return;
   const view = rankViewModel();
-  const stamp = host.closest("#ranks-section")?.querySelector("[data-rank-date]");
-  if (stamp) {
-    const status = view.updated;
-    const date = status?.iso && new Date(status.iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-    stamp.textContent = date ? `Values as of ${date}${status.stale ? " · " + status.label : ""}` : "";
-    stamp.title = status?.absolute || "";
-  }
-  const surface = view.loading ? "[data-ranks-loading]" : "[data-ranks-body]";
-  if (view.failed || !host.querySelector(surface)) {
-    host.innerHTML = renderRanksMarkup(view);
-  }
-
-  const toolbar = host.querySelector("[data-ranks-toolbar]");
-  const typing = Boolean(
-    toolbar
-    && document.activeElement?.matches?.("[data-input='ranks-search']")
-    && toolbar.contains(document.activeElement)
-  );
-  if (!view.loading) paintRankToolbar(toolbar, view, typing);
-  const body = host.querySelector("[data-ranks-body]");
-  if (body && !view.loading) {
-    const current = body.querySelector("[data-profile-id]");
-    const samePlayer = current && current.dataset.profileId === view.card?.assetId;
-    const openSections = samePlayer
-      ? [...current.querySelectorAll("details[open][data-player-section]")].map(section => section.dataset.playerSection)
-      : [];
-    const focusedSection = samePlayer && document.activeElement?.matches("summary")
-      ? document.activeElement.closest("[data-player-section]")?.dataset.playerSection : "";
-    body.innerHTML = renderRanksBody(view);
-    if (openSections.length || focusedSection) {
-      for (const section of body.querySelectorAll("[data-player-section]")) {
-        section.open = openSections.includes(section.dataset.playerSection);
-        if (section.dataset.playerSection === focusedSection) section.querySelector("summary")?.focus({ preventScroll: true });
-      }
-    }
-  }
-  syncPlayerConnectSlot(host, view);
+  renderRankings(host, {
+    view,
+    actions: {
+      search: updateRankQuery,
+      sort: updateRankSort,
+      toggleWatch: (id, keyboard) => {
+        const index = keyboard && state.ranks.showWatchlist
+          ? [...host.querySelectorAll(".rank-watch")].indexOf(document.activeElement) : -1;
+        toggleRankWatchlist(id);
+        if (index >= 0) {
+          const buttons = host.querySelectorAll(".rank-watch");
+          const target = buttons[Math.min(index, buttons.length - 1)] || host.querySelector("[data-watchlist-tab]");
+          target?.focus({ preventScroll: true });
+        }
+      },
+      position: (next = state.ranks.playerPosition) => {
+        clearTimeout(ranksSearchTimer);
+        if (next === "WATCHLIST" && !state.ranks.showWatchlist) state.ranks.query = "";
+        if (next !== activeRankPosition()) state.ranks.shown = RANK_PAGE_SIZE;
+        setRankPosition(next);
+        renderRankSurfaces();
+        updateUrlState({ mode: "replace" });
+      },
+      page: (shown, keyboard) => {
+        state.ranks.shown = Math.max(RANK_PAGE_SIZE, shown);
+        renderRankSurfaces();
+        if (keyboard) host.querySelector(".rank-name-link")?.focus({ preventScroll: true });
+        if (host.getBoundingClientRect().top < 0) host.scrollIntoView({ block: "start" });
+      },
+      openPlayer: (id, link) => {
+        routeFocus.remember(link);
+        openPlayerPage(id);
+      },
+      openTradeDialog: openRankAssetDialog,
+      startComparisonTrade,
+      returnToRankings: () => {
+        const depth = history.state?.rankingsDepth;
+        if (Number.isInteger(depth) && depth > 0) history.go(-depth);
+        else openPlayerBoard({ history: "push" });
+      },
+      sharePlayer: sharePlayerPage,
+    },
+  });
   if (view.card?.kind === "player" && view.card?.name) {
     canonicalizePlayerUrl(view.card.playerId || view.card.assetId, view.card.name);
     syncDocumentMeta();
@@ -2192,6 +2122,9 @@ function updateUrlStateInner({ mode = "replace", force = false } = {}) {
   const write = (force || boardFlip) && mode === "push" && pathChanged ? "push" : placeWrite;
   const pushed = write === "push" ? true : (write === "replace" && sameHistoryPlace(history.state || {}, snapshot) && Boolean(history.state?.pushed));
   const entry = { ...snapshot, pushed, idx: routeFocus.index() + (write === "push" ? 1 : 0) };
+  // Applying a recommendation updates this URL while its modal entry is active.
+  // Keep Back and Escape returning to the underlying (now revised) draft.
+  if (write === "replace" && history.state?.tradeAdvice && tradeAdviceOpen()) entry.tradeAdvice = true;
   // The Rankings link returns directly to the board, even after several
   // Similar values links. A cold profile has no board entry to return to.
   if (snapshot.playerId) {
@@ -2425,8 +2358,8 @@ function applyTradeRoute(route) {
   }
   let draft = emptyValueCalcState();
   const nameOf = (id) => state.valueNameMap?.[id] || id;
-  for (const id of route?.give || []) draft = addValueCalcItem(draft, "left", { assetId: id, name: nameOf(id) });
-  for (const id of route?.get || []) draft = addValueCalcItem(draft, "right", { assetId: id, name: nameOf(id) });
+  for (const id of route?.give || []) draft = reduceDraft(draft, { type: "add", side: "left", asset: { assetId: id, name: nameOf(id) } });
+  for (const id of route?.get || []) draft = reduceDraft(draft, { type: "add", side: "right", asset: { assetId: id, name: nameOf(id) } });
   if (!isDraftEmpty(draft) && !isDraftEmpty(state.valueCalc) && draftAssetKey(draft) !== draftAssetKey(state.valueCalc)) {
     setDraftReplaced({ draft: state.valueCalc, note: "Opened linked trade." });
   }
@@ -2603,14 +2536,6 @@ function openPlayerPage(assetId) {
   if (!sameProfile) revealOpenedPlayerTrend();
 }
 
-function playerLinkHtml(asset) {
-  const id = String(asset?.assetId || "");
-  const name = escapeHtml(asset?.name || "");
-  if (!/^player:\d+$/.test(id)) return name;
-  return `<button type="button" class="link-btn player-link" data-action="open-player" data-asset-id="${escapeHtml(id)}">${name}</button>`;
-}
-
-
 function relabelDraftNames() {
   const map = state.valueNameMap || {};
   const draft = state.valueCalc;
@@ -2741,27 +2666,11 @@ function renderSessionSnapshot() {
 }
 
 
-function brandMarkAvatarHtml() {
-  return `<img class="league-mark" src="./brand/mark.svg" width="148" height="132" alt="" decoding="async" />`;
-}
-
 function renderLeagueHero() {
-  if (!el.heroTitle) return;
-  const summary = document.getElementById("league-season-summary");
-  if (summary) summary.textContent = state.leagueSwitching ? "Loading league…" : "Season details";
-
-  if (state.leagueSwitching) {
-    el.heroEyebrow.textContent = "Sleeper";
-    el.heroTitle.textContent = "Loading league…";
-    el.heroLede.textContent = "";
-    if (el.leagueAvatar) el.leagueAvatar.innerHTML = brandMarkAvatarHtml();
-    return;
-  }
-  if (!state.leagueId || !state.league) {
-    el.heroEyebrow.textContent = "Sleeper dynasty league";
-    el.heroTitle.textContent = "Your Sleeper league";
-    el.heroLede.textContent = "";
-    if (el.leagueAvatar) el.leagueAvatar.innerHTML = brandMarkAvatarHtml();
+  const host = document.getElementById("workspace-header");
+  if (!host) return;
+  if (state.leagueSwitching || !state.leagueId || !state.league) {
+    paintLeagueHero(host, { loading: state.leagueSwitching });
     return;
   }
   const league = state.league;
@@ -2769,8 +2678,7 @@ function renderLeagueHero() {
   const format = describeLeagueFormat(league);
   const seasonLabel = `${league.season} season`;
   const trophy = String(league?.metadata?.trophy_winner_banner_text || "").trim();
-  el.heroEyebrow.textContent = `${seasonLabel} · ${state.normalizedRosters.length} teams · ${model?.playoffTeams || league?.settings?.playoff_teams || "?"} make playoffs`;
-  el.heroTitle.textContent = state.leagueName;
+  const eyebrow = `${seasonLabel} · ${state.normalizedRosters.length} teams · ${model?.playoffTeams || league?.settings?.playoff_teams || "?"} make playoffs`;
   const status = model?.seasonComplete
     ? "Season complete."
     : !state.seasonLoaded
@@ -2782,13 +2690,12 @@ function renderLeagueHero() {
           : model
             ? `Next: Week ${model.currentWeek}. ${countLabel(model.remainingGames.length, "regular-season game")} left. Playoffs start Week ${model.playoffStart}.`
             : "Matchups are syncing.";
-  el.heroLede.innerHTML = `${escapeHtml(`${format}. ${status}${trophy ? ` Reigning champion: "${trophy}".` : ""}`)}`;
-  if (el.leagueAvatar) {
-    const leagueAvatarSrc = sleeperAvatarUrl(league.avatar);
-    el.leagueAvatar.innerHTML = leagueAvatarSrc
-      ? `<img src="${escapeHtml(leagueAvatarSrc)}" alt="${escapeHtml(state.leagueName || "League")} logo" loading="lazy" />`
-      : brandMarkAvatarHtml();
-  }
+  paintLeagueHero(host, {
+    eyebrow,
+    title: state.leagueName,
+    avatar: sleeperAvatarUrl(league.avatar),
+    description: `${format}. ${status}${trophy ? ` Reigning champion: "${trophy}".` : ""}`,
+  });
   syncLeagueFormatCopy();
 }
 
@@ -2823,7 +2730,7 @@ function collapseLeaguePicker() {
   [el.leaguePicker, el.landingLeaguePicker].forEach((host) => {
     if (!host) return;
     host.classList.add("hidden");
-    host.replaceChildren();
+    renderInto(host, null);
   });
 }
 
@@ -2896,24 +2803,6 @@ function requestFindLeagues(event) {
   return searchUserLeagues(classified.username);
 }
 
-function syncPlayerConnectSlot(host, view) {
-  const anchor = host?.closest?.("#ranks-section, #public-ranks") || host;
-  if (!anchor) return;
-  let slot = anchor.querySelector(":scope > [data-player-connect-slot]");
-  if (!slot) {
-    slot = document.createElement("div");
-    slot.setAttribute("data-player-connect-slot", "");
-    anchor.append(slot);
-  }
-  const want = Boolean(view?.card && !view.leagueOpen && !view.loading);
-  if (!want) {
-    if (slot.childElementCount) slot.replaceChildren();
-    return;
-  }
-  if (slot.querySelector("[data-player-connect]")) return;
-  slot.innerHTML = renderPlayerConnect();
-}
-
 async function openPlayerLeagueList(form) {
   const input = form.querySelector("input");
   const name = String(input?.value || "").trim();
@@ -2925,8 +2814,12 @@ async function openPlayerLeagueList(form) {
   await requestFindLeagues();
   const host = form.closest("[data-player-connect-slot]")?.querySelector("[data-player-league-list]");
   if (!host || !el.leaguePicker) return;
-  host.innerHTML = el.leaguePicker.innerHTML;
-  if (!host.childElementCount) host.textContent = el.leagueStatusText?.textContent || "";
+  const leagues = el.leaguePicker.childElementCount ? state.userLeagues || [] : [];
+  const note = seasonSearchSoftFailNote(missedLeagueSeasons);
+  const season = String(state.nflState?.league_season || state.nflState?.season || new Date().getFullYear());
+  renderInto(host, leagues.length || note
+    ? createElement(LeaguePicker, { leagues, season, selectedId: state.leagueId, note })
+    : el.usernameError?.textContent || el.leagueStatusText?.textContent || "");
   host.hidden = !host.textContent.trim();
   host.classList.toggle("hidden", host.hidden);
 }
@@ -2974,8 +2867,8 @@ async function runUserLeagueSearch(username) {
       setUsernameError(seasonSearchHardFailField(season));
       setStatus(seasonSearchHardFailStatus(season), { error: true, retry: true });
     } else if (state.userLeagues.length === 0) {
-      setStatus(`Found ${user.display_name || username}, but no NFL leagues for ${season}/${Number(season) - 1}.`, { error: true });
-      setUsernameError(`No NFL leagues for ${season}/${Number(season) - 1}.`);
+      setUsernameError("");
+      setStatus(`Found ${user.display_name || username}, but no NFL leagues for ${season}/${Number(season) - 1}.`);
     } else {
       setUsernameError("");
       setStatus(`${countLabel(state.userLeagues.length, "league")} for ${user.display_name || username}.`);
@@ -2984,8 +2877,8 @@ async function runUserLeagueSearch(username) {
   } catch (err) {
     renderLeaguePicker([]);
     const failure = describeUserSearchFailure(err, username);
-    setUsernameError(failure.message);
-    setStatus(failure.message, { error: true, retry: failure.retry });
+    setUsernameError(failure.retry ? "" : failure.message);
+    setStatus(failure.retry ? failure.message : "", { error: failure.retry, retry: failure.retry });
     if (failure.retry) userSearchRecovery.fail({ leagueId: username, token });
   } finally {
     stopFindLeaguesUi();
@@ -2993,14 +2886,13 @@ async function runUserLeagueSearch(username) {
 }
 
 function renderLeaguePicker(leagues, season) {
-  const hosts = [...new Set([el.leaguePicker, el.landingLeaguePicker].filter(Boolean))];
-  if (!hosts.length) return;
-  const list = leagues?.length ? renderLeaguePickerMarkup(leagues, season, state.leagueId) : "";
-  const html = `${list}${renderLeagueSearchNote(missedLeagueSeasons)}`;
-  hosts.forEach((host) => {
-    host.classList.toggle("hidden", !html.trim());
-    host.innerHTML = html;
-  });
+  const note = seasonSearchSoftFailNote(missedLeagueSeasons);
+  const view = createElement(LeaguePicker, { leagues: leagues || [], season, selectedId: state.leagueId, note });
+  for (const host of [el.leaguePicker, el.landingLeaguePicker]) {
+    if (!host) continue;
+    host.classList.toggle("hidden", !leagues?.length && !note);
+    renderInto(host, view);
+  }
 }
 
 function startFindLeaguesUi() {
@@ -3205,7 +3097,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
       state.rooms = { ...DEFAULT_ROOMS };
       state.meRosterId = null;
       state.mePickedByUser = false;
-      if (el.meSelect) el.meSelect.innerHTML = "";
+      if (el.meSelect) renderInto(el.meSelect, null);
       state.homeWeek = null;
       state.awardsWeek = null;
     }
@@ -4106,10 +3998,8 @@ function hydrateManagerSelector({ syncUrl = true } = {}) {
   });
   const restoredMine = chosen && state.pendingMeRosterId != null && String(chosen.rosterId) === String(state.pendingMeRosterId);
   state.pendingMeRosterId = null;
-  el.meSelect.innerHTML = renderMeSelectOptions(
-    state.normalizedRosters,
-    chosen?.rosterId,
-  );
+  renderInto(el.meSelect, createElement(ManagerOptions, { rosters: state.normalizedRosters, selected: chosen?.rosterId }));
+  el.meSelect.value = chosen ? String(chosen.rosterId) : "";
   if (chosen) {
     state.meRosterId = chosen.rosterId;
     if (restoredMine) state.mePickedByUser = true;
@@ -4206,10 +4096,6 @@ function pricesReady() {
   return Boolean(state.values && Object.keys(state.values).length > 0);
 }
 
-function renderMetadataPlaceholder() {
-  return `<span class="meta-pending" aria-hidden="true">…</span>`;
-}
-
 function retryPlayerMetadata(event) {
   event?.preventDefault?.();
   if (!state.leagueId || !state.playerMetadataFailed) return;
@@ -4261,51 +4147,13 @@ function renderRosterDirectory(roster) {
   });
   const loadingPlayers = namingGap && !state.playerMetadataFailed;
   const failedPlayers = state.playerMetadataFailed && players.some((asset) => assetMetadataGap(asset).name);
-  const failedNote = failedPlayers
-    ? `<p class="muted small roster-names-note">Player names unavailable. Values are available. <button type="button" class="ghost-btn roster-names-retry" data-action="retry-player-metadata">Retry</button></p>`
-    : "";
-  const loadingLabel = loadingPlayers ? `<span class="sr-only">Loading player</span>` : "";
-  const failedLabel = failedPlayers ? `<span class="sr-only">Player details unavailable</span>` : "";
-  const rowClass = loadingPlayers ? "sheet-row directory-row loading-row" : "sheet-row directory-row";
-  writeRosterSheet(`
-    ${failedNote}
-    <div class="sheet-grid">
-      <section class="sheet-column"${loadingPlayers ? ` aria-busy="true"` : ""}>
-        <h3 class="sheet-heading">Roster</h3>
-        ${loadingLabel}
-        ${failedLabel}
-        ${players.map((asset) => {
-          const gap = assetMetadataGap(asset);
-          const name = gap.name
-            ? (failedPlayers ? "Details unavailable" : renderMetadataPlaceholder())
-            : escapeHtml(asset.name || "…");
-          const position = gap.position
-            ? (failedPlayers ? "" : renderMetadataPlaceholder())
-            : escapeHtml(formatPlayerPositionLabel(asset));
-          const team = gap.team
-            ? (failedPlayers ? "" : renderMetadataPlaceholder())
-            : escapeHtml(String(asset.raw?.team || ""));
-          const meta = failedPlayers
-            ? [position, team].filter(Boolean).join(" · ")
-            : `${position}${team ? ` · ${team}` : ""}`;
-          return `
-            <div class="${rowClass}">
-              <div class="sheet-player">
-                ${renderPlayerFace(facePlayerId(asset), gap.name ? "" : asset.name)}
-                <strong>${name}</strong>
-                ${meta ? `<span>${meta}</span>` : ""}
-              </div>
-              <span class="sheet-value mono">${renderAssetValuePlain(asset, values)}</span>
-            </div>
-          `;
-        }).join("") || `<p class="muted small">No players on this roster.</p>`}
-        ${showPicks ? `
-          <h3 class="sheet-heading">Draft picks</h3>
-          ${picks.map((asset) => renderPickVaultRow(asset, values)).join("") || `<p class="muted small">No draft picks owned.</p>`}
-        ` : ""}
-      </section>
-    </div>
-  `);
+  renderInto(el.rosterSheet, createElement(RosterDirectory, {
+    loading: loadingPlayers, failed: failedPlayers, picks: showPicks ? picks.map(asset => pickRow(asset, values)) : null,
+    players: players.map(asset => ({
+      id: facePlayerId(asset), gap: assetMetadataGap(asset), name: asset.name || "…",
+      position: formatPlayerPositionLabel(asset), team: asset.raw?.team || "", value: renderAssetValuePlain(asset, values),
+    })),
+  }));
 }
 
 function weeklyLeagueActive() {
@@ -4321,36 +4169,26 @@ function myTeamPageRoster() {
 }
 
 function renderPowerDashboard() {
-  if (!el.powerDashboard) return;
-  const meRoster = myTeamPageRoster();
+  const host = el.powerDashboard;
+  if (!host) return;
+  const roster = myTeamPageRoster();
   const heading = document.getElementById("power-heading");
-  if (heading) heading.textContent = meRoster ? "Position ranks" : "Select your team";
-  if (!meRoster || state.normalizedRosters.length === 0) {
-    el.powerDashboard.innerHTML = state.normalizedRosters.length
-      ? renderTeamPick({ teams: leagueTeamChoices(), controlId: "team-page-select" })
-      : '<p class="muted">No rosters available.</p>';
-    return;
+  if (heading) heading.textContent = roster ? "Position ranks" : "Select your team";
+  let props;
+  if (!roster || !state.normalizedRosters.length) {
+    props = { teams: leagueTeamChoices(), status: "No rosters available." };
+  } else if (rosterHasNoPlayers(roster)) {
+    props = { status: emptyRosterLine() };
+  } else if (!rosterGradeReady(roster) || !pricesReady()) {
+    props = state.playerMetadataFailed ? { status: "Player details unavailable. Reload for position ranks." }
+      : { status: "Ranking your roster…", loading: true };
+  } else {
+    const { profiles, context } = getLeaguePowerBoard();
+    const profile = profiles.find(entry => String(entry.rosterId) === String(roster.rosterId))
+      || buildTeamPowerProfile({ roster, values: state.values, league: state.league, context });
+    props = { positions: profile.positionSummaries };
   }
-  if (rosterHasNoPlayers(meRoster)) {
-    el.powerDashboard.innerHTML = `<p class="power-empty muted" role="status">${escapeHtml(emptyRosterLine())}</p>`;
-    return;
-  }
-  if (!rosterGradeReady(meRoster) || !pricesReady()) {
-    el.powerDashboard.innerHTML = state.playerMetadataFailed
-      ? `<p class="power-empty muted" role="status">Player details unavailable. Reload for position ranks.</p>`
-      : `<p class="power-loading muted" role="status" aria-busy="true"><span class="name-skeleton" aria-hidden="true"></span> Ranking your roster…</p>`;
-    return;
-  }
-  const { profiles, context } = getLeaguePowerBoard();
-  const profile = profiles.find((entry) => String(entry.rosterId) === String(meRoster.rosterId))
-    || buildTeamPowerProfile({ roster: meRoster, values: state.values, league: state.league, context });
-  el.powerDashboard.innerHTML = `
-    <section class="power-lane">
-      <div class="position-meter-list">
-        ${profile.positionSummaries.map(renderPositionMeter).join("")}
-      </div>
-    </section>
-  `;
+  renderInto(host, createElement(PowerDashboard, props));
 }
 
 
@@ -4451,64 +4289,14 @@ function managerForRosterId(rosterId) {
   return { displayName: identity.managerName, avatar: null };
 }
 
-function renderTeamIdentity(rosterId, { size = "sm", showTeamName = true, extra = "" } = {}) {
-  const manager = managerForRosterId(rosterId);
-  const isMe = String(rosterId) === connectedRosterId();
-  const teamName = showTeamName ? (manager.teamName || "") : "";
-  const subtitle = [teamName, extra].filter(Boolean).join(" · ");
-  return `
-    <span class="team-identity ${isMe ? "you" : ""}">
-      ${renderAvatar(manager, { size })}
-      <span class="team-identity-copy">
-        <strong><span class="team-name">${escapeHtml(manager.displayName)}</span>${isMe ? `<span class="you-chip">You</span>` : ""}</strong>
-        ${subtitle ? `<span>${escapeHtml(subtitle)}</span>` : ""}
-      </span>
-    </span>
-  `;
-}
-
-function percentLabel(value) {
-  return formatOddsPct(value);
-}
-
-function luckClass(luck) {
-  if (!Number.isFinite(luck) || Math.abs(luck) < 0.5) return "";
-  return luck > 0 ? "up" : "down";
-}
-
-// Luck in plain words (ticket 036), with real numbers.
-function luckLine(team) {
-  const expected = Number(team?.expectedWins) || 0;
-  const actual = Number(team?.headToHeadWins) || 0;
-  return `Playing every team every week: ${expected.toFixed(1)} wins. Actual: ${actual}. Luck ${formatLuck(actual - expected)}.`;
-}
-
-function luckExplainer(model) {
-  const base = "Luck = actual wins minus the wins you'd have if you played every team every week. Above zero, your schedule helped.";
-  const mine = state.meRosterId != null ? model?.teams?.get?.(String(state.meRosterId)) : null;
-  if (!mine?.gamesPlayed) return base;
-  const expected = Number(mine.expectedWins) || 0;
-  const actual = Number(mine.headToHeadWins) || 0;
-  return `If you'd played every team every week, you'd have ${expected.toFixed(1)} wins. You actually have ${actual}. Luck = ${actual} − ${expected.toFixed(1)} = ${formatLuck(actual - expected)}. Above zero means your schedule helped; below zero means it hurt.`;
-}
-
-function formatLuck(luck) {
-  if (!Number.isFinite(luck)) return "—";
-  return `${luck > 0 ? "+" : ""}${luck.toFixed(1)}`;
-}
-
-// ---------------------------------------------------------------------------
-// League: Scores, Standings, Power
-// ---------------------------------------------------------------------------
-
 function leagueRoomEmptyState(host, copy) {
   if (!host) return false;
   if (!state.leagueId) {
-    host.innerHTML = renderConnectGate({ copy: connectCopy(copy) });
+    paintLeagueEmpty(host, connectCopy(copy), true);
     return false;
   }
   if (!state.league || state.normalizedRosters.length === 0) {
-    host.innerHTML = `<p class="muted">${escapeHtml(copy)}</p>`;
+    paintLeagueEmpty(host, copy, false);
     return false;
   }
   return true;
@@ -4523,261 +4311,34 @@ function connectCopy(copy) {
     .replace(/^Connect Sleeper to /i, "Connect my league to ");
 }
 
-function paintConnectGate(host, copy) {
-  if (!host) return;
-  host.innerHTML = renderConnectGate({ copy });
-}
-
-function renderNoLeaguePreview(kind) {
-  return `
-    <section class="no-league-preview" data-preview="${escapeHtml(kind)}">
-      <form class="no-league-connect" data-preview-connect novalidate>
-        <label for="preview-username-${escapeHtml(kind)}">Sleeper username</label>
-        <div class="no-league-row">
-          <input id="preview-username-${escapeHtml(kind)}" name="username" maxlength="120" placeholder="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
-          <button type="submit">Connect my league</button>
-        </div>
-      </form>
-    </section>
-  `;
-}
-
 function clearHost(host) {
-  if (host) host.innerHTML = "";
+  if (host) unmountFrom(host);
 }
 
 function renderLeagueGuest() {
-  if (el.powerDashboard) el.powerDashboard.innerHTML = renderNoLeaguePreview("team");
+  if (el.powerDashboard) paintGuestTeam(el.powerDashboard);
   clearHost(el.standingsDashboard);
   clearHost(el.rosterSheet);
   document.querySelector("#roster-sheet-section")?.classList.add("hidden");
   if (el.rosterSheetHeading) el.rosterSheetHeading.textContent = "Roster";
 }
 
+function standingsProps(model, sim, showMyTeam) {
+  const entry = state.leagueHistory.find(item => item.isCurrent);
+  return {
+    model, sim, showMyTeam, myRosterId: connectedRosterId(), teams: leagueTeamChoices(), managerForRosterId,
+    leagueId: state.leagueId, leagueStatus: state.league?.status, seasonType: state.nflState?.season_type,
+    multiWeek: Boolean(Number(state.league?.settings?.playoff_round_type)), standingsView: state.standingsView,
+    seasonLoadError: state.seasonLoadError, bracket: entry?.winnersBracket || [],
+    snapshot: entry && (model.seasonComplete || model.regularSeasonComplete) ? buildSeasonSnapshot(entry) : null,
+  };
+}
+
 function renderStandingsRoom() {
   if (!leagueRoomEmptyState(el.standingsDashboard, "Load a league to open the standings.")) return;
   const model = getSeasonModel();
-  const sim = getSimulation(model);
-  el.standingsDashboard.innerHTML = `
-    ${renderStandingsPanel(model, sim)}
-    ${renderPlayoffOddsPanel(model, sim)}
-  `;
+  if (model) renderInto(el.standingsDashboard, createElement(Standings, standingsProps(model, getSimulation(model), false)));
 }
-
-function resolveCurrentChampion() {
-  const entry = state.leagueHistory.find((item) => item.isCurrent);
-  if (!entry) return null;
-  const snapshot = buildSeasonSnapshot(entry);
-  return snapshot?.champion || null;
-}
-
-function renderMyPlayoffStanding(model, sim) {
-  const team = model.teams.get(connectedRosterId());
-  const heading = '<h2 id="my-playoff-heading" tabindex="-1">Am I in?</h2>';
-  if (!team) {
-    return `<section class="workspace-panel my-playoff-standing">${heading}
-      ${renderTeamPick({ teams: leagueTeamChoices(), controlId: "standings-team-select" })}</section>`;
-  }
-
-  const played = team.gamesPlayed > 0 || team.wins + team.losses + team.ties > 0;
-  const odds = model.regularSeasonComplete ? null : sim?.byRosterId?.get(team.rosterId);
-  let status;
-  if (model.regularSeasonComplete) {
-    // Commissioners can override seeds. Once the season ends, use the published field.
-    const bracket = state.leagueHistory.find((entry) => entry.isCurrent)?.winnersBracket || [];
-    const field = new Set(bracket.flatMap((match) => [match.t1, match.t2]).filter(Boolean).map(String));
-    status = "Awaiting the playoff field";
-    if (field.has(team.rosterId)) status = "Made the playoffs";
-    else if (field.size === model.playoffTeams) status = "Missed the playoffs";
-  } else if (odds?.clinched || odds?.eliminated) {
-    status = odds.clinched ? "Playoff spot clinched" : "Eliminated";
-  } else if (played) {
-    status = team.seed ? "Currently in a playoff spot" : "Outside the playoff spots";
-  } else {
-    status = "No completed games yet";
-  }
-  const metrics = [];
-  if (played) metrics.push(`<div><dt>Overall rank</dt><dd>${team.rank} of ${model.standings.length}</dd></div>`);
-  if (!model.regularSeasonComplete) {
-    if (played) metrics.push(`<div><dt>Playoff seed</dt><dd>${team.seed || "Outside field"}</dd></div>`);
-    metrics.push(`<div><dt>Playoff chance</dt><dd>${odds ? escapeHtml(percentLabel(odds.playoffPct)) : "Unavailable"}</dd></div>`);
-  }
-  return `<section class="workspace-panel my-playoff-standing">${heading}
-    <p><strong>${escapeHtml(team.teamName || team.name)}</strong>${played ? ` · ${escapeHtml(team.recordLabel)}` : ""}</p>
-    <p>${status}</p>
-    ${metrics.length ? `<dl>${metrics.join("")}</dl>` : ""}
-    ${odds ? `<p class="muted small">Estimated from ${sim.iterations.toLocaleString()} season simulations.</p>` : ""}
-  </section>`;
-}
-
-function renderStandingsPanel(model, sim) {
-  const hasGames = model.standings.some((team) => team.gamesPlayed > 0 || team.wins + team.losses > 0);
-  const showDivisions = model.divisions.length > 1;
-  const view = showDivisions && state.standingsView === "division" ? "division" : "overall";
-  const divisionSeeds = model.divisionCount > 1 && model.seedType !== 2;
-  const rankLabel = view === "division" ? "Division rank" : "Overall rank";
-  const rowOpts = { rankLabel, playoffTeams: model.playoffTeams, hasGames: hasGames && !model.regularSeasonComplete };
-  const rowsHtml = view === "division"
-    ? model.divisions.map((division) => `
-        <div class="standings-division">
-          <h4>${escapeHtml(division.name)}</h4>
-          ${division.teams.map((team, index) => renderStandingsRow(team, sim, { ...rowOpts, showLine: false, position: index + 1, divisionLeader: index === 0 })).join("")}
-        </div>
-      `).join("")
-    : model.standings.map((team, index) => renderStandingsRow(team, sim, {
-        ...rowOpts,
-        showLine: hasGames && !divisionSeeds && !model.regularSeasonComplete && index === model.playoffTeams - 1 && index < model.standings.length - 1,
-        position: index + 1,
-      })).join("");
-
-  return `
-    <section class="workspace-panel standings-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>${hasGames && model.finalThroughWeek > 0 ? (model.regularSeasonComplete ? "Final regular season" : `Through Week ${model.finalThroughWeek}`) : "Season outlook"}</h2>
-        </div>
-        ${showDivisions ? `
-          <div class="segmented" role="group" aria-label="Standings view">
-            <button type="button" class="${view === "overall" ? "active" : ""}" aria-pressed="${view === "overall"}" data-action="standings-view" data-view="overall">Overall</button>
-            <button type="button" class="${view === "division" ? "active" : ""}" aria-pressed="${view === "division"}" data-action="standings-view" data-view="division">Divisions</button>
-          </div>
-        ` : ""}
-      </div>
-      ${state.seasonLoadError ? `<p role="status">${escapeHtml(state.seasonLoadError)}</p>` : ""}
-      ${divisionSeeds ? `<p class="muted small">${model.seedType === 1 ? "Division winners qualify automatically. Qualifiers are seeded by overall rank." : "Division winners take the top playoff seeds. Overall rank determines the remaining spots."}</p>` : ""}
-      <div class="standings-legend muted small">
-        <span>Luck: real wins minus all-play expected wins. ${infoTipMarkup({ id: "pop-standings-luck", label: "What luck means", text: luckExplainer(model) })}</span>
-        ${model.medianGames ? "<span>Includes weekly median games.</span>" : ""}
-      </div>
-      ${!hasGames ? `<p class="standings-not-started">Standings begin after Week ${model.startWeek || 1}.</p>` : ""}
-      <div class="standings-table"${hasGames ? "" : " hidden"}>
-        <div class="standings-head">
-          <span>${rankLabel}</span><span>Team</span><span>Record</span><span class="col-pf">Points</span><span class="col-pa">Pts against</span><span class="col-streak">Streak</span><span class="col-allplay">All-play</span><span class="col-luck">Luck</span>
-        </div>
-        ${rowsHtml}
-      </div>
-    </section>
-  `;
-}
-
-function renderStandingsRow(team, sim, { rankLabel, showLine, position, divisionLeader = false, playoffTeams = 6, hasGames = false }) {
-  const odds = sim?.byRosterId?.get(team.rosterId);
-  const seed = team.seed;
-  const badges = [];
-  if (hasGames && seed && seed <= playoffTeams) badges.push(`<span class="seed-chip">Playoff seed ${seed}</span>`);
-  if (divisionLeader) badges.push(`<span class="mini-chip">Div lead</span>`);
-  if (odds?.clinched) badges.push(`<span class="mini-chip green">Clinched</span>`);
-  if (odds?.eliminated) badges.push(`<span class="mini-chip rose">Out</span>`);
-  const streakLabel = team.streak?.length ? team.streak.label : "—";
-  return `
-    <div class="standings-row ${String(team.rosterId) === connectedRosterId() ? "you" : ""} ${showLine ? "playoff-line" : ""}" data-action="set-lens-teams" data-roster-id="${escapeHtml(team.rosterId)}" role="link" tabindex="0" aria-label="${escapeHtml(`${team.name}, ${rankLabel} ${position}${hasGames && seed ? `, playoff seed ${seed}` : ""}, ${team.recordLabel}. Open team page`)}">
-      <span class="rank-number">${position}</span>
-      <div class="standings-team">
-        ${renderTeamIdentity(team.rosterId, { showTeamName: false })}
-        <span class="standings-badges">${badges.join("")}</span>
-      </div>
-      <span class="mono">${escapeHtml(team.recordLabel)}</span>
-      <span class="mono col-pf">${team.gamesPlayed || team.wins + team.losses + team.ties ? formatPoints(team.pf) : "—"}</span>
-      <span class="mono col-pa">${team.gamesPlayed || team.wins + team.losses + team.ties ? formatPoints(team.pa) : "—"}</span>
-      <span class="streak col-streak ${team.streak?.type === "W" ? "up" : team.streak?.type === "L" ? "down" : ""}">${streakLabel}</span>
-      <span class="mono col-allplay">${team.allPlayGames ? escapeHtml(team.allPlayRecord) : "—"}</span>
-      <span class="mono luck col-luck ${luckClass(team.luck)}"${team.gamesPlayed ? ` title="${escapeHtml(luckLine(team))}"` : ""}>${team.gamesPlayed ? formatLuck(team.luck) : "—"}</span>
-    </div>
-  `;
-}
-
-function renderPlayoffOddsPanel(model, sim) {
-  if (model.seasonComplete || (model.regularSeasonComplete && state.leagueHistory.find((entry) => entry.isCurrent)?.winnersBracket.some((game) => Number(game.p) === 1 && game.w != null))) {
-    const champion = resolveCurrentChampion();
-    const snapshot = state.leagueHistory.find((item) => item.isCurrent) ? buildSeasonSnapshot(state.leagueHistory.find((item) => item.isCurrent)) : null;
-    return `
-      <section class="workspace-panel odds-panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Season complete</h2>
-          </div>
-        </div>
-        <div class="champion-card">
-          ${champion ? renderTeamIdentity(champion.rosterId, { size: "lg", extra: `${model.season} champion` }) : `<p class="muted">Champion not published by Sleeper yet.</p>`}
-          ${snapshot?.runnerUp ? `<p class="muted small">Runner-up: ${escapeHtml(snapshot.runnerUp.managerName)}</p>` : ""}
-        </div>
-      </section>
-    `;
-  }
-  if (model.regularSeasonComplete) {
-    const bracketUrl = `https://sleeper.com/leagues/${encodeURIComponent(state.leagueId)}/playoffs`;
-    const rows = sim?.titleOdds || [];
-    return `<section class="workspace-panel odds-panel"><h2>Title odds</h2>
-      ${rows.length ? `<p class="muted small">Pregame estimates using Sleeper’s bracket and completed playoff results. Live scores are excluded.</p>
-        <table class="league-history-table"><thead><tr><th scope="col">Team</th><th scope="col">Title chance</th></tr></thead>
-        <tbody>${rows.map((row) => `<tr><th scope="row">${renderTeamIdentity(row.rosterId)}</th><td>${percentLabel(row.pct)}</td></tr>`).join("")}</tbody></table>`
-        : `<p class="muted small">${Number(state.league?.settings?.playoff_round_type) ? "Title estimates are unavailable for multi-week playoff rounds." : "Title estimates need a confirmed championship bracket and complete regular-season scores."}</p>`}
-      <p><a href="${bracketUrl}" target="_blank" rel="noopener noreferrer">Playoff bracket on Sleeper ↗</a></p></section>`;
-  }
-  if (!sim) {
-    // Before the draft or in the NFL offseason there is nothing to sync: the
-    // schedule doesn't exist yet. "Still syncing" would promise odds soon.
-    const noSchedule = ["pre_draft", "drafting"].includes(String(state.league?.status || ""))
-      || String(state.nflState?.season_type || "") === "off";
-    return `
-      <section class="workspace-panel odds-panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Playoff odds</h2>
-          </div>
-          <p class="section-copy">${noSchedule ? "Awaiting the season schedule from Sleeper." : state.seasonLoadError ? "Odds need a complete matchup schedule." : "Matchups are still syncing from Sleeper."}</p>
-        </div>
-      </section>
-    `;
-  }
-  const rows = sim.results.slice().sort((a, b) => b.playoffPct - a.playoffPct || b.titlePct - a.titlePct);
-  const copy = [`${model.playoffTeams} playoff spots`,
-    `${countLabel(sim.remainingGameCount, "game")} left`, `${sim.iterations.toLocaleString()} simulations`,
-  ].filter(Boolean).join(" · ");
-  return `
-    <section class="workspace-panel odds-panel">
-      <div class="panel-heading stack">
-        <div>
-          <h2>Playoff odds</h2>
-        </div>
-        <p class="section-copy">${copy}</p>
-      </div>
-      <div class="odds-table">
-        <div class="odds-head"><span>Team</span><span>Playoffs</span><span>Title</span><span>Proj W</span></div>
-        ${rows.map((row) => renderOddsRow(row, sim)).join("")}
-      </div>
-      ${sim.byeCount > 0 ? `<p class="muted small">Top ${sim.byeCount} seed${sim.byeCount === 1 ? "" : "s"} get a first-round bye.</p>` : ""}
-    </section>
-  `;
-}
-
-function renderOddsRow(row, sim) {
-  const flags = [];
-  if (row.clinched) flags.push(`<span class="mini-chip green">Clinched</span>`);
-  if (row.eliminated) flags.push(`<span class="mini-chip rose">Eliminated</span>`);
-  if (!row.clinched && !row.eliminated && sim.byeCount > 0 && row.byePct >= 50) flags.push(`<span class="mini-chip">Bye ${percentLabel(row.byePct)}</span>`);
-  return `
-    <div class="odds-row ${String(row.rosterId) === connectedRosterId() ? "you" : ""}">
-      <div class="odds-team">
-        ${renderTeamIdentity(row.rosterId, { showTeamName: false })}
-        <span class="standings-badges">${flags.join("")}</span>
-      </div>
-      <div class="odds-meter">
-        <div class="meter-track"><span style="width:${Math.max(1, Math.min(100, row.playoffPct))}%"></span></div>
-        <strong>${percentLabel(row.playoffPct)}</strong>
-      </div>
-      <div class="odds-meter title">
-        <div class="meter-track"><span style="width:${Math.max(1, Math.min(100, row.titlePct))}%"></span></div>
-        <strong>${percentLabel(row.titlePct)}</strong>
-      </div>
-      <span class="mono">${row.projectedWins.toFixed(1)}</span>
-    </div>
-  `;
-}
-
-// ---------------------------------------------------------------------------
-// Teams explorer
-// ---------------------------------------------------------------------------
 
 function renderTeamsPage() {
   syncLeagueFormatCopy();
@@ -4810,7 +4371,7 @@ function renderTeamExtras() {
   // team select's default. Unpicked, the page asks instead of showing Team 1.
   const roster = myTeamPageRoster();
   if (!roster) {
-    if (header) header.innerHTML = state.leagueId ? `<p><a class="league-back" href="/l/${encodeURIComponent(state.leagueId)}">← League</a></p>` : "";
+    if (header) renderInto(header, state.leagueId ? createElement(LeagueBack, { leagueId: state.leagueId }) : null);
     section?.classList.add("hidden");
     return;
   }
@@ -4821,23 +4382,12 @@ function renderTeamExtras() {
     const record = standing?.recordLabel && (standing.wins + standing.losses + standing.ties) > 0
       ? `${standing.recordLabel} · ${ordinal(standing.rank)} of ${model.standings.length}`
       : "";
-    const markup = `
-      <p><a class="league-back" href="/l/${encodeURIComponent(state.leagueId)}">← League</a></p>
-      <div class="team-header-row">
-        ${renderAvatar(manager, { size: "md" })}
-        <div>
-          <h2>${escapeHtml(manager.teamName || manager.displayName || "Team")}</h2>
-          <p class="muted small">${escapeHtml([manager.teamName ? manager.displayName : "", record].filter(Boolean).join(" · "))}</p>
-        </div>
-      </div>
-      ${state.normalizedRosters.length > 1 ? renderLensPicker(roster) : ""}`;
-    // Background data loads repaint My Team while a manager may be using the picker.
-    if (header.teamMarkup !== markup || !header.querySelector(".team-header-row")) {
-      const restorePicker = header.contains(document.activeElement) && document.activeElement.matches("select");
-      header.innerHTML = markup;
-      header.teamMarkup = markup;
-      if (restorePicker) header.querySelector("select")?.focus({ preventScroll: true });
-    }
+    const teams = state.normalizedRosters.map(r => ({ id: r.rosterId, name: r.manager.displayName }))
+      .sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    renderInto(header, createElement(TeamHeader, {
+      leagueId: state.leagueId, manager, record, teams, rosterId: String(roster.rosterId),
+      mine: connectedRosterId(), viewingOther: isViewingOtherRoster(roster),
+    }));
   }
   if (!host || !section) return;
   const playerIds = (roster.assets || []).filter((asset) => asset.assetType === "player").map((asset) => playerIdFromAssetId(asset.assetId)).filter(Boolean);
@@ -4862,15 +4412,7 @@ function renderTeamExtras() {
     ownerLabel: String(roster.rosterId) === String(connectedRosterId() ?? "") ? "" : (manager.teamName || manager.displayName || "this team"),
   });
   section.classList.toggle("hidden", cards.length === 0);
-  host.innerHTML = cards.map((card) => `
-    <article class="team-superlative">
-      <span class="face-link" data-action="open-player" data-asset-id="player:${escapeHtml(card.playerId)}">${renderPlayerFace(card.playerId, card.name, { size: "md" })}</span>
-      <div>
-        <p class="eyebrow">${escapeHtml(card.title)}</p>
-        <h3>${playerLinkHtml({ assetId: `player:${card.playerId}`, name: card.name })}</h3>
-        <p class="muted small">${escapeHtml(card.why)}</p>
-      </div>
-    </article>`).join("");
+  renderInto(host, createElement(TeamHighlights, { cards }));
 }
 
 function teamsRosterVisible() {
@@ -4900,44 +4442,6 @@ function syncLeagueFormatCopy() {
   }
 }
 
-function renderLensPicker(roster, { label = "Viewing", extra = "" } = {}) {
-  const meId = connectedRosterId();
-  const options = state.normalizedRosters
-    .slice()
-    .sort((a, b) => a.manager.displayName.localeCompare(b.manager.displayName, undefined, { numeric: true, sensitivity: "base" }))
-    .map((entry) => `
-      <option value="${escapeHtml(entry.rosterId)}" ${String(entry.rosterId) === String(roster.rosterId) ? "selected" : ""}>
-        ${escapeHtml(entry.manager.displayName)}${String(entry.rosterId) === meId ? " (you)" : ""}
-      </option>
-    `)
-    .join("");
-  return `
-    <div class="room-toolbar">
-      <label class="lens-picker">
-        <span>${escapeHtml(label)}</span>
-        <select data-change="lens-roster" aria-label="Choose a roster to view">${options}</select>
-      </label>
-      ${isViewingOtherRoster(roster)
-        ? `<button type="button" class="ghost-btn" data-action="lens-me">Back to my team</button>`
-        : ""}
-      ${extra}
-    </div>
-  `;
-}
-
-
-
-let rosterSheetMarkup = "";
-
-// The sheet re-renders on background loads. Rewriting identical markup detaches
-// the rows under a pointer or a test, so every write goes through here.
-function writeRosterSheet(html) {
-  if (!el.rosterSheet) return;
-  if (html === rosterSheetMarkup && el.rosterSheet.innerHTML) return;
-  rosterSheetMarkup = html;
-  el.rosterSheet.innerHTML = html;
-}
-
 // Fantasy points per player this season from Sleeper matchups (players_points),
 // final weeks only, wherever he was rostered. Null until matchups load.
 let seasonPointsCache = { key: "", value: null };
@@ -4965,7 +4469,7 @@ function renderRosterSheet() {
   const roster = myTeamPageRoster();
   if (!state.leagueId || !roster) {
     section?.classList.add("hidden");
-    writeRosterSheet("");
+    if (el.rosterSheet) renderInto(el.rosterSheet, null);
     return;
   }
   section?.classList.remove("hidden");
@@ -5020,71 +4524,34 @@ function renderRosterSheet() {
     });
   const groupOrder = [...POSITION_ORDER, "Other"].filter((key) => positionGroups.has(key));
   const seasonPoints = seasonPlayerPoints();
-  const renderPlayerRow = (asset, slotLabel, extra = {}) => {
-    const playerId = playerIdFromAssetId(asset.assetId);
-    const nickname = roster.nicknames?.[playerId];
-    const injury = plainRosterStatus(asset.raw?.injury_status);
-    const team = String(asset.raw?.team || "").trim();
-    const rowClass = [
-      "sheet-row",
-      isInjuryFlaggedAsset(asset) ? "flagged" : "",
-    ].filter(Boolean).join(" ");
-    // The value snapshot's age (30.3) over Sleeper's whole-year age (30), as on Player Rankings.
+  function playerRow(asset) {
+    const id = playerIdFromAssetId(asset.assetId);
     const age = Number(state.valueBundles?.players?.[asset.assetId]?.age) || playerAgeForAsset(asset);
-    const meta = [
-      escapeHtml(formatPlayerPositionLabel(asset)),
-      team ? escapeHtml(team) : "",
-      Number.isFinite(age) && age > 0 ? `${escapeHtml(age.toFixed(1))}y` : "",
-      injury ? `<span class="injury">${escapeHtml(injury)}</span>` : "",
-    ].filter(Boolean).join(" · ");
-    return `
-      <div class="${rowClass}" data-player-id="${escapeHtml(playerId)}">
-        ${sheetSlotMarkup(extra.slot, slotLabel)}
-        <div class="sheet-player">
-          ${/^player:\d+$/.test(String(asset.assetId || ""))
-            // The face opens the player page too; the name button stays the keyboard target.
-            ? `<span class="face-link" data-action="open-player" data-asset-id="${escapeHtml(asset.assetId)}">${renderPlayerFace(playerId, asset.name, { size: "sm" })}</span>`
-            : renderPlayerFace(playerId, asset.name, { size: "sm" })}
-          <strong>${playerLinkHtml(asset)}${nickname ? ` <em class="nickname">“${escapeHtml(nickname)}”</em>` : ""}</strong>
-          ${meta ? `<span>${meta}</span>` : ""}
-        </div>
-        <span class="sheet-metrics">
-          <span class="dynasty-chip" title="Value">
-            <small>Value</small>
-            <strong class="mono">${formatNumber(getAssetValue(asset, values))}</strong>
-            ${renderPlayerValueMarks(asset, values)}
-          </span>
-          ${seasonPoints ? `<span class="season-points" title="Fantasy points this season, final weeks only, on any team">${formatPoints(seasonPoints.points.get(playerId) || 0)} pts</span>` : ""}
-        </span>
-      </div>
-    `;
-  };
-
+    const value = getAssetValue(asset, values);
+    const priced = !isEstimatedAsset(asset, values);
+    return {
+      id, assetId: asset.assetId, slot: sleeperSlot(asset), name: asset.name, nickname: roster.nicknames?.[id],
+      flagged: isInjuryFlaggedAsset(asset), injury: plainRosterStatus(asset.raw?.injury_status),
+      meta: [formatPlayerPositionLabel(asset), asset.raw?.team, Number.isFinite(age) && age > 0 ? `${age.toFixed(1)}y` : ""].filter(Boolean).join(" · "),
+      value, tier: priced && tierForValue(value, values), trend: priced && playerValueTrend(state.valueHistory, asset.assetId, "sf"),
+      points: seasonPoints && formatPoints(seasonPoints.points.get(id) || 0),
+    };
+  }
   const league = teamStripRanks(roster, values);
-  const rankNote = (rank) => league && rank ? `<small class="power-stat-rank">${ordinal(rank)} of ${league.teams}</small>` : "";
-  const age = (value) => Number.isFinite(value) ? `${value.toFixed(1)}y` : "N/A";
-  writeRosterSheet(`
-    <div class="sheet-summary">
-      ${renderPowerStat("Total value", formatNumber(strength.totalValue), "", rankNote(league?.totalRank))}
-      ${renderPowerStat("Starters", formatNumber(strength.starterValue), "", rankNote(league?.starterRank))}
-      ${renderPowerStat("Bench", formatNumber(strength.benchValue), "", rankNote(league?.benchRank))}
-      ${showPicks ? renderPowerStat("Draft picks", formatNumber(summary.pickValue), "", rankNote(league?.pickRank)) : ""}
-      ${renderPowerStat("Starter age", age(league?.starterAge), "", league && Number.isFinite(league.leagueStarterAge) ? `<small class="power-stat-rank">League avg ${age(league.leagueStarterAge)}</small>` : "")}
-    </div>
-    ${renderValuesFreshness(valuesFreshness())}
-    ${state.league && marketCaveat(state.league) ? `<p class="muted small calc-market-caveat">${escapeHtml(marketCaveat(state.league))}</p>` : ""}
-    <div class="sheet-grid">
-      <section class="sheet-column">
-        ${groupOrder.map((key) => `<h3 class="sheet-heading">${escapeHtml(key)} · ${positionGroups.get(key).length}</h3>
-        ${positionGroups.get(key).map((asset) => renderPlayerRow(asset, sleeperSlot(asset))).join("")}`).join("") || `<p class="muted small">No players on this roster.</p>`}
-        ${showPicks ? `
-        <h3 class="sheet-heading">Draft picks</h3>
-        ${picks.length
-          ? picks.map((asset) => renderPickVaultRow(asset, values)).join("")
-          : `<p class="muted small">No draft picks owned.</p>`}` : ""}
-      </section>
-    </div>
-  `);
+  const rank = place => league && place ? `${ordinal(place)} of ${league.teams}` : "";
+  const age = value => Number.isFinite(value) ? `${value.toFixed(1)}y` : "N/A";
+  const stats = [
+    { label: "Total value", value: formatNumber(strength.totalValue), note: rank(league?.totalRank) },
+    { label: "Starters", value: formatNumber(strength.starterValue), note: rank(league?.starterRank) },
+    { label: "Bench", value: formatNumber(strength.benchValue), note: rank(league?.benchRank) },
+  ];
+  if (showPicks) stats.push({ label: "Draft picks", value: formatNumber(summary.pickValue), note: rank(league?.pickRank) });
+  stats.push({ label: "Starter age", value: age(league?.starterAge), note: league && Number.isFinite(league.leagueStarterAge) ? `League avg ${age(league.leagueStarterAge)}` : "" });
+  renderInto(el.rosterSheet, createElement(RosterSheet, {
+    stats, freshness: valuesFreshness(), caveat: marketCaveat(state.league),
+    groups: groupOrder.map(position => ({ position, players: positionGroups.get(position).map(playerRow) })),
+    picks: showPicks ? picks.map(asset => pickRow(asset, values)) : null,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -5167,11 +4634,6 @@ function setDraft(next, { keepNotice = false, fromTalk = false } = {}) {
   if (state.activePage === "trades" && getRoom("trades") === "calculator") {
     updateUrlState(pushNow ? { mode: "push", force: true } : { mode: "replace" });
   }
-}
-
-function draftAssetKey(draft) {
-  const ids = (items) => (items || []).map((item) => `${item.assetId}@${item.leagueId || ""}`).join(",");
-  return `${ids(draft?.left)}|${ids(draft?.right)}`;
 }
 
 function replaceDraft(next, note, { fromTalk = false } = {}) {
@@ -5290,11 +4752,6 @@ function dropUnknownDraftPlayers() {
   updateUrlState({ mode: "replace" });
 }
 
-function renderDroppedPlayerNotice() {
-  if (!state.droppedPlayerNote) return "";
-  return `<div class="share-broken" role="alert"><p>${escapeHtml(state.droppedPlayerNote)}</p></div>`;
-}
-
 // A background render (prices, player notes) rewrites the calculator. If focus
 // sat on one of its headings, put it back on the new one instead of <body>.
 function renderTradeDraft() {
@@ -5316,135 +4773,65 @@ function renderTradeDraft() {
 function paintTradeDraft() {
   const host = el.calculatorShell;
   if (!host) return;
+  if (state.badShareLink) {
+    host.dataset.sharedView = "";
+    renderInto(host, createElement(BrokenShare));
+    return;
+  }
   if (!draftValuesReady()) {
-    if (valuesLoadFailed) {
-      const kept = state.valueCalc?.left?.length || state.valueCalc?.right?.length ? " Your trade is kept." : "";
-      host.innerHTML = `${renderBadShareNotice()}<p class="muted" role="status">Couldn't load model values.${kept} <button type="button" class="ghost-btn" data-action="retry-values">Try again</button></p>`;
-      return;
-    }
-    const pending = `${renderBadShareNotice()}<p class="muted" role="status"><span class="football-loader" aria-hidden="true"></span>Loading model values…</p>`;
-    if (host.innerHTML !== pending) host.innerHTML = pending;
-    // The calculator needs prices, not last season's stat lines (a 1.2MB
-    // Sleeper file). Player cards and the board still load those.
-    if (!state.leagueId) void ensureCalcPrices();
+    renderInto(host, createElement(TradeLoading, {
+      failed: valuesLoadFailed, kept: !isDraftEmpty(state.valueCalc),
+    }));
+    if (!valuesLoadFailed && !state.leagueId) void ensureCalcPrices();
     return;
   }
   dropUnknownDraftPlayers();
   const view = buildDraftView();
-  const shared = activeSharedTrade(view.draft);
-  host.dataset.sharedView = shared ? "1" : "";
-  if (shared) {
-    paintSharedTrade(host, view, shared);
-    return;
-  }
-  const priceNotes = `<details class="shared-trade-about"><summary>How values work</summary>
-    <p>Player values estimate production above a replacement starter through the next two seasons. Rookie pick values estimate the return from past draft classes with a discount for waiting. <a href="https://github.com/nikoskiouris/Dynasty-Ticker/tree/develop/player-values">Data sources and methodology</a></p>
-    <p>When one team gets the best asset and the other gets more value in supporting pieces, the first team gets a roster-space credit. It equals 10% of the smaller of those two value gaps.</p>
-  </details>`;
-  const openDetails = [...host.querySelectorAll(".editor-details details[open]")].map(node => node.dataset.detail || "receipts");
-  const talk = snapshotTradeTalkInput(host);
-  host.innerHTML = `
-    <div class="panel-heading calc-heading">
-      <h2>Trade calculator</h2>
-      <div class="draft-basis" id="draft-basis">${renderDraftBasis(view)}</div>
-      ${renderValuesFreshness(valuesFreshness())}
-    </div>
-    ${renderTradeTalk()}
-    <div id="talk-log" class="talk-log" aria-live="polite">${renderTradeTalkLog()}</div>
-    <div id="value-calc-verdict" class="editor-verdict"></div>
-    <div class="calc-grid">
-      ${renderDraftPane("right", view)}
-      ${renderDraftPane("left", view)}
-    </div>
-    <div id="draft-notice">${renderBadShareNotice()}${renderDroppedPlayerNotice()}${renderDraftNotice()}</div>
-    <div id="draft-actions" class="calc-actions">${renderDraftActions(view)}</div>
-    <div class="editor-details shared-details" hidden>
-      <section class="trade-receipts" aria-label="Comparable trades"></section>
-      ${tradeDisclosure("values", "Verdict details")}
-      ${tradeDisclosure("picks", "Change pick range")}
-      ${tradeDisclosure("counter", "How to even it up")}
-    </div>
-    ${priceNotes}
-    <div id="draft-team" class="draft-team">${renderDraftTeam(view)}</div>
-  `;
-  paintEditorVerdict(host, view);
-  for (const node of host.querySelectorAll(".editor-details details")) {
-    if (openDetails.includes(node.dataset.detail || "receipts")) node.open = true;
-  }
-  restoreTradeTalkInput(host, talk);
+  const entry = activeSharedTrade(view.draft);
+  host.dataset.sharedView = entry ? "1" : "";
+  const both = view.draft.left.length > 0 && view.draft.right.length > 0;
+  const comparison = both || entry ? draftComparison(view) : null;
+  if (comparison && !comparison.incomplete) noteTradeChecked(view.draft);
+  const verdict = view.model.verdict;
+  const evenUp = comparison?.leading && !comparison.incomplete ? findEvenUpOptions(view) : null;
+  const labels = { Give: `${draftSideLabel("left", view)} receives`, Get: `${draftSideLabel("right", view)} receives` };
+  const freshness = valuesFreshness();
+  const archive = entry && sharedVerdictFor(view);
+  const incompleteMessage = view.missingPrices ? missingDraftPrices(view) : "";
+  const shared = entry ? {
+    code: entry.code,
+    dated: Boolean(entry.decoded.stamp && (archive?.historicalVerdictChanged || archive?.missing || archive?.legacy)),
+    notes: [incompleteMessage, archive?.legacy && "1QB link, repriced for Superflex.", freshness?.stale && freshness.label].filter(Boolean),
+    historicalDate: archive?.shared ? archive.date : "",
+    history: sharedHistoryLines(archive),
+  } : null;
+  const explanation = comparison && !comparison.incomplete
+    ? tradeValueExplanation(view.model, comparison.packages.find(pkg => pkg.side === "left").rows,
+      comparison.packages.find(pkg => pkg.side === "right").rows) : "";
+  const notice = draftNoticeText({ note: draftReplaced?.note || "", saved: draftReplaced?.draft, current: view.draft });
+  renderInto(host, createElement(Calculator, {
+    shared, freshness, notice, comparison, explanation, incompleteMessage,
+    legacy: state.legacyValueLink, dropped: state.droppedPlayerNote,
+    ready: tradeAdviceReady(view), hasAssets: !isDraftEmpty(view.draft),
+    canShare: Boolean(draftShareCode(view)), maxSide: SHARE_MAX_SIDE,
+    oversized: [view.draft.left, view.draft.right].some(side => side.length > SHARE_MAX_SIDE),
+    turn: tradeTalkLog[0], connected: Boolean(state.leagueId), credit: view.model.adjustment,
+    panes: entry ? [] : ["right", "left"].map(side => tradePaneData(side, view)),
+    search: { placeholder: tradeSearchPlaceholder(), maxLength: TRADE_TALK_MAX,
+      receivingSide: tradeSearchSide(), suggest: query => smartTradeMatches(query, view), onTyping: cancelPendingTalkChoice },
+    scale: explanation ? tradeFairness(verdict) : null, verdictLabel: verdictCopy(verdict).label,
+    awaitingSide: draftReceivingTeam(view.draft.right.length ? "left" : "right", view),
+    slots: comparison ? draftPickSlots(view) : [],
+    counter: evenUp ? evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), labels) : "",
+    receipts: { offer: [view.draft.left, view.draft.right].map(side => side.map(item => item.assetId)),
+      basis: view.basis, players: state.valueBundles.players },
+  }));
   syncTradeStickyTop();
-  if (pendingTradeTalk) {
+  if (pendingTradeTalk && !shared) {
     const say = pendingTradeTalk;
     pendingTradeTalk = "";
     queueMicrotask(() => runTradeTalk(say));
   }
-}
-
-// Keep disclosure elements, action buttons and the receipt host stable while
-// archived prices or player names load. Only replace content that changed.
-const tradeFragmentHtml = new WeakMap();
-function fillTradePart(host, selector, html) {
-  const node = host.querySelector(selector);
-  if (tradeFragmentHtml.get(node) === html) return;
-  const focused = node.contains(document.activeElement) ? document.activeElement : null;
-  node.innerHTML = html;
-  tradeFragmentHtml.set(node, html);
-  if (focused?.dataset.assetId) {
-    node.querySelector(`[data-asset-id="${CSS.escape(focused.dataset.assetId)}"]`)?.focus({ preventScroll: true });
-  } else if (focused?.dataset.uid) {
-    node.querySelector(`[data-uid="${CSS.escape(focused.dataset.uid)}"]`)?.focus({ preventScroll: true });
-  } else if (focused?.matches("a[href]")) {
-    node.querySelector(`a[href="${CSS.escape(focused.getAttribute("href"))}"]`)?.focus({ preventScroll: true });
-  }
-}
-
-function tradeDisclosure(key, title) {
-  return `<details class="shared-detail" data-detail="${key}" hidden><summary>${title}</summary><div class="shared-detail-body"></div></details>`;
-}
-
-function fillTradeDetail(host, key, html) {
-  const selector = `[data-detail="${key}"]`;
-  host.querySelector(selector).hidden = !html;
-  fillTradePart(host, `${selector} .shared-detail-body`, html);
-}
-
-function paintSharedTrade(host, view, entry) {
-  if (host.querySelector(".shared-glance")?.dataset.code !== entry.code) {
-    host.innerHTML = `<article class="shared-glance" data-code="${escapeHtml(entry.code)}">
-      <header class="shared-glance-head" id="value-calc-verdict">
-        <p class="shared-model-label">DT trade value</p>
-        <h1 id="shared-trade-title"></h1><p class="shared-format">12-team Superflex · Full PPR</p>
-        <div class="shared-price-notes"></div>
-      </header>
-      <div class="shared-packages"></div>
-      <div id="draft-actions" class="calc-actions">${renderDraftActions(view, true)}</div>
-      <div id="draft-notice"></div>
-      <div class="shared-details">
-        <section class="trade-receipts" aria-label="Comparable trades"></section>
-        ${tradeDisclosure("values", "Value breakdown")}
-        ${tradeDisclosure("picks", "Change pick range")}
-        ${tradeDisclosure("counter", "How to even it up")}
-        ${tradeDisclosure("history", "Prices when shared")}
-      </div></article>`;
-  }
-  const comparison = draftComparison(view);
-  const shared = sharedVerdictFor(view);
-  if (!comparison.incomplete) noteTradeChecked(view.draft);
-  const freshness = valuesFreshness();
-  const title = host.querySelector("#shared-trade-title");
-  if (title.textContent !== comparison.headline) title.textContent = comparison.headline;
-  const dated = entry.decoded.stamp && (shared?.historicalVerdictChanged || shared?.missing || shared?.legacy);
-  host.querySelector(".shared-model-label").textContent = dated ? "Current DT trade value" : "DT trade value";
-  const notes = [comparison.incomplete && missingDraftPrices(view), shared?.legacy && "1QB link, repriced for Superflex.", freshness?.stale && freshness.label].filter(Boolean);
-  fillTradePart(host, ".shared-price-notes", notes.map(line => `<p>${escapeHtml(line)}</p>`).join(""));
-  fillTradePart(host, ".shared-packages", renderSharedPackages(comparison));
-  fillTradePart(host, "#draft-notice", renderDraftNotice(true));
-  const credit = !comparison.incomplete && view.model.adjustment ? "<p>The top asset earns a roster-space credit when the other package has more supporting value.</p>" : "";
-  fillTradeDetail(host, "values", `${renderSharedBreakdown(comparison, view.model)}${credit}
-    ${renderValuesFreshness(freshness)}<a href="https://github.com/nikoskiouris/Dynasty-Ticker/tree/develop/player-values">Value methodology</a>`);
-  fillOfferControls(host, view, comparison);
-  fillTradeDetail(host, "history", sharedHistoryHtml(shared));
-  void updateTradeReceipts(host.querySelector(".trade-receipts"), view, state.valueBundles.players);
 }
 
 function draftComparison(view) {
@@ -5456,14 +4843,6 @@ function draftComparison(view) {
     return { assetId: item.assetId, name: name || `Player ${playerIdFromAssetId(item.assetId)}`, value: view.priceOf(item), unpriced: view.priced.get(item.uid)?.estimated };
   });
   return sharedPackages({ left: rows("left"), right: rows("right"), model: view.model });
-}
-
-function fillOfferControls(host, view, comparison) {
-  fillTradeDetail(host, "picks", renderPickSlotControls(view));
-  const verdict = view.model.verdict;
-  const evenUp = !comparison.incomplete && comparison.leading ? findEvenUpOptions(view) : null;
-  const labels = { Give: `${draftSideLabel("left", view)} receives`, Get: `${draftSideLabel("right", view)} receives` };
-  fillTradeDetail(host, "counter", evenUp ? `<p>${escapeHtml(evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), labels))}</p>` : "");
 }
 
 // Side headers stick under whatever page chrome is pinned at this width.
@@ -5485,34 +4864,6 @@ window.addEventListener("resize", () => syncTradeStickyTop(), { passive: true })
 // prices and verdict are the calculator's own.
 // ---------------------------------------------------------------------------
 
-function snapshotTradeTalkInput(host) {
-  const input = host?.querySelector?.("#trade-talk-input");
-  if (!input) return null;
-  return {
-    value: input.value,
-    activeAssetId: host.querySelector(".smart-trade-option[aria-selected=true] [data-asset-id]")?.dataset.assetId,
-    focused: document.activeElement === input,
-    start: input.selectionStart,
-    end: input.selectionEnd,
-    expanded: input.getAttribute("aria-expanded") === "true",
-  };
-}
-
-function restoreTradeTalkInput(host, snap) {
-  const input = host?.querySelector?.("#trade-talk-input");
-  if (!input || !snap) return;
-  input.value = snap.value;
-  if (!snap.focused) return;
-  input.focus({ preventScroll: true });
-  if (snap.expanded && snap.activeAssetId) refreshSmartTradeSearch(input, snap.activeAssetId);
-  else if (!snap.expanded) dismissSmartTradeList(input);
-  try {
-    input.setSelectionRange(snap.start ?? snap.value.length, snap.end ?? snap.value.length);
-  } catch {
-    // Some input types reject a caret range.
-  }
-}
-
 function tradeSearchSide() {
   if (selectedTradeSearchSide) return selectedTradeSearchSide;
   return state.valueCalc.right.length && !state.valueCalc.left.length ? "left" : "right";
@@ -5521,38 +4872,6 @@ function tradeSearchSide() {
 function tradeSearchPlaceholder() {
   if (!selectedTradeSearchSide) return TRADE_EXAMPLE;
   return `Player or pick for ${tradeSearchSide() === "left" ? "Team 2" : "Team 1"}`;
-}
-
-function renderTradeTalk() {
-  return `<section class="talk-box smart-trade-search" aria-labelledby="trade-talk-label">
-    <form class="talk-form" data-trade-talk novalidate>
-      <label id="trade-talk-label" for="trade-talk-input">Search for a player or pick, or enter both sides of an offer</label>
-      <div class="talk-row"><input id="trade-talk-input" name="say" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="smart-trade-list" data-input="smart-trade" maxlength="${TRADE_TALK_MAX}" placeholder="${tradeSearchPlaceholder()}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" /><button type="submit" class="talk-send">Check an offer</button></div>
-      <div id="smart-trade-list" class="smart-trade-list" role="listbox" hidden></div>
-      <span id="smart-trade-count" class="sr-only" role="status" aria-live="polite"></span>
-    </form>
-    <p id="talk-toast" class="sr-only" role="status" hidden></p>
-  </section>`;
-}
-
-// Focusing the empty add box shows the browsed team's roster again.
-document.addEventListener("focusin", (event) => {
-  const input = event.target?.closest?.("[data-input='smart-trade']");
-  if (input) refreshSmartTradeSearch(input);
-});
-
-document.addEventListener("focusout", (event) => {
-  const form = event.target?.closest?.("[data-trade-talk]");
-  if (form && !form.contains(event.relatedTarget)) dismissSmartTradeList(form.querySelector("#trade-talk-input"));
-});
-
-function dismissSmartTradeList(input) {
-  const list = document.getElementById("smart-trade-list");
-  if (list) list.hidden = true;
-  input?.setAttribute("aria-expanded", "false");
-  input?.removeAttribute("aria-activedescendant");
-  const count = document.getElementById("smart-trade-count");
-  if (count) count.textContent = "";
 }
 
 // "Browse" a team: with the box empty, the list shows that team's roster
@@ -5571,37 +4890,21 @@ function partnerRosterRows(view) {
     .slice(0, 25);
 }
 
-function refreshSmartTradeSearch(input, activeAssetId) {
-  const list = el.calculatorShell?.querySelector("#smart-trade-list");
-  if (!list) return;
-  const query = input.value.trim();
-  if (!activeAssetId && list.dataset.query === query) {
-    activeAssetId = list.querySelector("[aria-selected=true] [data-asset-id]")?.dataset.assetId;
-  }
-  list.dataset.query = query;
-  const view = buildDraftView();
+function smartTradeMatches(query, view) {
   const names = withPlayerDirectoryNames(view.basis.nameMap, state.players);
   const matches = query ? listValueCalcAssets(view.basis.values, names, { query, limit: 0, minSeason: nextRookieDraftSeason() }) : partnerRosterRows(view);
-  const rows = matches.filter((asset) => !valueCalcHasAsset(view.draft, asset)).slice(0, 20);
-  list.innerHTML = rows.map((row, index) => {
-    const player = row.assetType === "player" ? playerRecordFor(row.assetId) : null;
-    const detail = [player?.position, player?.team, formatNumber(row.value)].filter(Boolean).join(" · ");
-    const buttons = ["right", "left"].map((side) => {
-      const team = escapeHtml(draftReceivingTeam(side, view));
-      return `<button type="button" class="calc-item smart-trade-add" data-action="smart-add" data-side="${side}" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="${row.assetType}"${row.leagueId ? ` data-league-id="${escapeHtml(row.leagueId)}"` : ""} aria-label="Add ${escapeHtml(row.name)} to ${team}">→ ${team}</button>`;
-    }).join("");
-    return `<div id="smart-option-${index}" class="smart-trade-option" role="option" aria-selected="${row.assetId === activeAssetId}">${renderPlayerFace(facePlayerId(row), row.name, { size: "sm" })}<span class="smart-trade-name">${escapeHtml(row.name)} <small>${escapeHtml(detail)}</small></span>${buttons}</div>`;
-  }).join("");
-  list.hidden = !rows.length;
-  input.setAttribute("aria-expanded", rows.length ? "true" : "false");
-  const selected = list.querySelector("[aria-selected=true]");
-  if (selected) input.setAttribute("aria-activedescendant", selected.id);
-  else input.removeAttribute("aria-activedescendant");
-  const count = document.getElementById("smart-trade-count");
-  if (!count) return;
-  const smartTradeSide = tradeSearchSide();
-  count.classList.toggle("sr-only", rows.length > 0 || !matches.length);
-  count.textContent = rows.length ? `${rows.length} ${rows.length === 1 ? "option" : "options"}. Enter adds to ${draftReceivingTeam(smartTradeSide, view)}. Shift Enter adds to ${draftReceivingTeam(smartTradeSide === "right" ? "left" : "right", view)}.` : matches.length ? "Already in this trade." : query ? "No matching assets. Enter to interpret a whole trade." : "";
+  const rows = matches.filter(asset => !valueCalcHasAsset(view.draft, asset)).slice(0, 20).map(asset => {
+    const player = asset.assetType === "player" ? playerRecordFor(asset.assetId) : null;
+    return { ...asset, playerId: facePlayerId(asset), detail: [player?.position, player?.team, formatNumber(asset.value)].filter(Boolean).join(" · ") };
+  });
+  return { rows, matches: matches.length };
+}
+
+function cancelPendingTalkChoice() {
+  if (tradeTalkLog[0]?.pendingPlan) {
+    tradeTalkLog = [];
+    patchTradeTalkLog();
+  }
 }
 
 function pickSmartTradeAsset(target) {
@@ -5611,33 +4914,7 @@ function pickSmartTradeAsset(target) {
   patchTradeDraft();
   announceDraftEdit(`Added ${target.dataset.name} to ${draftReceivingTeam(target.dataset.side, buildDraftView())}.`);
   const input = document.getElementById("trade-talk-input");
-  if (input) { input.value = ""; refreshSmartTradeSearch(input); input.focus({ preventScroll: true }); }
-}
-
-function renderTalkChip(chip) {
-  return `<button type="button" class="talk-chip" data-action="${chip.resolve ? "talk-choose" : "talk-add"}" data-side="${chip.side === "right" ? "right" : "left"}" data-asset-id="${escapeHtml(chip.assetId)}" data-name="${escapeHtml(chip.name)}" data-kind="${chip.assetType === "pick" ? "pick" : "player"}"${chip.leagueId ? ` data-league-id="${escapeHtml(chip.leagueId)}"` : ""}>${escapeHtml(chip.label || chip.name)}${chip.value ? ` <span class="talk-chip-value">${formatNumber(chip.value)}</span>` : ""}</button>`;
-}
-
-// Confirmations ("Added Josh Allen to You give.") flash as a toast. Anything
-// that needs an answer or explains a miss stays on screen.
-function renderTradeTalkLog() {
-  const turn = tradeTalkLog[0];
-  if (!turn) return "";
-  const showLines = turn.sticky && turn.lines.length > 0;
-  const showConnect = turn.connectLine && !state.leagueId;
-  if (!showLines && !showConnect && !turn.groups.length) return "";
-  return `
-    <div class="talk-turn">
-      ${showLines ? `<div class="talk-lines">${turn.lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>` : ""}
-      ${showConnect ? `<div class="talk-lines"><p>${escapeHtml(turn.connectLine)}</p></div><button type="button" class="talk-connect" data-action="draft-connect">Connect my league</button>` : ""}
-      ${turn.groups.map((group, index) => `
-        <div class="talk-choice" data-choice-index="${index}" role="group" aria-label="${escapeHtml(group.title)}">
-          <p class="talk-choice-title">${escapeHtml(group.title)}</p>
-          <div class="talk-chips">${group.chips.map(renderTalkChip).join("")}</div>
-        </div>
-      `).join("")}
-    </div>
-  `;
+  if (input) { input.value = ""; tradeSearch.current?.refresh(); input.focus({ preventScroll: true }); }
 }
 
 // Remove, Clear, Swap and Restore change the trade silently for a screen
@@ -5695,7 +4972,7 @@ function tradeTalkNext(view) {
 
 function patchTradeTalkLog() {
   const log = el.calculatorShell?.querySelector("#talk-log");
-  if (log) log.innerHTML = renderTradeTalkLog();
+  if (log) paintTradeDraft();
 }
 
 function tradeTalkContext(view) {
@@ -5789,7 +5066,7 @@ function runTradeTalk(text, pendingPlan = null) {
   const changed = draftAssetKey(result.draft) !== draftAssetKey(state.valueCalc)
     || result.draft.partnerRosterId !== state.valueCalc.partnerRosterId;
   if (changed) {
-    rememberTalkChange(say, state.valueCalc, result.draft);
+    tradeTalkUndo = recordTalkEdit(tradeTalkUndo, say, state.valueCalc, result.draft);
     if (plan.intent === "clear") replaceDraft(result.draft, "Cleared both sides.", { fromTalk: true });
     else if (plan.replace) replaceDraft(result.draft, "", { fromTalk: true });
     else setDraft(result.draft, { fromTalk: true });
@@ -5880,13 +5157,13 @@ function runTradeTalk(text, pendingPlan = null) {
       : tradeTalkNext(after),
   }];
   analyticsTrack("trade_described", { intent: plan.intent });
-  patchTradeDraft(["left", "right"]);
+  patchTradeDraft();
   patchTradeTalkLog();
   showTalkToast(sticky ? [] : lines);
   const input = document.getElementById("trade-talk-input");
   if (input) {
     input.value = result.held ? say : "";
-    dismissSmartTradeList(input);
+    tradeSearch.current?.dismiss();
   }
 }
 
@@ -5904,34 +5181,15 @@ function chooseTradeTalkAsset(target) {
   });
 }
 
-function talkDraftKey(draft) {
-  return `${draftAssetKey(draft)}|${draft?.partnerRosterId ?? ""}`;
-}
-
-function rememberTalkChange(say, before, after) {
-  tradeTalkUndo.push({ say, before, afterKey: talkDraftKey(after) });
-  if (tradeTalkUndo.length > TRADE_TALK_UNDO_MAX) tradeTalkUndo.shift();
-}
-
 // Undo only takes back the talk box's own last change. If the trade was edited
 // another way since then, rolling back would erase that work, so it says so.
 function undoTradeTalk(say) {
-  const last = tradeTalkUndo[tradeTalkUndo.length - 1];
-  let line;
-  let undone = false;
-  if (!last) {
-    line = "Nothing to undo.";
-  } else if (talkDraftKey(state.valueCalc) !== last.afterKey) {
-    tradeTalkUndo = [];
-    line = "Undo unavailable after a manual edit.";
-  } else {
-    tradeTalkUndo.pop();
-    setDraft(last.before, { fromTalk: true });
-    undone = true;
-    line = `Undid “${last.say}”.`;
-  }
+  const { history, message: line, previous } = undoTalkEdit(tradeTalkUndo, state.valueCalc);
+  tradeTalkUndo = history;
+  const undone = Boolean(previous);
+  if (previous) setDraft(previous, { fromTalk: true });
   tradeTalkLog = [{ say, lines: [line], sticky: !undone, groups: [], next: tradeTalkNext(buildDraftView()) }];
-  patchTradeDraft(["left", "right"]);
+  patchTradeDraft();
   patchTradeTalkLog();
   showTalkToast(undone ? [line] : []);
 }
@@ -5948,9 +5206,9 @@ function addTalkChip(target) {
   const after = buildDraftView();
   const label = draftReceivingTeam(side, after);
   const line = added ? `Added ${target.dataset.name} to ${label}.` : `${target.dataset.name} is already in the trade.`;
-  if (added) rememberTalkChange(`add ${target.dataset.name}`, before, state.valueCalc);
+  if (added) tradeTalkUndo = recordTalkEdit(tradeTalkUndo, `add ${target.dataset.name}`, before, state.valueCalc);
   tradeTalkLog = [{ say: target.dataset.name, lines: [line], sticky: false, groups: [], next: tradeTalkNext(after) }];
-  patchTradeDraft(["left", "right"]);
+  patchTradeDraft();
   patchTradeTalkLog();
   showTalkToast([line]);
 }
@@ -5961,7 +5219,7 @@ function handleTradeTalkSubmit(event) {
   event.preventDefault();
   const input = form.querySelector("#trade-talk-input");
   const say = input?.value || "";
-  if (input) { input.value = ""; refreshSmartTradeSearch(input); }
+  if (input) { input.value = ""; tradeSearch.current?.refresh(); }
   runTradeTalk(say);
   return true;
 }
@@ -5969,56 +5227,11 @@ function handleTradeTalkSubmit(event) {
 
 // Taps and background data refresh everything except the search boxes, so the
 // keyboard stays up on phones and iPads.
-function patchTradeDraft(listSides = []) {
-  const host = el.calculatorShell;
-  if (!host?.querySelector(".calc-grid, .shared-glance") || !draftValuesReady()) {
-    renderTradeDraft();
-    return;
-  }
-  const before = state.droppedPlayerNote;
-  dropUnknownDraftPlayers();
-  if (state.droppedPlayerNote !== before) {
-    renderTradeDraft();
-    return;
-  }
-  const view = buildDraftView();
-  // Editing a shared trade (or landing on one) switches layout: full render.
-  if ((host.dataset.sharedView === "1") !== Boolean(activeSharedTrade(view.draft))) {
-    renderTradeDraft();
-    return;
-  }
-  if (host.dataset.sharedView === "1") {
-    paintSharedTrade(host, view, activeSharedTrade(view.draft));
-    return;
-  }
-  ["left", "right"].forEach((side) => {
-    const pane = host.querySelector(`[data-draft-side="${side}"]`);
-    if (!pane) return;
-    const title = pane.querySelector(".draft-pane-title");
-    if (title) title.innerHTML = renderDraftPaneTitle(side, view);
-    const total = pane.querySelector(".calc-pane-total");
-    if (total) total.innerHTML = renderDraftTotal(side, view);
-    const slot = pane.querySelector(".draft-partner-slot");
-    if (slot) slot.innerHTML = renderDraftPartnerPicker(view);
-    const tokens = pane.querySelector(".calc-selected");
-    if (tokens) tokens.innerHTML = renderDraftTokens(side, view);
-    const notes = pane.querySelector(".draft-notes");
-    if (notes) notes.innerHTML = renderDraftNotes(side, view);
-    if (listSides.includes(side)) patchDraftSuggestions(side, view);
-  });
-  const search = host.querySelector("#trade-talk-input");
-  if (search) search.placeholder = tradeSearchPlaceholder();
-  paintEditorVerdict(host, view);
-  const basisEl = host.querySelector("#draft-basis");
-  if (basisEl) basisEl.innerHTML = renderDraftBasis(view);
-  const notice = host.querySelector("#draft-notice");
-  if (notice) notice.innerHTML = `${renderBadShareNotice()}${renderDroppedPlayerNotice()}${renderDraftNotice()}`;
-  const team = host.querySelector("#draft-team");
-  if (team) team.innerHTML = renderDraftTeam(view);
-  const actions = host.querySelector("#draft-actions");
-  if (actions) actions.innerHTML = renderDraftActions(view);
+function patchTradeDraft() {
+  renderTradeDraft();
   if (tradeAdviceOpen()) {
-    if (tradeAdviceReady(view)) openTradeAdvice(renderTradeAdvicePanel(tradeAdviceSections(view)));
+    const view = buildDraftView();
+    if (tradeAdviceReady(view)) openTradeAdvice(tradeAdviceSections(view));
     else closeTradeAdvice();
   }
 }
@@ -6069,73 +5282,17 @@ document.addEventListener("click", (event) => {
   switch (target.dataset.action) {
     case "trade-advice-open":
       if (!tradeAdviceReady(view)) return;
-      openTradeAdvice(renderTradeAdvicePanel(tradeAdviceSections(view)), { trigger: target });
-      break;
-    case "trade-advice-close":
-      closeTradeAdvice();
+      openTradeAdvice(tradeAdviceSections(view), { trigger: target });
       break;
     case "trade-advice-apply":
       if (addDraftAsset(target.dataset.side === "right" ? "right" : "left", {
         assetId: target.dataset.assetId, name: target.dataset.name,
-      })) patchTradeDraft([]); // repaints the panel with the new verdict
+      })) patchTradeDraft(); // repaints the panel with the new verdict
       break;
     default:
       break;
   }
 });
-
-function patchDraftSuggestions(side, view = buildDraftView()) {
-  const list = el.calculatorShell?.querySelector(`#value-list-${side}`);
-  if (!list) return;
-  const query = side === "right" ? view.draft.rightQuery : view.draft.leftQuery;
-  list.classList.toggle("is-browse", !String(query || "").trim());
-  list.innerHTML = renderDraftSuggestions(side, view);
-}
-
-function refreshDraftSuggestions(side) {
-  if (!el.calculatorShell?.querySelector(".calc-grid") || !draftValuesReady()) {
-    renderTradeDraft();
-    return;
-  }
-  const sides = side === "right" || side === "left" ? [side] : ["left", "right"];
-  const view = buildDraftView();
-  sides.forEach((key) => patchDraftSuggestions(key, view));
-}
-
-function renderDraftBasis(view) {
-  const legacy = activeSharedTrade(view.draft)?.decoded?.legacyFormat || state.legacyValueLink;
-  return `<div class="draft-basis-row"><p class="draft-format-fixed">12-team Superflex · Full PPR · 0–100 per asset</p>
-    ${legacy ? `<p class="muted">1QB link · Repriced with the current Superflex football model.</p>` : ""}</div>`;
-}
-
-function renderBadShareNotice() {
-  if (!state.badShareLink) return "";
-  return `
-    <div class="share-broken" role="alert">
-      <h3>This trade link is broken or expired</h3>
-      <p>Ask the sender for a new link.</p>
-      <a class="ghost-btn" href="/trade">Open Trade Calculator</a>
-    </div>
-  `;
-}
-
-function renderDraftNotice(compact = false) {
-  const text = draftNoticeText({
-    note: draftReplaced?.note || "",
-    saved: draftReplaced?.draft,
-    current: state.valueCalc,
-  });
-  if (!text) return "";
-  return `
-    <div class="draft-notice" role="status">
-      <p>${escapeHtml(compact ? "Previous trade saved." : text)}</p>
-      <div class="draft-notice-actions">
-        <button type="button" class="ghost-btn" data-action="draft-restore">Restore draft</button>
-        <button type="button" class="ghost-btn" data-action="draft-dismiss">Keep new</button>
-      </div>
-    </div>
-  `;
-}
 
 function draftReceivingTeam(side, view) {
   if (activeSharedTrade(view.draft)) return side === "right" ? "Team 1" : "Team 2";
@@ -6156,59 +5313,6 @@ function draftSideLead(side, view) {
 function draftSideLabel(side, view) {
   const lead = draftSideLead(side, view);
   return lead ? `the ${lead} side` : `${draftReceivingTeam(side, view)}’s side`;
-}
-
-function renderDraftPaneTitle(side, view) {
-  const lead = draftSideLead(side, view);
-  const team = draftReceivingTeam(side, view);
-  return lead
-    ? `<small>${escapeHtml(team)} receives</small><h3>${escapeHtml(lead)} side</h3>`
-    : `<h3>${escapeHtml(team)} receives</h3>`;
-}
-
-function renderDraftTotal(side, view) {
-  const items = view.draft[side] || [];
-  if (!items.length) return "";
-  const missing = items.some((item) => view.priced.get(String(item.uid))?.estimated);
-  const listed = side === "left" ? view.give : view.get;
-  const adj = view.missingPrices ? null : view.model?.adjustment;
-  const extra = adj?.amount > 0 && adj.side === side ? roundPrice(adj.amount) : 0;
-  return `
-    ${extra ? `<p class="trade-adjustment"><span>${escapeHtml(STAR_PREMIUM_KEY)}</span><span>+${formatNumber(extra)}</span></p>` : ""}
-    <p class="trade-total"><span>${extra ? "Adjusted total" : "Total"}</span><strong>${missing ? "Unavailable" : formatNumber(listed + extra)}</strong></p>
-  `;
-}
-
-function renderDraftPartnerPicker(view) {
-  if (!view.basis.connected || !view.me) return "";
-  const others = state.normalizedRosters
-    .filter((roster) => String(roster.rosterId) !== String(view.me.rosterId))
-    .sort((a, b) => a.manager.displayName.localeCompare(b.manager.displayName, undefined, { numeric: true, sensitivity: "base" }));
-  const selected = String(view.context?.partnerRosterId || "");
-  return `
-    <label class="draft-partner">
-      <span>Browse</span>
-      <select data-change="draft-partner" aria-label="Team to browse">
-        <option value="" ${selected ? "" : "selected"}>Any team</option>
-        ${others.map((roster) => `<option value="${escapeHtml(roster.rosterId)}" ${String(roster.rosterId) === selected ? "selected" : ""}>${escapeHtml(roster.manager.displayName)}${roster.manager.teamName ? ` · ${escapeHtml(roster.manager.teamName)}` : ""}</option>`).join("")}
-      </select>
-    </label>
-  `;
-}
-
-function renderSelectedTokenLabel(asset) {
-  const face = renderPlayerFace(facePlayerId(asset), asset?.name, { size: "sm" });
-  if (!face) return `<span class="selected-token-label">${escapeHtml(asset?.name || "")}</span>`;
-  const id = String(asset?.assetId || "");
-  const name = /^player:\d+$/.test(id)
-    ? `<button type="button" class="link-btn player-link player-name-text" data-action="open-player" data-asset-id="${escapeHtml(id)}">${escapeHtml(asset.name)}</button>`
-    : `<span class="player-name-text">${escapeHtml(asset.name)}</span>`;
-  return `<span class="selected-token-label player-name">${face}${name}</span>`;
-}
-
-function draftItemMismatch(view, item) {
-  const row = view.context?.items.get(String(item.uid));
-  return Boolean(view.basis.connected && view.context && !view.context.needsTeam && row && row.status !== "ok");
 }
 
 // A routed or shared draft is built from ids before names load. Resolve the
@@ -6245,33 +5349,27 @@ function requestDraftPlayerNames() {
     });
 }
 
-function renderDraftTokens(side, view) {
-  const items = view.draft[side] || [];
-  if (!items.length) return "";
+function tradePaneData(side, view) {
   const names = withPlayerDirectoryNames(view.basis.nameMap, state.players);
-  return items.map((rawItem) => {
-    const price = view.priced.get(String(rawItem.uid));
-    const name = draftItemDisplayName(rawItem, names);
-    const fallbackName = draftNamesSettled ? `Sleeper player ${String(rawItem.assetId).replace(/^player:/, "")}` : "";
+  const tokens = view.draft[side].map(item => {
+    const price = view.priced.get(String(item.uid));
+    const name = draftItemDisplayName(item, names);
     if (!name) requestDraftPlayerNames();
-    // Keep the resolved name on the draft so notes and offer text read it too.
-    else if (rawItem.name !== name && !Object.isFrozen(rawItem)) rawItem.name = name;
-    const item = { ...rawItem, name };
-    const label = name
-      ? renderSelectedTokenLabel(item)
-      : fallbackName ? `<span class="selected-token-label">${escapeHtml(fallbackName)}</span>`
-      : `<span class="selected-token-label is-loading"><span class="name-skeleton" aria-hidden="true"></span><span class="sr-only">Loading player name</span></span>`;
-    const meta = draftItemMeta(item);
-    return `
-      <span class="selected-token${draftItemMismatch(view, item) ? " is-mismatch" : ""}" data-uid="${escapeHtml(item.uid)}">
-        ${label.includes("player-face") ? "" : `<span class="token-face-blank" aria-hidden="true"></span>`}
-        ${label}
-        ${meta ? `<span class="selected-token-meta">${escapeHtml(meta)}</span>` : ""}
-        <span class="selected-token-price" title="Value">${price?.estimated ? "Unavailable" : formatNumber(price?.value)}</span>
-        <button type="button" class="selected-token-remove" data-action="value-remove" data-side="${side}" data-uid="${escapeHtml(item.uid)}" aria-label="${escapeHtml(name || fallbackName ? `Remove ${name || fallbackName}` : "Remove")}"><span aria-hidden="true">×</span></button>
-      </span>
-    `;
-  }).join("");
+    else if (item.name !== name && !Object.isFrozen(item)) item.name = name;
+    return {
+      uid: item.uid, assetId: item.assetId, name,
+      fallback: draftNamesSettled ? `Sleeper player ${String(item.assetId).replace(/^player:/, "")}` : "",
+      playerId: facePlayerId(item), meta: draftItemMeta({ ...item, name }),
+      price: price?.estimated ? "Unavailable" : formatNumber(price?.value),
+    };
+  });
+  const missing = view.draft[side].some(item => view.priced.get(String(item.uid))?.estimated);
+  const adjustment = !view.missingPrices && view.model.adjustment;
+  const extra = adjustment && adjustment.side === side ? roundPrice(adjustment.amount) : 0;
+  const listed = side === "left" ? view.give : view.get;
+  return { side, tokens, lead: draftSideLead(side, view), team: draftReceivingTeam(side, view),
+    extraLabel: STAR_PREMIUM_KEY, extra: extra ? formatNumber(extra) : "",
+    total: !tokens.length ? "" : missing ? "Unavailable" : formatNumber(listed + extra) };
 }
 
 // Position and NFL team for a priced player, from the value snapshot (or the
@@ -6290,209 +5388,6 @@ function draftItemMeta(item) {
   // One decimal, as on Player Rankings and the player page (24.6, not 24.59).
   const age = Number(record.age);
   return [record.position, record.team, age > 0 ? `${age.toFixed(1)} yr` : ""].filter(Boolean).join(" · ");
-}
-
-// Per-piece breakdown, shown under the verdict's "Why?".
-function renderDraftNotes(side, view) {
-  if (!view.basis.connected || !view.context || view.context.needsTeam) return "";
-  const notes = (view.draft[side] || []).map((item) => {
-    const row = view.context.items.get(String(item.uid));
-    if (!row || row.status === "ok") return "";
-    const owner = row.ownerRosterId != null ? findNormalizedRoster(row.ownerRosterId)?.manager?.displayName : "";
-    const real = row.status === "generic" ? leaguePickForGeneric(item, side, {
-      draft: view.draft,
-      rosters: state.normalizedRosters,
-      meRosterId: view.me?.rosterId ?? null,
-      partnerRosterId: view.context.partnerRosterId || null,
-    }) : null;
-    if (real) {
-      const partner = findNormalizedRoster(view.context.partnerRosterId)?.manager?.displayName;
-      const whose = side === "left" ? ("your roster") : (partner ? `${partner}’s roster` : "their roster");
-      const label = `${item.name.replace(/^(\d{4} )(?:early |mid |late )/i, "$1")} on ${whose}`;
-      return `<li><strong>${escapeHtml(item.name)}:</strong> Generic pick at its published value. <button type="button" class="inline-link" data-action="draft-use-league-pick" data-uid="${escapeHtml(item.uid)}" data-asset-id="${escapeHtml(real.assetId)}">Use the ${escapeHtml(label)}</button></li>`;
-    }
-    return `<li><strong>${escapeHtml(item.name)}:</strong> ${escapeHtml(describeDraftItem(row, { ownerName: owner, kind: item.assetType }))}</li>`;
-  }).filter(Boolean);
-  return notes.length ? `<ul class="draft-note-list">${notes.join("")}</ul>` : "";
-}
-
-function draftSearchPlaceholder(side, view) {
-  if (!view.basis.connected) return `+ Add player or pick, like ${nextRookieDraftSeason()} early 1st`;
-  if (side === "left") return "Your players and picks";
-  return "Their players and picks";
-}
-
-function renderDraftPane(side, view) {
-  const left = side === "left";
-  return `
-    <section class="calc-pane ${left ? "team-a" : "team-b"}" data-draft-side="${side}">
-      <header class="calc-pane-head">
-        <div class="draft-pane-title">${renderDraftPaneTitle(side, view)}</div>
-        <button type="button" class="ghost-btn btn-sm draft-add-focus" data-action="smart-focus" data-side="${side}" aria-label="Add player or pick to ${escapeHtml(draftReceivingTeam(side, view))}">+ Add</button>
-      </header>
-      ${left ? "" : `<div class="draft-partner-slot">${renderDraftPartnerPicker(view)}</div>`}
-      <div class="calc-selected">${renderDraftTokens(side, view)}</div>
-      <div class="calc-pane-total">${renderDraftTotal(side, view)}</div>
-      <div class="draft-notes">${renderDraftNotes(side, view)}</div>
-    </section>
-  `;
-}
-
-function draftSearchRow(asset) {
-  const pick = asset.assetType === "pick";
-  const bucket = pick ? getAssetPickBucket(asset) : "";
-  return {
-    assetId: asset.assetId,
-    name: asset.name,
-    assetType: asset.assetType,
-    season: pick ? String(asset.raw?.season || parsePickAssetId(asset.assetId)?.season || "") : "",
-    round: pick ? Number(asset.raw?.round || parsePickAssetId(asset.assetId)?.round || 0) : 0,
-    bucket,
-    bucketLabel: pick ? formatPickBucketLabel(bucket) : "",
-  };
-}
-
-function draftSuggestionRows(side, view) {
-  const { basis, draft } = view;
-  const query = String((side === "right" ? draft.rightQuery : draft.leftQuery) || "").trim();
-  const names = withPlayerDirectoryNames(basis.nameMap, state.players);
-  if (!basis.connected) {
-    if (!query) return [];
-    const added = new Set([...draft.left, ...draft.right]
-      .filter((item) => !isGenericPickAssetId(item.assetId))
-      .map((item) => item.assetId));
-    return listValueCalcAssets(basis.values, names, { query, limit: 40, minSeason: nextRookieDraftSeason() })
-      .filter((row) => !added.has(row.assetId))
-      .map((row) => {
-        const record = row.assetType === "player" ? playerRecordFor(row.assetId) : {};
-        return {
-          assetId: row.assetId,
-          name: row.name,
-          assetType: row.assetType,
-          position: String(record.position || ""),
-          value: row.value,
-          estimated: false,
-          context: String(record.team || ""),
-          hint: wholeRoundPickHint(row, query),
-          leagueId: "",
-        };
-      });
-  }
-  const meId = view.me ? String(view.me.rosterId) : "";
-  const partnerId = String(view.context?.partnerRosterId || "");
-  const taken = new Set([...draft.left, ...draft.right]
-    .filter((item) => !isGenericPickAssetId(item.assetId))
-    .map((item) => item.assetId));
-  const rostered = new Set();
-  const rows = [];
-  for (const roster of state.normalizedRosters) {
-    const rosterId = String(roster.rosterId);
-    for (const asset of roster.assets || []) {
-      if (!isTradeEligibleAsset(asset)) continue;
-      rostered.add(asset.assetId);
-      if (taken.has(asset.assetId)) continue;
-      if (side === "right" && rosterId === meId) continue;
-      if (!query) {
-        const browseId = side === "left" ? meId : partnerId;
-        if (!browseId || rosterId !== browseId) continue;
-      } else if (!valueCalcAssetMatchesQuery(draftSearchRow(asset), query)) {
-        continue;
-      }
-      const price = draftMarketPrice(asset, basis);
-      if (asset.assetType !== "pick" && !(Number(price.value) > 0)) continue;
-      const mine = rosterId === meId;
-      rows.push({
-        assetId: asset.assetId,
-        name: asset.name,
-        assetType: asset.assetType,
-        position: asset.assetType === "player" ? formatPlayerPositionLabel(asset) : "",
-        value: price.value,
-        estimated: price.estimated,
-        slot: Number(asset.raw?.projectedDraftSlot) || 0,
-        round: Number(asset.raw?.round) || 0,
-        context: mine ? ("Your roster") : roster.manager.displayName,
-        leagueId: isLeaguePickAssetId(asset.assetId) ? String(state.leagueId) : "",
-        hint: price.estimated ? "" : futureRoundPriceHint(asset, state.league?.season),
-        group: side === "left" ? (mine ? 0 : 2) : (rosterId === partnerId ? 0 : 1),
-      });
-    }
-  }
-  if (query) {
-    listValueCalcAssets(basis.values, names, { query, limit: 60 }).forEach((row) => {
-      if (rostered.has(row.assetId) || taken.has(row.assetId)) return;
-      rows.push({
-        assetId: row.assetId,
-        name: row.name,
-        assetType: row.assetType,
-        position: row.assetType === "player" ? String(playerRecordFor(row.assetId).position || "") : "",
-        value: row.value,
-        estimated: false,
-        context: row.assetType === "pick" ? "Generic pick" : "Not on a roster here",
-        leagueId: "",
-        group: 3,
-      });
-    });
-  }
-  return rows
-    .sort((a, b) => (
-      a.assetType === "pick" && b.assetType === "pick"
-        ? compareTradeSearchPicks(a, b)
-        : a.group - b.group || b.value - a.value || a.name.localeCompare(b.name)
-    ))
-    .slice(0, 40);
-}
-
-function renderDraftSuggestions(side, view) {
-  const query = String((side === "right" ? view.draft.rightQuery : view.draft.leftQuery) || "").trim();
-  const names = withPlayerDirectoryNames(view.basis.nameMap, state.players);
-  const rawRows = draftSuggestionRows(side, view);
-  const rows = rawRows.flatMap((row) => {
-    if (row.assetType === "pick") return [row];
-    const name = tradeRowName(row, names);
-    return name ? [{ ...row, name }] : [];
-  });
-  if (!rows.length && rawRows.length) {
-    if (!rankValuesReady()) {
-      void ensureValuesLoaded("").catch((err) => {
-        console.warn("Could not preload valuation data", err);
-    if (!pricesReady()) {
-      valuesLoadFailed = true;
-      requestActivePageRender();
-    }
-      });
-    }
-    return `<div class="player-item muted">Loading names…</div>`;
-  }
-  if (!rows.length && !view.basis.connected && query && !Object.keys(view.basis.values || {}).length) {
-    void ensureValuesLoaded("").catch((err) => {
-      console.warn("Could not preload valuation data", err);
-    });
-    return `<div class="player-item muted">Loading names…</div>`;
-  }
-  if (!rows.length) {
-    if (query) {
-      const past = pastPickSeasonHint(query, nextRookieDraftSeason(), view.basis.values);
-      return `<div class="player-item muted" role="status">No matching players or picks.${past ? ` ${escapeHtml(past)}` : ""}</div>`;
-    }
-    if (view.basis.connected && side === "right" && view.me) return `<div class="player-item muted">Type a name, or pick a team to browse.</div>`;
-    return "";
-  }
-  return rows.map((row, index) => `
-    <div class="player-item calc-item" ${calcOptionAttrs({ side, assetId: row.assetId, index })} data-action="value-add" data-side="${side}" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="${row.assetType === "pick" ? "pick" : "player"}"${row.leagueId ? ` data-league-id="${escapeHtml(row.leagueId)}"` : ""}>
-      <div class="asset-row-top">
-        ${renderPlayerFace(facePlayerId(row), row.name, { size: "sm" })}
-        <div class="asset-name-stack">
-          <strong>${escapeHtml(row.name)}</strong>
-          <div class="asset-meta">
-            <span class="asset-pill ${row.assetType === "pick" ? "gold" : ""}">${row.assetType === "pick" ? "Pick" : escapeHtml(row.position || "Player")}</span>
-            ${row.context ? `<span class="asset-context">${escapeHtml(row.context)}</span>` : ""}
-            ${row.hint ? `<span class="pick-value-hint">${escapeHtml(row.hint)}</span>` : ""}
-          </div>
-        </div>
-        <span class="asset-value-badge" title="Value">${row.estimated ? "Unavailable" : formatNumber(row.value)}</span>
-      </div>
-    </div>
-  `).join("");
 }
 
 function nextRookieDraftSeason() {
@@ -6564,21 +5459,6 @@ function noteTradeChecked(draft) {
   queueMicrotask(() => analyticsTrack("trade_checked", { mode }, { once }));
 }
 
-function renderDraftActions(view, shared = false) {
-  const ready = tradeAdviceReady(view);
-  const empty = !view.draft.left.length && !view.draft.right.length;
-  if (empty) return "";
-  const large = [view.draft.left, view.draft.right].some((side) => side.length > SHARE_MAX_SIDE);
-  return `
-    ${shared ? '<button type="button" class="shared-edit-btn" data-action="shared-edit">Make a counteroffer</button>' : ""}
-    ${ready && !shared ? renderTradeAdviceButton({ ready }) : ""}
-    ${draftShareCode(view) ? '<button type="button" class="ghost-btn btn-sm calc-share" data-action="trade-share">Share trade</button>' : ""}
-    ${shared ? '<a class="shared-new-link" href="/trade" data-action="shared-check-own">New trade</a>' : '<button type="button" class="ghost-btn" data-action="draft-swap">Swap sides</button><button type="button" class="ghost-btn" data-action="value-clear">Clear trade</button>'}
-    ${large ? `<p class="muted small">Dated share links support up to ${SHARE_MAX_SIDE} assets per side. Copy the page address to share this offer at current prices.</p>` : ""}
-    <p class="calc-share-status" role="status" aria-live="polite"></p>
-  `;
-}
-
 function missingDraftPrices(view) {
   const directory = withPlayerDirectoryNames(view.basis.nameMap, state.players);
   const missing = [...view.draft.left, ...view.draft.right]
@@ -6597,7 +5477,7 @@ function pickSlotOptions(item, basis) {
   })).filter(choice => basis.values[choice.id] > 0);
 }
 
-function renderPickSlotControls(view) {
+function draftPickSlots(view) {
   const slots = ["right", "left"].flatMap(side => view.draft[side].flatMap(item => {
     const choices = pickSlotOptions(item, view.basis);
     if (choices.length < 2 || !choices.some(choice => choice.id === item.assetId)) return [];
@@ -6607,57 +5487,26 @@ function renderPickSlotControls(view) {
   return slots.map(({ side, item, choices, label }) => {
     const onBoth = slots.some(slot => slot.side !== side && slot.label === label);
     const context = onBoth ? ` · ${draftReceivingTeam(side, view)}` : "";
-    return `<label class="pick-slot-control"><span>${escapeHtml(label)} range${escapeHtml(context)}</span>
-      <select data-change="pick-slot" data-side="${side}" data-uid="${escapeHtml(item.uid)}"
-        aria-label="${escapeHtml(`${label} range for ${draftSideLabel(side, view)}`)}">
-        ${choices.map(choice => `<option value="${choice.id}"${choice.id === item.assetId ? " selected" : ""}>${choice.label}</option>`).join("")}
-      </select></label>`;
-  }).join("");
+    return { side, uid: item.uid, assetId: item.assetId, choices, label: `${label} range${context}`,
+      ariaLabel: `${label} range for ${draftSideLabel(side, view)}` };
+  });
 }
 
-function paintEditorVerdict(host, view) {
-  const bothSides = Boolean(view.draft.left.length && view.draft.right.length);
-  host.querySelector(".editor-details").hidden = !bothSides;
-  void updateTradeReceipts(host.querySelector(".trade-receipts"), view, state.valueBundles.players);
-  if (!bothSides) {
-    const empty = !view.draft.left.length && !view.draft.right.length;
-    const other = draftReceivingTeam(view.draft.right.length ? "left" : "right", view);
-    const message = view.missingPrices ? escapeHtml(missingDraftPrices(view)) : "";
-    fillTradePart(host, "#value-calc-verdict", message || (empty ? "" : `<span class="sr-only" role="status">Add a player or pick to ${escapeHtml(other)} for a verdict.</span>`));
-    return;
-  }
-  const comparison = draftComparison(view);
-  const note = comparison.incomplete ? `<p>${escapeHtml(missingDraftPrices(view))}</p>` : "";
-  fillTradePart(host, "#value-calc-verdict", `<p class="shared-model-label">DT trade value</p><h3>${escapeHtml(comparison.headline)}</h3>${note}`);
-  fillOfferControls(host, view, comparison);
-  if (comparison.incomplete) {
-    fillTradeDetail(host, "values", "");
-    return;
-  }
-  noteTradeChecked(view.draft);
-  const give = comparison.packages.find(pkg => pkg.side === "left");
-  const get = comparison.packages.find(pkg => pkg.side === "right");
-  const copy = verdictCopy(view.model.verdict);
-  fillTradeDetail(host, "values", `<p><strong>${escapeHtml(copy.label)}</strong> · ${escapeHtml(tradeValueExplanation(view.model, give.rows, get.rows))}</p>
-    ${renderTradeScale(view.model.verdict, { team1: "Team 1", team2: "Team 2" })}`);
-}
-
-function sharedHistoryHtml(shared) {
-  if (!shared || shared.legacy || !shared.date) return "";
+function sharedHistoryLines(shared) {
+  if (!shared || shared.legacy || !shared.date) return [];
   const archive = shared.shared;
-  if (!archive) return shared.missing ? `<p>${escapeHtml(missingBoardNote(shared.date))}</p>` : "";
+  if (!archive) return shared.missing ? [missingBoardNote(shared.date)] : [];
   const line = archive.historicalPricesOnly ? "The original package adjustment is unavailable." : sharedVerdictLine(archive);
   const packageLine = key => {
     const pieces = archive[key];
-    const prices = pieces.map(row => `${escapeHtml(row.name)} (${row.unpriced ? "unavailable" : formatNumber(row.value)})`);
+    const prices = pieces.map(row => `${row.name} (${row.unpriced ? "unavailable" : formatNumber(row.value)})`);
     const credit = !archive.unpriced.length && archive.credit?.side === key ? archive.credit.amount : 0;
     if (credit) prices.push(`${formatNumber(credit)} roster-space credit`);
     const total = archive[`${key}Total`] + credit;
     return prices.join(" + ") + (pieces.some(row => row.unpriced) ? "" : ` = ${formatNumber(total)}`);
   };
-  return `<p><strong>${escapeHtml(shared.date)}</strong> · ${escapeHtml(line)}</p>
-    <p>${packageLine("give")}</p><p>${packageLine("get")}</p>
-    ${archive.sourceValueScale === 10000 ? "<p>Original prices divided by 100 for display.</p>" : ""}`;
+  return [line, packageLine("give"), packageLine("get"),
+    archive.sourceValueScale === 10000 ? "Original prices divided by 100 for display." : ""].filter(Boolean);
 }
 
 // Ids and scoring only. A league pick shares as the generic pick it was priced as.
@@ -6791,84 +5640,6 @@ async function shareDraftTradeOnce(button) {
   }
 }
 
-function buildDraftImpact(view) {
-  if (!view.me || !view.partner || !view.context?.ready) return null;
-  const assetsFor = (items) => items.map((item) => view.context.items.get(String(item.uid))?.asset).filter(Boolean);
-  return enrichTradeIdea({
-    idea: {
-      myAssets: assetsFor(view.draft.left),
-      theirAssets: assetsFor(view.draft.right),
-      counterpartyName: view.partner.manager.displayName,
-      tags: [],
-      summary: "",
-      pitch: "",
-    },
-    myRoster: view.me,
-    theirRoster: view.partner,
-    values: state.values,
-    leagueStrengthBaseline: getCachedLeagueStrengthBaseline({ league: state.league, rosters: state.normalizedRosters, values: state.values }),
-    includePowerUpgrade: false,
-  });
-}
-
-function buildDraftOfferText(view) {
-  const list = (items) => items.map((item) => `${item.name} (${formatNumber(view.priceOf(item))})`).join(", ") || "nothing";
-  const partnerName = view.partner?.manager?.displayName || "them";
-  const { verdict, adjustment } = view.model;
-  // Same metric, bands and names as the headline: "Lopsided · benhipp52 receives 170% more".
-  const meName = view.me?.manager?.displayName || "I";
-  const line = verdictLineNamed(verdict, {
-    Give: view.partner?.manager?.displayName ? `${partnerName} receives` : "The other side receives",
-    Get: `${meName} receives`,
-  });
-  const creditSide = adjustment?.side === "left" ? ("my side") : "their side";
-  const credit = adjustment ? ` ${fewerBetterOffer(formatNumber(adjustment.amount), creditSide)}` : "";
-  return `Trade idea: ${view.me?.manager?.displayName || "I"} sends ${list(view.draft.left)} to ${partnerName} for ${list(view.draft.right)}. Model values ${formatNumber(view.give)} vs ${formatNumber(view.get)}.${credit} ${line}. Dynasty Ticker prices, ${rankFormatLabel(view.basis.format)}.`;
-}
-
-function renderDraftTeam(view) {
-  // No league: no roster-impact box. Connecting is offered in the header and on home.
-  if (!view.basis.connected) return "";
-  const { context, draft } = view;
-  const partnerName = view.partner?.manager?.displayName || "";
-  const splitNames = (context?.partnerIds || []).map((id) => findNormalizedRoster(id)?.manager?.displayName).filter(Boolean);
-  const summary = draftTeamSummary(context, {
-    leftCount: draft.left.length,
-    rightCount: draft.right.length,
-    partnerName,
-    splitNames,
-    giveColumn: `${draftReceivingTeam("left", view)} receives`,
-    getColumn: `${draftReceivingTeam("right", view)} receives`,
-  });
-  if (!context?.ready) {
-    if (isDraftEmpty(draft)) return "";
-    return `
-      <section class="draft-team-card is-waiting">
-        <div>
-          <span class="analytics-kicker">Team impact</span>
-          <p>${escapeHtml(summary)}</p>
-        </div>
-        ${context?.canSwap ? `<button type="button" class="ghost-btn" data-action="draft-swap">Swap sides</button>` : ""}
-      </section>
-    `;
-  }
-  const idea = buildDraftImpact(view);
-  return `
-    <section class="draft-team-card is-ready">
-      <div>
-        <span class="analytics-kicker">Team impact</span>
-        <h3>With ${escapeHtml(partnerName)}</h3>
-        <p class="muted small">Starters ${infoTipMarkup({ id: "pop-draft-starters", label: "Starters", text: "Value of your best lineup." })}</p>
-      </div>
-      <div class="calc-actions">
-        <button type="button" class="ghost-btn" data-action="calc-copy" data-offer="${escapeHtml(buildDraftOfferText(view))}">Copy offer text</button>
-        <span id="calc-copy-feedback" class="feedback-chip hidden">Copied</span>
-      </div>
-    </section>
-    ${idea?.impactAnalysis ? renderImpactAnalysis(idea.impactAnalysis, state.values) : ""}
-  `;
-}
-
 function showDraftReceipt(side) {
   cancelPendingPass();
   if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
@@ -6889,49 +5660,82 @@ function showDraftReceipt(side) {
 
 function addDraftAsset(side, asset, { fromTalk = false } = {}) {
   const receivingSide = side === "right" ? "right" : "left";
-  const next = addValueCalcItem(state.valueCalc, receivingSide, asset);
+  const next = reduceDraft(state.valueCalc, { type: "add", side: receivingSide, asset });
   if (next === state.valueCalc) return false;
   setDraft(next, { fromTalk });
   showDraftReceipt(receivingSide);
   return true;
 }
 
+function rankedAsset(assetId) {
+  for (const row of cachedRankRows()) {
+    if (row.assetId === assetId) return row;
+    const slot = row.spread?.find(item => item.assetId === assetId);
+    if (slot) return { ...row, ...slot };
+  }
+  return null;
+}
+
 function openRankAssetDialog(assetId, inspectPick = false) {
-  const row = cachedRankRows().find(item => item.assetId === assetId);
+  const row = rankedAsset(assetId);
   const dialog = document.getElementById("rank-asset-dialog");
   if (!row || !dialog) return;
   const heading = dialog.querySelector("h2");
   const content = dialog.querySelector("[data-rank-asset-content]");
-  const id = escapeHtml(row.assetId);
+  heading.textContent = row.name;
   if (inspectPick) {
-    heading.textContent = row.name;
-    const spread = row.spread.map(slot => `${slot.label} ${formatNumber(slot.value)}`).join(" · ");
-    content.innerHTML = `<p>Dynasty value <strong>${formatNumber(row.value)} / 100</strong></p>
-      ${spread ? `<p>${escapeHtml(spread)}</p>` : ""}
-      <button type="button" data-action="rank-calc" data-asset-id="${id}">Add to trade</button>`;
+    renderRankAssetDialog(content, row, { kind: "pick", chooseTeam: () => openRankAssetDialog(assetId) });
   } else {
     const view = buildDraftView();
     if (valueCalcHasAsset(view.draft, row)) {
-      heading.textContent = row.name;
       const side = view.draft.right.some(item => item.assetId === row.assetId) ? "right" : "left";
-      content.textContent = `${draftReceivingTeam(side, view)} already receives ${row.name} in this draft.`;
+      renderRankAssetDialog(content, row, { kind: "selected", team: draftReceivingTeam(side, view) });
     } else {
       heading.textContent = `Who receives ${row.name}?`;
-      const choices = ["right", "left"].map(side => {
-        const team = draftReceivingTeam(side, view);
-        const names = view.draft[side].map(item => draftItemDisplayName(item, view.basis.nameMap) || item.name);
-        return `<button type="button" class="rank-side-choice" data-action="rank-add-side" data-side="${side}" data-asset-id="${id}">
-          ${escapeHtml(team)} receives<small>${escapeHtml(names.join(" + ") || "Empty side")}</small></button>`;
-      });
-      content.innerHTML = `<div class="rank-side-choices">${choices.join("")}</div>`;
+      const sides = ["right", "left"].map(side => ({
+        side,
+        team: draftReceivingTeam(side, view),
+        names: view.draft[side].map(item => draftItemDisplayName(item, view.basis.nameMap) || item.name),
+      }));
+      renderRankAssetDialog(content, row, { kind: "choose", sides, add: (side, keyboard) => {
+        addDraftFromPlayers(assetId, side);
+        if (keyboard) focusWhenShown("#calculator-section .calc-heading h2", { heading: true });
+      } });
     }
   }
   if (!dialog.open) dialog.showModal();
   heading.focus({ preventScroll: true });
 }
 
+function startComparisonTrade(teamOnePlayerId, teamTwoPlayerId) {
+  const first = rankedAsset(teamOnePlayerId);
+  const second = rankedAsset(teamTwoPlayerId);
+  if (first?.kind !== "player" || second?.kind !== "player" || first.assetId === second.assetId || !(first.value > 0 && second.value > 0)) return;
+  // The calculator's right side is Team 1; its left side is Team 2.
+  let next = emptyValueCalcState();
+  for (const [side, player] of [["right", first], ["left", second]]) {
+    next = reduceDraft(next, { type: "add", side, asset: { assetId: player.assetId, name: player.name, assetType: "player" } });
+  }
+  prepareDeskPush();
+  state.ranks.selectedId = "";
+  playersBoardOpen = false;
+  selectedTradeSearchSide = "";
+  state.sentShare = null;
+  state.sharedTrade = null;
+  state.badShareLink = false;
+  counterofferOriginalKey = null;
+  if (draftAssetKey(state.valueCalc) !== draftAssetKey(next)) {
+    draftPushNext = true;
+    replaceDraft(next, "Opened the player comparison.");
+  } else {
+    updateUrlState({ mode: "push", force: true });
+  }
+  openRoom("trades", "calculator", { history: "silent" });
+  focusWhenShown("#calculator-section .calc-heading h2", { heading: true });
+}
+
 function addDraftFromPlayers(assetId, side) {
-  const row = cachedRankRows().find(item => item.assetId === assetId);
+  const row = rankedAsset(assetId);
   if (!row || !["right", "left"].includes(side)) return;
   document.getElementById("rank-asset-dialog").close();
   // Save the ranking or profile as the Back destination before opening the offer.
@@ -6979,17 +5783,6 @@ function openReviewedTrade(encoded) {
   openRoom("trades", "calculator");
 }
 
-function settleCalcSearch(kind, side) {
-  const input = document.querySelector(`[data-input="${kind}"][data-side="${side}"]`);
-  clearCalcSearchBox(input);
-  if (!input) return;
-  try {
-    input.focus({ preventScroll: true });
-  } catch {
-    input.focus();
-  }
-}
-
 function openConnectPrompt() {
   if (!state.leagueId && state.activePage === "trades") {
     state.pendingPlace = { page: state.activePage, room: getRoom(state.activePage) };
@@ -7001,71 +5794,6 @@ function openConnectPrompt() {
 // Workspace event delegation
 // ---------------------------------------------------------------------------
 
-function armCalcClickSwallow() {
-  swallowCalcClick = true;
-  clearTimeout(swallowCalcTimer);
-  swallowCalcTimer = setTimeout(() => {
-    swallowCalcClick = false;
-  }, 500);
-}
-
-function swallowArmedCalcClick(event) {
-  if (!swallowCalcClick) return;
-  cancelPendingPass();
-  swallowCalcClick = false;
-  clearTimeout(swallowCalcTimer);
-  event.preventDefault();
-  event.stopPropagation();
-}
-
-function pickDraftSuggestion(item) {
-  if (!item?.dataset?.assetId) return false;
-  const side = item.dataset.side === "right" ? "right" : "left";
-  const added = addDraftAsset(side, {
-    assetId: item.dataset.assetId,
-    name: item.dataset.name,
-    assetType: item.dataset.kind === "pick" ? "pick" : "player",
-    leagueId: item.dataset.leagueId || "",
-  });
-  if (!added) return false;
-  if (shouldResetCalcSearchOnPick("value-add")) {
-    if (side === "right") state.valueCalc.rightQuery = "";
-    else state.valueCalc.leftQuery = "";
-  }
-  patchTradeDraft([side]);
-  settleCalcSearch("value-search", side);
-  return true;
-}
-
-function calcSearchList(side) {
-  return el.calculatorShell?.querySelector(`#${calcListDomId(side)}`) || null;
-}
-
-function collapseCalcSearch(side) {
-  const list = calcSearchList(side);
-  const input = document.querySelector(`[data-input="value-search"][data-side="${side}"]`);
-  if (list) setCalcListOpen(list, false);
-  if (input) syncCalcCombobox(input, { open: false });
-}
-
-function revealCalcSuggestions(input, side) {
-  const list = calcSearchList(side);
-  if (!list || list.classList.contains("is-closed")) return;
-  setCalcListOpen(list, true);
-  const active = list.querySelector(".calc-item.is-active");
-  syncCalcCombobox(input, {
-    open: Boolean(list.querySelector("[role='option']")),
-    activeId: active?.id || "",
-  });
-}
-
-function handleCalcSearchFocus(event) {
-  const search = event.target?.closest?.("[data-input='value-search']");
-  if (!search || !el.workspace?.contains(search)) return;
-  const side = search.dataset.side === "right" ? "right" : "left";
-  revealCalcSuggestions(search, side);
-}
-
 function handleWorkspaceKeydown(event) {
   if (event.isComposing) return;
   // Clickable rows (Standings) are role="link": Enter opens them like a click.
@@ -7074,49 +5802,6 @@ function handleWorkspaceKeydown(event) {
     event.preventDefault();
     row.click();
     return;
-  }
-  const smart = event.target?.closest?.("[data-input='smart-trade']");
-  if (smart) {
-    const list = document.getElementById("smart-trade-list");
-    if (event.key === "Escape") {
-      if (list && !list.hidden) event.preventDefault();
-      list?.querySelector("[aria-selected=true]")?.setAttribute("aria-selected", "false");
-      dismissSmartTradeList(smart);
-      return;
-    }
-    if (list?.hidden && (event.key === "ArrowDown" || event.key === "ArrowUp")) refreshSmartTradeSearch(smart);
-    const rows = list && !list.hidden ? [...list.querySelectorAll(".smart-trade-option")] : [];
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (!rows.length) return;
-      const index = rows.findIndex((row) => row.getAttribute("aria-selected") === "true");
-      const down = event.key === "ArrowDown";
-      const next = index < 0 ? (down ? 0 : rows.length - 1) : (index + (down ? 1 : -1) + rows.length) % rows.length;
-      rows.forEach((row, i) => row.setAttribute("aria-selected", String(i === next)));
-      smart.setAttribute("aria-activedescendant", rows[next].id);
-      rows[next].scrollIntoView({ block: "nearest" });
-      return;
-    }
-    if (event.key === "Enter" && rows.length && !/\b(for|offered|receive|give|swap)\b/i.test(smart.value)) {
-      event.preventDefault();
-      const row = rows.find((item) => item.getAttribute("aria-selected") === "true") || rows[0];
-      const smartTradeSide = tradeSearchSide();
-      const oppositeSide = smartTradeSide === "right" ? "left" : "right";
-      pickSmartTradeAsset(row.querySelector(`[data-side="${event.shiftKey ? oppositeSide : smartTradeSide}"]`));
-      return;
-    }
-  }
-  const search = event.target?.closest?.("[data-input='value-search']");
-  if (search && el.workspace?.contains(search)) {
-    const side = search.dataset.side === "right" ? "right" : "left";
-    const result = handleCalcComboboxKey(event, {
-      input: search,
-      list: calcSearchList(side),
-      root: el.calculatorShell,
-      side,
-    });
-    if (result.action === "pick" && pickDraftSuggestion(result.item)) collapseCalcSearch(side);
-    if (result.handled) return;
   }
   if (event.key !== "Enter" && event.key !== " ") return;
   const target = event.target.closest("[data-action][role='button']");
@@ -7132,14 +5817,6 @@ function handleWorkspacePointerDown(event) {
     event.preventDefault();
     return;
   }
-  if (!shouldArmCalcSuggestion(event, document)) {
-    if (!shouldHoldCalcSearchFocus(event, document)) return;
-    event.preventDefault();
-    return;
-  }
-  event.preventDefault();
-  armCalcClickSwallow();
-  pickDraftSuggestion(calcSuggestionItem(event));
 }
 
 // After a keyboard press re-renders the button away, move focus to what
@@ -7204,8 +5881,8 @@ function handleWorkspaceClick(event) {
       selectedTradeSearchSide = target.dataset.side === "left" ? "left" : "right";
       const input = document.getElementById("trade-talk-input");
       if (input) {
-        input.placeholder = tradeSearchPlaceholder();
-        if (document.activeElement === input) refreshSmartTradeSearch(input);
+        paintTradeDraft();
+        if (document.activeElement === input) tradeSearch.current?.refresh();
         else input.focus();
       }
       break;
@@ -7238,92 +5915,12 @@ function handleWorkspaceClick(event) {
       }
       focusUsernameSearch();
       break;
-    case "rank-open": {
-      if (target.tagName === "A") {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
-        event.preventDefault();
-      }
-      const id = String(target.dataset.assetId || "");
-      if (!isRankAssetId(id)) return;
-      if (state.ranks.selectedId === id) {
-        if (!closeHistoryOverlay("player")) {
-          state.ranks.selectedId = "";
-          renderRankSurfaces();
-          updateUrlState({ mode: "replace" });
-        }
-        return;
-      }
-      routeFocus.remember(target);
-      prepareDeskPush();
-      state.ranks.selectedId = id;
-      renderRankSurfaces();
-      if (!playerNoteContext?.previousSeason) void ensureRankExtras();
-      else void loadPlayerGameStatus();
-      updateUrlState({ mode: "push" });
-      syncLaunchChrome();
-      // A player page (from Similar player values) starts at the top.
-      if (document.documentElement.hasAttribute("data-player-page")) window.scrollTo(0, 0);
-      else document.querySelector(".ranks-card")?.scrollIntoView({ block: "nearest" });
-      focusOpenedPlayerHeading();
-      revealOpenedPlayerTrend();
-      break;
-    }
-    case "rank-close":
-      if (!closeHistoryOverlay("player")) {
-        state.ranks.selectedId = "";
-        renderRankSurfaces();
-        updateUrlState({ mode: "replace" });
-      }
-      break;
-    case "player-rankings-return": {
-      const depth = history.state?.rankingsDepth;
-      if (Number.isInteger(depth) && depth > 0) history.go(-depth);
-      else openPlayerBoard({ history: "push" });
-      break;
-    }
     case "player-back":
       if (backTarget({ pushed: Boolean(history.state?.pushed) }) === "history" && typeof history.back === "function") {
         history.back();
         break;
       }
       goSiteHome({ history: "push" });
-      break;
-    case "rank-sort":
-      if (state.ranks.showPicks) break;
-      state.ranks.sort = target.dataset.sort || "rank";
-      state.ranks.shown = RANK_PAGE_SIZE;
-      renderRankSurfaces();
-      document.querySelector(`.rankings-table [data-action="rank-sort"][data-sort]`)?.closest("table")
-        ?.querySelector('th[aria-sort="ascending"] button, th[aria-sort="descending"] button')?.focus({ preventScroll: true });
-      break;
-    case "rank-pos": {
-      clearTimeout(ranksSearchTimer);
-      const position = target.hasAttribute("data-player-tab") ? state.ranks.playerPosition : target.dataset.pos;
-      if (position !== activeRankPosition()) state.ranks.shown = RANK_PAGE_SIZE;
-      setRankPosition(position);
-      renderRankSurfaces();
-      updateUrlState({ mode: "replace" });
-      break;
-    }
-    case "ranks-page": {
-      state.ranks.shown = Math.max(RANK_PAGE_SIZE, Number(target.dataset.shown) || RANK_PAGE_SIZE);
-      renderRankSurfaces();
-      const firstName = el.ranksDashboard?.querySelector(".rank-name-link");
-      if (event.detail === 0) firstName?.focus({ preventScroll: true });
-      if (el.ranksDashboard?.getBoundingClientRect().top < 0) {
-        el.ranksDashboard.scrollIntoView({ block: "start" });
-      }
-      break;
-    }
-    case "rank-pick-view":
-      openRankAssetDialog(target.dataset.assetId, true);
-      break;
-    case "rank-calc":
-      openRankAssetDialog(target.dataset.assetId);
-      break;
-    case "rank-add-side":
-      addDraftFromPlayers(target.dataset.assetId, target.dataset.side);
-      if (event.detail === 0) focusWhenShown("#calculator-section .calc-heading h2", { heading: true });
       break;
     case "open-player": {
       // A real link (Most traded players) still opens a new tab on a
@@ -7395,19 +5992,13 @@ function handleWorkspaceClick(event) {
       addTalkChip(target);
       break;
     }
-    case "value-add": {
-      pickDraftSuggestion(target);
-      // Clear the box and close the list so it never covers the verdict.
-      collapseCalcSearch(target.dataset.side === "right" ? "right" : "left");
-      break;
-    }
     case "value-remove": {
       const side = target.dataset.side;
       const removeButtons = [...(el.calculatorShell?.querySelectorAll(`[data-action="value-remove"][data-side="${side}"]`) || [])];
       const index = removeButtons.indexOf(target);
       const removedName = String(target.getAttribute("aria-label") || "").replace(/^Remove\s+/, "").trim();
-      setDraft(removeValueCalcItem(state.valueCalc, side, target.dataset.uid));
-      patchTradeDraft(["left", "right"]);
+      setDraft(reduceDraft(state.valueCalc, { type: "remove", side, uid: target.dataset.uid }));
+      patchTradeDraft();
       announceDraftEdit(removedName ? `Removed ${removedName}.` : "Removed.");
       // The row (and its × button) is gone: land on the row that took its
       // place, else the one above, else that side's search box.
@@ -7417,10 +6008,6 @@ function handleWorkspaceClick(event) {
     }
     case "trade-share": {
       void shareDraftTrade(target);
-      break;
-    }
-    case "player-share": {
-      void sharePlayerPage(target);
       break;
     }
     case "shared-edit": {
@@ -7446,7 +6033,7 @@ function handleWorkspaceClick(event) {
       state.sharedTrade = null;
       state.sentShare = null;
       if (!draftReplaced) setDraftReplaced({ draft: state.valueCalc, note: "Cleared both sides." });
-      storeDraft(clearValueCalcSides(state.valueCalc));
+      storeDraft(reduceDraft(state.valueCalc, { type: "clear" }));
       renderTradeDraft();
       updateUrlState({ mode: "push", force: true });
       document.getElementById("trade-talk-input")?.focus();
@@ -7455,12 +6042,12 @@ function handleWorkspaceClick(event) {
     case "value-clear": {
       counterofferOriginalKey = null;
       if (isDraftEmpty(state.valueCalc)) break;
-      replaceDraft(clearValueCalcSides(state.valueCalc), "Cleared both sides.");
-      patchTradeDraft(["left", "right"]);
+      replaceDraft(reduceDraft(state.valueCalc, { type: "clear" }), "Cleared both sides.");
+      patchTradeDraft();
       const search = document.getElementById("trade-talk-input");
       if (search) {
-        clearCalcSearchBox(search);
-        refreshSmartTradeSearch(search);
+        search.value = "";
+        tradeSearch.current?.refresh();
       }
       announceDraftEdit("Cleared both sides. Restore draft brings it back.");
       // The button is gone with the trade. Restore draft is the likely next key.
@@ -7468,7 +6055,7 @@ function handleWorkspaceClick(event) {
       break;
     }
     case "draft-swap": {
-      setDraft(swapValueCalcSides(state.valueCalc));
+      setDraft(reduceDraft(state.valueCalc, { type: "swap" }));
       renderTradeDraft();
       announceDraftEdit("Swapped sides.");
       refocusCalc(el.calculatorShell?.querySelector('[data-action="draft-swap"]'), FIRST_CALC_SEARCH);
@@ -7486,8 +6073,7 @@ function handleWorkspaceClick(event) {
     }
     case "draft-dismiss": {
       setDraftReplaced(null);
-      const notice = el.calculatorShell?.querySelector("#draft-notice");
-      if (notice) notice.innerHTML = "";
+      patchTradeDraft();
       refocusCalc(null, FIRST_CALC_SEARCH);
       break;
     }
@@ -7523,11 +6109,6 @@ function handleWorkspaceChange(event) {
   const target = event.target.closest("[data-change]");
   if (!target) return;
   switch (target.dataset.change) {
-    case "ranks-sort":
-      state.ranks.sort = target.value;
-      state.ranks.shown = RANK_PAGE_SIZE;
-      renderRankSurfaces();
-      break;
     case "lens-roster": {
       setLensRoster(target.value);
       renderActivePage();
@@ -7543,7 +6124,7 @@ function handleWorkspaceChange(event) {
       const name = draftBasis().nameMap[assetId] || formatGenericPickAssetLabel(assetId);
       const shared = activeSharedTrade(draft);
       if (shared) startSharedCounteroffer();
-      setDraft({ ...draft, [side]: draft[side].map(entry => entry === item ? { ...entry, assetId, name } : entry) });
+      setDraft(reduceDraft(draft, { type: "change-pick", side, uid: item.uid, assetId, name }));
       // setDraft saved the original share in history. Returning the pick to
       // its original range in this copy should leave the editor open.
       if (shared) {
@@ -7562,51 +6143,18 @@ function handleWorkspaceChange(event) {
     case "draft-partner": {
       const partner = Number(target.value);
       setDraft({ ...state.valueCalc, partnerRosterId: Number.isFinite(partner) && partner > 0 ? partner : null });
-      patchTradeDraft(["right"]);
+      patchTradeDraft();
       // Show the chosen team's roster in the add box.
       const input = document.getElementById("trade-talk-input");
       if (input && partner > 0) {
         input.value = "";
         input.focus({ preventScroll: true });
-        refreshSmartTradeSearch(input);
+        tradeSearch.current?.refresh();
       }
       break;
     }
     default:
       break;
-  }
-}
-
-function handleWorkspaceInput(event) {
-  const target = event.target.closest("[data-input]");
-  if (!target || event.isComposing) return;
-  if (target.dataset.input === "smart-trade") {
-    if (tradeTalkLog[0]?.pendingPlan) {
-      tradeTalkLog = [];
-      patchTradeTalkLog();
-    }
-    refreshSmartTradeSearch(target);
-    return;
-  }
-  if (target.dataset.input === "value-search") {
-    const side = target.dataset.side === "right" ? "right" : "left";
-    if (side === "right") state.valueCalc.rightQuery = target.value;
-    else state.valueCalc.leftQuery = target.value;
-    keepCalcSearchFocused(document, () => refreshDraftSuggestions(side));
-    const list = calcSearchList(side);
-    setCalcListOpen(list, true);
-    revealCalcSuggestions(target, side);
-  }
-  if (target.dataset.input === "ranks-search") {
-    state.ranks.query = target.value;
-    state.ranks.shown = RANK_PAGE_SIZE;
-    const host = target.closest("#ranks-dashboard, #public-ranks-board") || el.ranksDashboard;
-    clearTimeout(ranksSearchTimer);
-    ranksSearchTimer = setTimeout(() => {
-      state.ranks.showPicks = rankSearchShowsPicks(cachedRankRows(), state.ranks.query, state.ranks.showPicks);
-      renderRankHost(host);
-      updateUrlState({ mode: "replace" });
-    }, 180);
   }
 }
 
@@ -8209,96 +6757,6 @@ function formatAssetNameList(assets) {
   return assets.map((asset) => asset.name).join(", ");
 }
 
-
-
-function renderImpactAnalysis(impactAnalysis, values) {
-  return `
-    <div class="impact-overview">
-      ${renderImpactCard(impactAnalysis.mySide, "team-a")}
-      ${renderImpactCard(impactAnalysis.theirSide, "team-b")}
-    </div>
-    <p class="muted small">${escapeHtml(impactAnalysis.overallSummary)}</p>
-    <details class="lineup-details">
-      <summary>View lineup impact</summary>
-      <div class="lineup-details-body">
-        <div class="lineup-comparison-grid">
-          ${renderLineupStateCard("You After", impactAnalysis.mySide.after, values, "team-a")}
-          ${renderLineupStateCard("Them After", impactAnalysis.theirSide.after, values, "team-b")}
-          ${renderLineupStateCard("You Before", impactAnalysis.mySide.before, values, "team-a")}
-          ${renderLineupStateCard("Them Before", impactAnalysis.theirSide.before, values, "team-b")}
-        </div>
-      </div>
-    </details>
-  `;
-}
-
-function renderImpactCard(side, teamClass = "") {
-  const verdictClass = String(side.verdictClass || "").replace(/[^A-Za-z0-9_-]/g, "");
-  return `
-    <section class="impact-card ${teamClass}">
-      <h4>${escapeHtml(side.title)}</h4>
-      <span class="impact-verdict ${verdictClass}">${escapeHtml(side.verdictLabel)}</span>
-      <p class="impact-summary">${escapeHtml(side.summary)}</p>
-      <div class="impact-metric-list">
-        <div class="impact-metric-row">
-          <strong>Starter rank</strong>
-          <span>${formatStarterRank(side.before.rank, side.before.totalTeams)} to ${formatStarterRank(side.after.rank, side.after.totalTeams)}</span>
-        </div>
-        <div class="impact-metric-row">
-          <strong>Starters</strong>
-          <span>${formatDeltaPair(side.before.starterValue, side.after.starterValue)}</span>
-        </div>
-        <div class="impact-metric-row">
-          <strong>Bench</strong>
-          <span>${formatDeltaPair(side.before.benchValue, side.after.benchValue)}</span>
-        </div>
-        <div class="impact-metric-row">
-          <strong>Total roster value</strong>
-          <span>${formatDeltaPair(side.before.totalValue, side.after.totalValue)}</span>
-        </div>
-      </div>
-    </section>
-  `;
-}
-
-function renderLineupStateCard(label, snapshot, values, teamClass = "") {
-  return `
-    <section class="lineup-state ${teamClass}">
-      <h5>${label}</h5>
-      <p>${formatStarterRank(snapshot.rank, snapshot.totalTeams)} lineup • ${formatNumber(snapshot.starterValue)} starters • ${formatNumber(snapshot.benchValue)} bench</p>
-      <ul class="lineup-slot-list">
-        ${snapshot.lineup
-          .map((slotEntry) => `
-            <li class="lineup-slot-item">
-              <span class="lineup-slot-label">${formatRosterSlotLabel(slotEntry.slot)}</span>
-              <span class="lineup-slot-player">${slotEntry.asset ? renderPlayerLabel(slotEntry.asset.name, facePlayerId(slotEntry.asset), { size: "sm" }) : "Open spot"}</span>
-              <span class="lineup-slot-value">${slotEntry.asset ? formatNumber(getAssetValue(slotEntry.asset, values)) : "0"}</span>
-            </li>
-          `)
-          .join("")}
-      </ul>
-      <p class="muted small">Bench headliners</p>
-      <ul class="bench-list">
-        ${snapshot.benchHighlights.length > 0
-          ? snapshot.benchHighlights
-            .map((asset) => `
-              <li class="bench-item">
-                <span class="lineup-slot-player">${renderPlayerLabel(asset.name, facePlayerId(asset), { size: "sm" })}</span>
-                <span class="lineup-slot-value">${formatNumber(getAssetValue(asset, values))}</span>
-              </li>
-            `)
-            .join("")
-          : `<li class="bench-item"><span class="lineup-slot-player muted">No bench players</span><span class="lineup-slot-value">0</span></li>`}
-      </ul>
-    </section>
-  `;
-}
-
-function formatDeltaPair(before, after) {
-  const delta = after - before;
-  return `${formatNumber(before)} to ${formatNumber(after)} (${delta >= 0 ? "+" : ""}${formatNumber(delta)})`;
-}
-
 function leagueBoardCacheKey(rosters = state.normalizedRosters) {
   const rosterSig = (rosters || [])
     .map((roster) => `${roster.rosterId}:${(roster.assets || []).map((asset) => asset.assetId).join(",")}`)
@@ -8894,14 +7352,6 @@ function formatRosterSlotLabel(slot) {
   return labels[key] || String(slot || "").replace(/_/g, " ");
 }
 
-function sheetSlotMarkup(slot, slotLabel) {
-  const key = String(slot || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
-  if (key === "SUPER_FLEX" || key === "SUPERFLEX" || key === "SF") {
-    return `<span class="sheet-slot sheet-slot-superflex"><span class="sheet-slot-full">Superflex</span><abbr class="sheet-slot-short" title="Superflex">SF</abbr></span>`;
-  }
-  return `<span class="sheet-slot">${escapeHtml(slotLabel || "")}</span>`;
-}
-
 function findClosestValuationPick(targetValue, values, valueNameMap) {
   if (!Number.isFinite(targetValue) || targetValue <= 0) return null;
 
@@ -8972,26 +7422,12 @@ function valuesFreshness(now = new Date()) {
   return valuesUpdatedStatus(valuationStamp(state.valueBundles), now);
 }
 
-function renderPlayerValueMarks(asset, values = state.values, { soon = false, spark = false } = {}) {
-  if (asset?.assetType === "pick" || isEstimatedAsset(asset, values)) return "";
-  const value = getAssetValue(asset, values);
-  const trend = playerValueTrend(state.valueHistory, asset.assetId, "sf");
-  const trendHtml = trend ? renderValueTrend(trend, { spark }) : (soon ? renderTrendSoon() : "");
-  return `${renderValueTierBadge(tierForValue(value, values))}${trendHtml}`;
-}
-
-function renderPickVaultRow(asset, values) {
-  const hint = isEstimatedAsset(asset, values) ? "" : futureRoundPriceHint(asset, state.league?.season);
-  const body = `
-              <span class="sheet-slot">${escapeHtml(String(asset?.raw?.season || ""))}</span>
-              <div class="sheet-player"><strong>${escapeHtml(asset?.name || "Pick")}</strong>${hint ? `<span class="pick-value-hint">${escapeHtml(hint)}</span>` : ""}</div>
-              <span class="sheet-value mono">${renderAssetValuePlain(asset, values)}</span>
-          `;
-  return `
-            <div class="sheet-row pick">
-              ${body}
-            </div>
-          `;
+function pickRow(asset, values) {
+  return {
+    id: asset.assetId, name: asset.name || "Pick", season: String(asset.raw?.season || ""),
+    hint: isEstimatedAsset(asset, values) ? "" : futureRoundPriceHint(asset, state.league?.season),
+    value: renderAssetValuePlain(asset, values),
+  };
 }
 
 function renderAssetValuePlain(asset, values = state.values) {

@@ -1,16 +1,5 @@
-import { pathForPlace } from "./history-route.js";
 import { playerAliasName } from "./player-aliases.js";
-import { renderPlayerPage } from "./player-page.js";
-import { escapeHtml, formatNumber } from "./html.js";
-import {
-  playerValueTrend,
-  renderTrendSoon,
-  renderValueTierBadge,
-  tierForValue,
-  renderValueTrend,
-} from "./value-scale.js";
-import { sleeperAvatarUrl } from "./sleeper.js";
-import { renderPlayerFace } from "./player-face.js";
+import { tierForValue } from "./value-scale.js";
 import { ordinal } from "./standings.js";
 import { isInactivePlayerAsset, parsePickAssetId, upcomingDraftSeason } from "./values.js";
 import { playerInitials, sleeperPlayerThumbUrl } from "./player-face.js";
@@ -58,7 +47,7 @@ export function ownerLine(owner, { leagueOpen = false, kind = "player" } = {}) {
 
 export function rankBoardNote({ format = "sf", leagueFormat = "", caveat = "" } = {}) {
   const scale = "Players and picks share a 0–100 scale. Player values reflect expected PPR production above replacement. Pick values reflect historical rookie outcomes.";
-  return caveat ? `${caveat} ${scale}` : scale;
+  return `${caveat || "Values are for 12-team Superflex, full PPR."} ${scale}`;
 }
 
 export function buildRankBoard({
@@ -183,7 +172,7 @@ export function pickQueryWords(value) {
   return foldRankQuery(remainder) ? text : [year, bucket, round].filter(Boolean).join(" ");
 }
 
-export function filterRankRows(rows, { query = "", position = "ALL" } = {}) {
+export function filterRankRows(rows, { query = "", position = "ALL", watchlist = new Set() } = {}) {
   const want = foldRankQuery(pickQueryWords(query));
   const pos = String(position || "ALL").toUpperCase();
   // "jsn" also finds Jaxon Smith-Njigba, and still finds any name containing "jsn".
@@ -199,17 +188,30 @@ export function filterRankRows(rows, { query = "", position = "ALL" } = {}) {
   // Bucket prices are scenarios for a round. Only include one when the
   // manager asks for that slot so it never changes the overall board ranks.
   const bucket = String(query).toLowerCase().match(/\b(early|mid|late)\b/)?.[0];
-  const candidates = bucket ? list.flatMap(row => {
-    if (row.kind !== "pick") return [row];
-    const slot = row.spread?.find(item => item.bucket === bucket);
-    return slot ? [{ ...row, ...slot, overallRank: null, boardRank: "" }] : [];
-  }).sort(byRankValue) : list;
+  const watching = pos === "WATCHLIST";
+  let candidates = list;
+  if (watching) {
+    // Specific early/mid/late picks are searchable assets, too.
+    candidates = list.flatMap(row => {
+      const saved = watchlist.has(row.assetId) ? [row] : [];
+      for (const slot of row.spread || []) {
+        if (watchlist.has(slot.assetId)) saved.push({ ...row, ...slot, overallRank: null, boardRank: "" });
+      }
+      return saved;
+    }).sort(byRankValue);
+  } else if (bucket) {
+    candidates = list.flatMap(row => {
+      if (row.kind !== "pick") return [row];
+      const slot = row.spread?.find(item => item.bucket === bucket);
+      return slot ? [{ ...row, ...slot, overallRank: null, boardRank: "" }] : [];
+    }).sort(byRankValue);
+  }
   return candidates.filter((row) => {
     if (pos === "PICK" && row.kind !== "pick") return false;
-    if (pos !== "ALL" && pos !== "PICK" && row.position !== pos) return false;
+    if (!watching && pos !== "ALL" && pos !== "PICK" && row.position !== pos) return false;
     if (want && !onTeam(row) && !foldRankQuery(row.name).includes(want) && !(alias && row.kind !== "pick" && foldRankQuery(row.name).includes(alias))) return false;
     if (row.kind === "pick") return true;
-    return Number(row.value) > 0 || Boolean(want);
+    return watching || Number(row.value) > 0 || Boolean(want);
   }).map((row, index) => ({ ...row, listRank: index + 1 }));
 }
 
@@ -230,17 +232,6 @@ export function sameMoney(rows, assetId, radius = 2) {
   const start = Math.max(0, index - radius);
   const end = Math.min(list.length, index + radius + 1);
   return list.slice(start, end).filter((row) => row.assetId !== assetId);
-}
-
-// A sortable column header: a button inside the th, aria-sort on the th.
-function sortHeader(key, label, view = {}, cls = "") {
-  const sort = view?.sort || "rank";
-  const active = key === "age" ? sort.startsWith("age") : sort === key;
-  const next = key === "age" ? (sort === "age-asc" ? "age-desc" : "age-asc") : key;
-  const ariaSort = !active ? "none" : sort === "age-desc" ? "descending" : sort === "rank" ? "descending" : "ascending";
-  const arrow = active ? (sort === "age-desc" || sort === "rank" ? " ↓" : " ↑") : "";
-  const hint = key === "age" ? (next === "age-asc" ? "youngest first" : "oldest first") : key === "team" ? "A to Z" : "highest value first";
-  return `<th scope="col"${cls ? ` class="${cls}"` : ""} aria-sort="${ariaSort}"><button type="button" class="rank-sort-btn" data-action="rank-sort" data-sort="${next}" aria-label="Sort by ${escapeHtml(label.replace(/<[^>]+>/g, ""))}, ${hint}">${label}<span class="rank-sort-arrow" aria-hidden="true">${arrow}</span></button></th>`;
 }
 
 function nextFirstRow(rows) {
@@ -267,9 +258,10 @@ export function rankView({
   history = null,
   updated = null,
   sort = "rank",
+  watchlist = new Set(),
 } = {}) {
   const sortKey = position !== "PICK" && RANK_SORTS.includes(sort) ? sort : "rank";
-  const filtered = filterRankRows(rows, { query, position });
+  const filtered = filterRankRows(rows, { query, position, watchlist });
   const matches = position === "ALL" ? filtered.filter(row => row.kind === "player") : filtered;
   const visible = sortRankRows(matches, sortKey);
   const requestedStart = Math.max(0, (Number(shown) || RANK_PAGE_SIZE) - RANK_PAGE_SIZE);
@@ -289,15 +281,19 @@ export function rankView({
   }
   let emptyLabel = "";
   if (!visible.length) {
-    emptyLabel = !rows.length
-      ? "Player values did not load."
-      : (query ? (position === "PICK" ? "No matching draft picks." : "No matching players.") : "Nothing in this filter.");
+    if (!rows.length) emptyLabel = "Player values did not load.";
+    else if (position === "WATCHLIST") {
+      emptyLabel = query.trim() ? "No watchlist entries match your search." : "Star a player or draft pick to add it to your watchlist.";
+    } else {
+      emptyLabel = query ? (position === "PICK" ? "No matching draft picks." : "No matching players.") : "Nothing in this filter.";
+    }
   }
   return {
     loading: Boolean(loading),
     failed: Boolean(failed),
     query,
-    position: RANK_POSITIONS.includes(position) ? position : "ALL",
+    position: position === "WATCHLIST" || RANK_POSITIONS.includes(position) ? position : "ALL",
+    watchlist,
     format: "sf",
     note: rankBoardNote({ format, leagueFormat, caveat }),
     rows: visible.slice(start, start + RANK_PAGE_SIZE),
@@ -336,268 +332,22 @@ export function sortRankRows(rows, sort = "rank") {
   return keyed.map(({ row }) => row);
 }
 
-export function renderPlayerConnect() {
-  return `<details class="player-ownership"><summary>League ownership</summary>
-    <form class="player-connect" data-player-connect>
-      <input class="player-connect-user" name="username" aria-label="Sleeper username" placeholder="Sleeper username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
-      <button type="submit">Connect my league</button>
-    </form>
-    <div class="player-league-list league-picker" data-player-league-list hidden></div></details>`;
-}
-
 // What a screen reader hears after a search or a position chip: the list
 // changed under it, and only the count says how.
-const RANK_POSITION_WORDS = { QB: "quarterbacks", RB: "running backs", WR: "wide receivers", TE: "tight ends", PICK: "picks" };
+const RANK_POSITION_LABELS = {
+  ALL: "All positions", QB: "Quarterbacks", RB: "Running backs",
+  WR: "Wide receivers", TE: "Tight ends", PICK: "Draft picks",
+};
+export function rankPositionLabel(position) {
+  return RANK_POSITION_LABELS[position] || position;
+}
 export function rankCountMessage(view) {
   if (!view || view.loading || view.failed) return "";
   const total = view.total;
   if (!total) return String(view.emptyLabel || "No results.");
-  const where = view.position && view.position !== "ALL" ? ` among ${RANK_POSITION_WORDS[view.position] || view.position}` : "";
+  const where = view.position === "WATCHLIST" ? " on your watchlist" : view.position && view.position !== "ALL" ? ` among ${rankPositionLabel(view.position).toLowerCase()}` : "";
   const query = String(view.query || "").trim();
   return `${total} ${total === 1 ? "result" : "results"}${query ? ` for “${query}”` : ""}${where}.`;
-}
-
-export function renderRanksToolbar(view) {
-  return `
-    <div class="ranks-toolbar" data-ranks-toolbar>
-      <div class="rank-tools">
-        <div class="rank-asset-tabs" role="group" aria-label="Asset type">
-          <button type="button" data-action="rank-pos" data-pos="ALL" data-player-tab aria-pressed="${view.position !== "PICK"}">Players</button>
-          <button type="button" data-action="rank-pos" data-pos="PICK" aria-pressed="${view.position === "PICK"}">Draft picks</button>
-        </div>
-        <label class="rank-search-label">
-          <span aria-hidden="true" class="rank-glass"></span>
-          <input class="ranks-search" type="search" aria-label="Search players, picks or an NFL team" placeholder="Search players or picks" value="${escapeHtml(view?.query || "")}" data-input="ranks-search" data-ranks-query autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" />
-        </label>
-      </div>
-      <details class="rank-options">
-        <summary>${view.position === "PICK" ? "Value scale" : "Filters &amp; sort"}</summary>
-        <div class="rank-options-inner">
-          <div class="ranks-filters" role="group" aria-label="Player position" ${view.position === "PICK" ? "hidden" : ""}>
-            ${RANK_POSITIONS.filter(pos => pos !== "PICK").map(pos => renderRankChip("rank-pos", "pos", pos, pos === "ALL" ? "All positions" : pos, view?.position)).join("")}
-          </div>
-          <label class="rank-sort-label"${view.position === "PICK" ? " hidden" : ""}>Sort by <select data-change="ranks-sort">${[["rank", "Value"], ["age-asc", "Age · youngest first"], ["age-desc", "Age · oldest first"], ["team", "Team · A to Z"]].map(([key, label]) => `<option value="${key}"${view.sort === key ? " selected" : ""}>${label}</option>`).join("")}</select></label>
-          <p class="ranks-note muted">${escapeHtml(view?.note || "")}</p>
-        </div>
-      </details>
-      <p class="sr-only" role="status" data-ranks-count></p>
-    </div>
-  `;
-}
-
-export function renderRanksMarkup(view) {
-  if (view?.failed) {
-    return `<div class="ranks" data-ranks-root><p class="muted" role="status">Couldn't load player values. <button type="button" class="ghost-btn" data-action="retry-values">Try again</button></p></div>`;
-  }
-  if (view?.loading) {
-    return `<div class="ranks" data-ranks-root data-ranks-loading><p class="muted" role="status"><span class="football-loader" aria-hidden="true"></span>Loading player values…</p></div>`;
-  }
-  return `
-    <div class="ranks" data-ranks-root>
-      ${renderRanksToolbar(view)}
-      <div data-ranks-body>
-        ${renderRanksBody(view)}
-      </div>
-    </div>
-  `;
-}
-
-export function renderRanksBody(view) {
-  if (view?.card) return renderPlayerPage(view.card, view);
-  if (view?.missing) return `<article class="player-detail" role="status"><button type="button" class="ghost-btn player-return" data-action="player-rankings-return">Rankings</button><h1>Player unavailable</h1><p>Check the link or search the rankings.</p></article>`;
-  const rows = Array.isArray(view?.rows) ? view.rows : [];
-  const isPicks = view.position === "PICK";
-  const table = rows.length ? `<div class="rankings-table-wrap"><table class="rankings-table">
-    <caption class="sr-only">Dynasty values on a scale of 0 to 100</caption>
-    <colgroup><col class="col-rank"><col class="col-name"><col class="col-position"><col class="col-team"><col class="col-value"></colgroup>
-    <thead><tr><th scope="col">Rank</th><th scope="col">${isPicks ? "Draft pick" : "Player"}</th>
-      <th scope="col">${isPicks ? "Rd." : "Pos."}</th>
-      ${isPicks ? '<th scope="col">Year</th>' : sortHeader("team", "Team", view)}
-      ${sortHeader("rank", "Value / 100", view)}</tr></thead>
-    <tbody>${rows.map(row => renderRankTableRow(row, isPicks, view.leagueId)).join("")}</tbody>
-  </table></div>` : `<p class="ranks-empty" role="status">${escapeHtml(view?.emptyLabel || "Nothing in this filter.")}</p>`;
-  if (!rows.length) return table;
-  const noun = view.query.trim() ? "result" : isPicks ? "draft pick" : "player";
-  const count = view.total === 1 ? `1 ${noun}` : `${view.start + 1}–${view.start + rows.length} of ${view.total} ${noun}s`;
-  return `${table}<nav class="rank-pager" aria-label="Rankings pages">
-    <span role="status">${count}</span>
-    <div><button type="button" data-action="ranks-page" data-shown="${view.start}"${view.start === 0 ? " disabled" : ""}>Previous</button>
-    <button type="button" data-action="ranks-page" data-shown="${view.start + 2 * RANK_PAGE_SIZE}"${view.hidden ? "" : " disabled"}>Next <span aria-hidden="true">→</span></button></div>
-  </nav>`;
-}
-
-function renderRankTableRow(row, isPicks, leagueId) {
-  const pick = row.kind === "pick";
-  const owner = row.owner?.mine ? "On your team" : row.owner?.name || "";
-  const more = [row.boardRank, !pick && Number.isFinite(row.age) ? `Age ${Number(row.age).toFixed(1)}` : ""].filter(Boolean).join(" · ");
-  const tag = pick ? "button" : "a";
-  const destination = pick ? 'type="button"' : `href="${escapeHtml(pathForPlace({ playerId: row.playerId, playerName: row.name, leagueId }))}"`;
-  const name = `<${tag} ${destination} class="link-btn rank-name-link" data-action="${pick ? "rank-pick-view" : "rank-open"}" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-kind="${escapeHtml(row.kind)}"${pick ? ` aria-label="View pick, ${escapeHtml(row.name)}" aria-haspopup="dialog"` : ""}>
-      ${pick ? "" : renderPlayerFace(row.playerId, row.name, { size: "sm" })}
-      <span>${escapeHtml(row.name)}${pick ? ' <small class="rank-add-hint" aria-hidden="true">View pick</small>' : ""}${owner ? `<small class="rank-owner">${escapeHtml(owner)}</small>` : ""}${more ? `<small class="rank-more-info">${escapeHtml(more)}</small>` : ""}</span>
-    </${tag}>`;
-  return `<tr><td>${row.overallRank || "—"}</td><th scope="row">${name}</th>
-    <td>${escapeHtml(isPicks ? row.round : row.position || "—")}</td>
-    <td>${escapeHtml(isPicks ? row.season : pick ? "—" : row.team || "FA")}</td>
-    <td class="rank-table-value">${row.value > 0 ? escapeHtml(formatNumber(row.value)) : '<span aria-label="Value unavailable">—</span>'}</td>
-  </tr>`;
-}
-
-function renderRanksShelf(rows) {
-  const faces = (Array.isArray(rows) ? rows : [])
-    .filter((row) => row?.kind === "player" && row.playerId)
-    .slice(0, 8);
-  if (faces.length < 4) return "";
-  return `
-    <div class="ranks-shelf" aria-label="Top names">
-      ${faces.map((row) => `
-        <button type="button" class="ranks-shelf-item" data-action="rank-open" data-asset-id="${escapeHtml(row.assetId)}" aria-label="${escapeHtml(row.name)}">
-          ${renderPlayerFace(row.playerId, row.name, { size: "md" })}
-          <span class="ranks-shelf-name">${escapeHtml(row.name)}</span>
-          <strong>${escapeHtml(formatNumber(row.value))}</strong>
-        </button>
-      `).join("")}
-    </div>
-  `;
-}
-
-function renderRankChip(action, key, value, label, activeValue) {
-  const on = value === activeValue;
-  return `<button type="button" class="ranks-chip${on ? " active" : ""}" data-action="${action}" data-${key}="${escapeHtml(value)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(label)}</button>`;
-}
-
-function renderRankName(row) {
-  const face = row?.kind === "player" ? renderPlayerFace(row.playerId, row.name, { size: "sm" }) : "";
-  const name = escapeHtml(row?.name || "");
-  if (!face) return `<strong>${name}</strong>`;
-  return `<strong class="player-name">${face}<span class="player-name-text">${name}</span></strong>`;
-}
-
-function shownRankNumber(row) {
-  if (row?.kind === "player" && Number(row.overallRank) > 0) return row.overallRank;
-  return row?.listRank || "";
-}
-
-function rankTierTrend(row, view, { soon = false, spark = false } = {}) {
-  if (row?.kind !== "player") return "";
-  const tier = renderValueTierBadge(row.tier);
-  const trend = playerValueTrend(view?.history, row.assetId, view?.format || "sf");
-  const trendHtml = trend ? renderValueTrend(trend, { spark }) : (soon ? renderTrendSoon() : "");
-  return `${tier}${trendHtml}`;
-}
-
-function renderRankTrendSoon() {
-  return `<span class="value-trend soon"><span aria-hidden="true">—</span><span class="sr-only">No trend yet</span></span>`;
-}
-
-function renderRankValue(row, view) {
-  const player = row?.kind === "player";
-  const trend = player ? playerValueTrend(view?.history, row.assetId, view?.format || "sf") : null;
-  const trendHtml = trend ? renderValueTrend(trend) : (player ? renderRankTrendSoon() : "");
-  const tier = player ? renderValueTierBadge(row.tier) : "";
-  return `<span class="ranks-value"><span class="ranks-value-num">${escapeHtml(formatNumber(row.value))}</span>${trendHtml}${tier}</span>`;
-}
-
-function renderRankRow(row, active, view) {
-  const you = row.owner?.mine ? " you" : "";
-  const meta = rankMeta(row);
-  const tag = row.kind !== "pick" && row.tape?.line ? `<small class="ranks-tag">${escapeHtml(row.tape.line)}</small>` : "";
-  return `
-    <button type="button" class="ranks-row${active ? " active" : ""}${you}" data-action="rank-open" data-asset-id="${escapeHtml(row.assetId)}" aria-pressed="${active ? "true" : "false"}">
-      <span class="ranks-num">${escapeHtml(String(shownRankNumber(row)))}</span>
-      <span class="ranks-who">
-        ${renderRankName(row)}
-        ${meta ? `<small>${escapeHtml(meta)}</small>` : ""}
-        ${tag}
-      </span>
-      ${renderRankValue(row, view)}
-    </button>
-  `;
-}
-
-function renderRankCard(row, view = {}) {
-  const leagueOpen = Boolean(view?.leagueOpen);
-  const held = ownerLine(row.owner, { leagueOpen, kind: row.kind });
-  const league = Number.isFinite(row.leagueValue)
-    ? `Your league: ${formatNumber(row.leagueValue)}.`
-    : "";
-  const components = row?.model?.components || {};
-  const facts = [
-    Number(components.recentPpg) > 0
-      ? { label: "Recent points per game", value: Number(components.recentPpg).toFixed(1) }
-      : null,
-    components.availability != null && Number.isFinite(Number(components.availability))
-      ? { label: "Games played since last season", value: `${Math.round(Number(components.availability) * 100)}%` }
-      : null,
-    Number(components.roleOppPerGame) > 0
-      ? { label: row.position === "QB" ? "Pass attempts + carries per game" : "Carries + targets per game", value: Number(components.roleOppPerGame).toFixed(1) }
-      : null,
-  ].filter(Boolean);
-  const spread = Array.isArray(row.spread) && row.spread.length > 1
-    ? row.spread.map((item) => `${item.label} ${formatNumber(item.value)}`).join(" · ")
-    : "";
-  const neighbors = Array.isArray(row.neighbors) ? row.neighbors : [];
-  const photoSrc = sleeperAvatarUrl(row.photoUrl);
-  const photo = photoSrc
-    ? `<img class="rather-photo" src="${escapeHtml(photoSrc)}" alt="" />`
-    : "";
-  const calc = `<button type="button" data-action="rank-calc" data-asset-id="${escapeHtml(row.assetId)}" data-name="${escapeHtml(row.name)}" data-value="${escapeHtml(String(row.value))}" data-kind="${escapeHtml(row.kind)}">Check a trade with ${escapeHtml(row.kind === "pick" ? "this pick" : row.name)}</button>`;
-  const shop = row.kind === "player" && leagueOpen && row.owner
-    ? `<button type="button" class="ghost-btn" data-action="player-shop" data-asset-id="${escapeHtml(row.assetId)}">Shop ${escapeHtml(row.name)}</button>`
-    : "";
-  const role = roleLine(row);
-  return `
-    <article class="ranks-card">
-      <button type="button" class="ghost-btn player-back" data-action="player-back" aria-label="Back"><span aria-hidden="true">←</span> Back</button>
-      <div class="ranks-card-main">
-        <div class="ranks-headshot" aria-hidden="true">
-          <span class="rather-initials">${escapeHtml(row.initials || "?")}</span>
-          ${photo}
-        </div>
-        <div class="ranks-card-copy">
-          <p class="eyebrow">${escapeHtml(rankEyebrow(row))}</p>
-          <h2>${escapeHtml(row.name)}</h2>
-          <p class="ranks-card-meta">${escapeHtml(rankMeta(row))}</p>
-          ${role ? `<p class="ranks-card-role">${escapeHtml(role)}</p>` : ""}
-          ${row.note ? `<p class="ranks-card-note">${escapeHtml(row.note)}</p>` : ""}
-          ${row.pickLine ? `<p class="ranks-pick-line">${escapeHtml(row.pickLine)}</p>` : ""}
-          ${spread ? `<p class="ranks-spread">${escapeHtml(spread)}</p>` : ""}
-        </div>
-        <div class="ranks-card-price">
-          <strong>${escapeHtml(formatNumber(row.value))}</strong>
-          <span class="ranks-estimate">Our estimate</span>
-          ${rankTierTrend(row, view, { soon: true, spark: true })}
-        </div>
-      </div>
-      ${row.tape?.line ? `<p class="ranks-tape ranks-tape-${escapeHtml(row.tape?.tone || "crowd")}">${escapeHtml(row.tape.line)}</p>` : ""}
-      ${facts.length ? `<dl class="ranks-facts">${facts.map((fact) => `<div><dt>${escapeHtml(fact.label)}</dt><dd>${escapeHtml(fact.value)}</dd></div>`).join("")}</dl>` : ""}
-      ${held || league ? `<p class="ranks-held">${escapeHtml([held, league].filter(Boolean).join(" "))}</p>` : ""}
-      ${neighbors.length ? `
-        <h3>Similar value</h3>
-        <div class="ranks-neighbors">
-          ${neighbors.map((neighbor) => renderRankNeighbor(neighbor, view)).join("")}
-        </div>
-      ` : ""}
-      <div class="ranks-card-actions">
-        ${calc}
-        ${shop}
-        <button type="button" class="ghost-btn" data-action="rank-close">Close</button>
-      </div>
-    </article>
-  `;
-}
-
-function renderRankNeighbor(row, view) {
-  const meta = rankMeta(row);
-  return `
-    <button type="button" class="ranks-row ranks-neighbor" data-action="rank-open" data-asset-id="${escapeHtml(row.assetId)}">
-      <span class="ranks-who">
-        ${renderRankName(row)}
-        ${meta ? `<small>${escapeHtml(meta)}</small>` : ""}
-      </span>
-      ${renderRankValue(row, view)}
-    </button>
-  `;
 }
 
 // Role and age context in plain words: position rank and prime years left.
@@ -617,18 +367,6 @@ export function roleLine(row) {
   if (!parts.length) return "";
   const text = parts.join(", ");
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
-}
-
-function rankMeta(row) {
-  if (row?.kind === "pick") return "Pick";
-  const age = Number.isFinite(Number(row?.age)) && Number(row.age) > 0 ? `${Math.round(Number(row.age))}y` : "";
-  return [row?.boardRank || (row?.kind === "player" ? row?.position : ""), row?.team, age].filter(Boolean).join(" · ");
-}
-
-function rankEyebrow(row) {
-  if (row?.kind === "pick") return "Pick";
-  const overall = Number(row?.overallRank) > 0 ? `${ordinal(row.overallRank)} overall` : "";
-  return [row?.boardRank, overall].filter(Boolean).join(" · ");
 }
 
 function collectRankPicks(values, minSeason) {

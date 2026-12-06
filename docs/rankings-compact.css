@@ -12,28 +12,6 @@
   box-shadow: none;
   color: var(--board-ink);
 }
-html[data-players-board]:not([data-player-page]) body #ranks-section > .panel-heading {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 3px 12px;
-  margin: 0 0 17px;
-  text-align: left;
-}
-html[data-players-board] body #ranks-section .panel-heading h2,
-#ranks-section .player-detail-header h1 {
-  color: var(--board-ink);
-  margin: 0;
-  font: 600 clamp(23px, 3vw, 27px)/1.16 var(--font-body, sans-serif);
-  letter-spacing: -.045em;
-}
-#ranks-section :is(.rank-date, .rank-format) {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--board-muted);
-  margin: 4px 0 0;
-}
 #ranks-dashboard { scroll-margin-top: 8px; }
 #ranks-section .ranks { display: block; width: 100%; margin: 0; }
 #ranks-section .ranks-toolbar {
@@ -42,9 +20,22 @@ html[data-players-board] body #ranks-section .panel-heading h2,
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   width: 100%;
-  gap: 4px;
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  row-gap: 7px;
   margin: 0;
+  padding: 6px 0 8px;
+  background: var(--canvas, #fafaf7);
+  border-bottom: 1px solid var(--board-rule);
   text-align: left;
+}
+@media (min-width: 800px) {
+  #ranks-section .ranks-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 18px;
+  }
 }
 #ranks-section .rank-tools, #ranks-section .rank-pager {
   width: 100%;
@@ -56,9 +47,10 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 }
 #ranks-section .rank-asset-tabs {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--board-rule);
-  border-radius: 6px;
+  padding: 3px;
+  background: #e8ede7;
+  border: 1px solid #d9e0d7;
+  border-radius: 9px;
 }
 #ranks-section .rank-asset-tabs button,
 #ranks-section .rank-pager button,
@@ -85,11 +77,12 @@ html[data-players-board] body #ranks-section .panel-heading h2,
   white-space: nowrap;
 }
 #ranks-section .rank-asset-tabs button[aria-pressed=true] {
-  background: #e2ece5;
-  color: #164d3c;
+  background: var(--board-green);
+  color: white;
+  border-radius: 6px;
 }
 #ranks-section .rank-search-label {
-  width: 225px;
+  flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -98,24 +91,6 @@ html[data-players-board] body #ranks-section .panel-heading h2,
   border: 1px solid var(--board-rule);
   border-radius: 5px;
   background: white;
-}
-#ranks-section .rank-glass {
-  position: relative;
-  flex: none;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--board-muted);
-  border-radius: 50%;
-}
-#ranks-section .rank-glass::after {
-  content: "";
-  position: absolute;
-  right: -4px;
-  bottom: -2px;
-  width: 5px;
-  height: 1.5px;
-  transform: rotate(45deg);
-  background: var(--board-muted);
 }
 #ranks-section .ranks-search {
   width: 0;
@@ -145,12 +120,9 @@ html[data-players-board] body #ranks-section .panel-heading h2,
   color: var(--board-green);
   font-weight: 600;
 }
-#ranks-section .rank-options-inner { display: grid; gap: 8px; padding-bottom: 12px; }
-#ranks-section .ranks-filters { justify-content: flex-start; }
-#ranks-section .ranks-filters[hidden] { display: none; }
-#ranks-section .rank-options select { width: auto; min-height: 32px; margin-left: 6px; }
 #ranks-section .ranks-note { max-width: 65ch; font-size: 12px; margin: 0; }
-#ranks-section .rankings-table { font-variant-numeric: tabular-nums; }
+#ranks-section .rankings-table { background: var(--panel); font-variant-numeric: tabular-nums; }
+#ranks-section .rankings-table tbody tr:focus-within { background: var(--panel-tint); }
 #ranks-section .rankings-table th,
 #ranks-section .rankings-table td {
   padding: 0 10px;
@@ -165,11 +137,11 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 }
 #ranks-section .rankings-table thead th {
   position: sticky;
-  top: 0;
+  top: calc(var(--rank-toolbar-height, 0px) + env(safe-area-inset-top, 0px));
   height: 29px;
   width: auto;
-  background: #eef0e9;
-  color: #536259;
+  background: #e6ede7;
+  color: #3d5347;
   font-size: 11px;
   font-weight: 600;
 }
@@ -177,10 +149,17 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 #ranks-section .col-position { width: 15%; }
 #ranks-section .col-team { width: 14%; }
 #ranks-section .col-value { width: 16%; }
+#ranks-section .rankings-table thead th:first-child,
+#ranks-section .rankings-table tbody td:first-child,
 #ranks-section .rankings-table th:last-child,
 #ranks-section .rankings-table td:last-child { text-align: right; }
-#ranks-section .rankings-table td.rank-table-value { color: var(--board-ink); font-size: 14px; font-weight: 700; }
+
+#ranks-section .rankings-table :is(a, button) {
+  scroll-margin-top: calc(var(--rank-toolbar-height, 0px) + env(safe-area-inset-top, 0px) + 40px);
+}
+#ranks-section .rankings-table td.rank-table-value { text-align: right; color: var(--board-green); font-size: 18px; font-weight: 700; }
 #ranks-section button.rank-sort-btn {
+  display: block;
   white-space: nowrap;
   font: inherit;
   color: inherit;
@@ -196,9 +175,9 @@ html[data-players-board] body #ranks-section .panel-heading h2,
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 39px;
-  padding: 2px 0;
-  font-size: 14px;
+  min-height: 46px;
+  padding: 5px 0;
+  font-size: 15px;
   line-height: 1.2;
   font-weight: 600;
   text-align: left;
@@ -206,14 +185,12 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 }
 #ranks-section .rank-name-link:hover > span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 #ranks-section .rank-name-link > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-#ranks-section .rank-owner, #ranks-section .rank-more-info, #ranks-section .rank-add-hint {
+#ranks-section .rank-owner, #ranks-section .rank-add-hint {
   font-weight: 400;
   font-size: 11px;
   color: var(--board-muted);
 }
 #ranks-section .rank-add-hint { color: var(--board-green); }
-#ranks-section .rank-more-info { display: none; }
-#ranks-section .ranks:has(.rank-options[open]) .rank-more-info { display: block; }
 #ranks-section .rankings-table tbody tr:hover { background: #f0f4ee; }
 #ranks-section .rank-pager { color: var(--board-muted); font-size: 12px; margin-top: 6px; }
 #ranks-section .rank-pager button { color: var(--board-green); padding: 5px 7px; min-height: 34px; font-size: 12px; }
@@ -224,6 +201,14 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 #ranks-section .player-detail-top { position: static; padding: 0; margin-bottom: 8px; background: transparent; }
 #ranks-section .player-return { color: var(--board-green); margin: 0; min-height: 34px; padding: 4px 0; font-size: 13px; }
 #ranks-section .player-detail-header { gap: 12px; margin: 0 0 14px; align-items: center; }
+#ranks-section .player-detail-header h1 {
+  margin: 0;
+  color: var(--board-ink);
+  font: 400 clamp(32px, 5vw, 52px)/1.02 var(--font-editorial);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 #ranks-section .player-detail-header p { color: var(--board-muted); font-size: 13px; line-height: 1.4; margin: 3px 0 0; }
 #ranks-section .player-detail-value { background: #f0f5ee; border: 1px solid var(--board-rule); border-radius: 7px; padding: 14px 17px; gap: 5px 12px; font-size: 13px; }
 @property --player-trend-inset {
@@ -266,27 +251,22 @@ html[data-players-board] body #ranks-section .panel-heading h2,
 #ranks-section .player-comparables { gap: 6px; }
 #ranks-section .player-comparables a { text-decoration: none; }
 @media (max-width: 620px) {
-  html[data-players-board]:not([data-player-page]) body #ranks-section > .panel-heading { display: block; margin-bottom: 12px; }
-  #ranks-section .rank-date { font-size: 11px; margin-top: 2px; }
-  #ranks-section .rank-tools { flex-wrap: wrap; gap: 6px 10px; }
-  #ranks-section .rank-search-label { flex: 1 1 188px; }
+  #ranks-section .rank-tools { gap: 8px; }
+  #ranks-section .rank-search-label { flex: 1; }
   #ranks-section .rank-asset-tabs button { min-height: 40px; padding-inline: 9px; }
   #ranks-section .rank-options summary { min-height: 36px; align-content: center; }
   #ranks-section .ranks-search { min-height: 44px; font-size: 16px; }
   #ranks-section .col-rank { width: 32px; }
-  #ranks-section .col-position { width: 30px; }
+  #ranks-section .col-position { width: 38px; }
   #ranks-section .col-team { width: 42px; }
   #ranks-section .col-value { width: 72px; }
   #ranks-section .rankings-table :is(th,td) { padding-inline: 4px; }
   #ranks-section .rankings-table thead th { font-size: 10px; }
   #ranks-section .rankings-table td { font-size: 12px; }
-  #ranks-section :is(button, a).rank-name-link { gap: 5px; font-size: 13px; }
-  #ranks-section .rankings-table td.rank-table-value { font-size: 13px; }
+  #ranks-section :is(button, a).rank-name-link { gap: 6px; font-size: 14px; }
+  #ranks-section .rankings-table td.rank-table-value { font-size: 15px; }
   #ranks-section .rank-pager button { min-height: 38px; }
   #ranks-section button.rank-sort-btn { min-height: 32px; }
-  #ranks-section .rank-options .ranks-filters { gap: 4px; }
-  #ranks-section button.ranks-chip { min-height: 36px; padding-inline: 9px; }
-  #ranks-section .rank-options select { font-size: 16px; min-height: 44px; }
 }
 #ranks-section [data-player-connect-slot]:not(:empty) { border-top: 1px solid var(--board-rule); padding-top: 12px; margin-top: 14px; }
 #ranks-section .player-connect { max-width: 440px; }

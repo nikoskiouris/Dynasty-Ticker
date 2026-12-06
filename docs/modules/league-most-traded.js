@@ -1,15 +1,15 @@
-import { renderPlayerLabel } from "./player-face.js";
-import { countLabel, escapeHtml } from "./html.js";
-import { playerPathname } from "./history-route.js";
-
 const id = (value) => String(value ?? "").trim();
-const e = (value) => escapeHtml(String(value ?? ""));
 const fullName = (raw) => String(raw?.full_name || [raw?.first_name, raw?.last_name].filter(Boolean).join(" ")).trim();
 
 // A player counts once per completed trade he moved in, however many sides
 // listed him. Draft picks and FAAB are not players and are not counted.
 export const STAR_PEAK = 90;
 
+/**
+ * @param {object} archive
+ * @param {{values?: object, valueNames?: Record<string, string>, players?: object,
+ *   peaks?: {peaks?: Record<string, number>, since?: string} | null, limit?: number}} options
+ */
 export function mostTradedPlayers(archive = {}, { values = {}, valueNames = {}, players = {}, peaks = null, limit = 5 } = {}) {
   const counts = new Map();
   const seen = new Set();
@@ -46,34 +46,4 @@ export function mostTradedPlayers(archive = {}, { values = {}, valueNames = {}, 
     .sort((a, b) => b.trades - a.trades || b.peak - a.peak || byName(a, b)).slice(0, 10);
   const since = peaks?.since || "";
   return { rows, major, tradesRead, seasonsRead, since };
-}
-
-function playerItem(row, index, detail) {
-  const href = playerPathname(row.playerId, row.name);
-  // data-action keeps a plain click in the app (no reload, league stays open).
-  const label = renderPlayerLabel(row.name, row.playerId);
-  const name = href ? `<a href="${e(href)}" data-action="open-player" data-asset-id="player:${e(row.playerId)}">${label}</a>` : label;
-  return `<li><span class="league-most-traded-rank">${index + 1}</span>
-    <span class="league-most-traded-name">${name}</span>
-    <span class="league-most-traded-count muted">${detail}</span></li>`;
-}
-
-export function renderMostTraded(archive, options = {}) {
-  const { rows, major, tradesRead, seasonsRead, since } = mostTradedPlayers(archive, options);
-  const heading = "<h2>Most traded players</h2>";
-  if (!seasonsRead) return `<section class="workspace-panel">${heading}
-    <p class="muted">Trades are not available from Sleeper for these seasons.</p></section>`;
-  if (!rows.length) return `<section class="workspace-panel">${heading}
-    <p class="muted">No completed trades with players in ${countLabel(seasonsRead, "loaded season")}.</p></section>`;
-  const mostItems = rows.map((row, index) => playerItem(row, index, countLabel(row.trades, "trade"))).join("");
-  const majorItems = major.map((row, index) => playerItem(row, index,
-    countLabel(row.trades, "trade"))).join("");
-  return `<section class="workspace-panel">${heading}
-    <p class="muted small">From ${countLabel(tradesRead, "completed trade")} across ${countLabel(seasonsRead, "loaded season")}.</p>
-    <div class="league-most-traded-lists">
-      <div><h3>By times traded</h3>
-        <ol class="league-most-traded">${mostItems}</ol></div>
-      <div><h3>Most traded stars</h3><p class="muted small">Valued ${STAR_PEAK}+ at some point${since ? ` since ${e(new Date(since).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}` : ""}.</p>
-        ${majorItems ? `<ol class="league-most-traded">${majorItems}</ol>` : '<p class="muted">No traded player has reached the star threshold.</p>'}</div>
-    </div></section>`;
 }

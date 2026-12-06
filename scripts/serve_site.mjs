@@ -9,7 +9,7 @@ import { createTradeCardHandler } from "../netlify/lib/trade-card.js";
 import { createPlayerPageHandler } from "../netlify/lib/player-share.js";
 import espnLeague from "../netlify/functions/espn-league.mjs";
 
-const root = join(process.cwd(), "docs");
+const root = join(process.cwd(), "dist");
 const port = Number(process.env.PORT || 4173);
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -109,7 +109,7 @@ export function createSiteServer(deps = {}) {
 const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
 if (import.meta.url === entry) {
   const server = createSiteServer();
-  server.listen(port, "127.0.0.1", () => {
+  server.listen(port, process.env.HOST || "127.0.0.1", () => {
     console.log(`desk http://127.0.0.1:${port}`);
   });
 }
