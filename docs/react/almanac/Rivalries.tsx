@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { countLabel } from "../../modules/html.js";
 import { headToHeadHistory, rivalryHighlights } from "../../modules/league-rivalries.js";
 import { formatPoints } from "../../modules/standings.js";
@@ -68,11 +68,16 @@ function GameReceipt({ pair, game, label }: { pair: Pair; game: Game; label: str
   );
 }
 
-function SeriesResult({ history, left, right }: Sides & { history: History }) {
+function SeriesResult({ history, left, right, children }: Sides & { history: History; children: ReactNode }) {
   const pair = findPair(history, left, right);
   if (!pair)
     return (
-      <p className="faceoff-empty">These two have no recorded meetings in the available Sleeper history.</p>
+      <>
+        <p className="faceoff-empty" role="status">
+          These two have no recorded meetings in the available Sleeper history.
+        </p>
+        {children}
+      </>
     );
   const latest = pair.games[0];
   const closest = pair.games.reduce((best, game) =>
@@ -82,11 +87,11 @@ function SeriesResult({ history, left, right }: Sides & { history: History }) {
   );
   const wins = (name: string, total: number) => (
     <div className="faceoff-total">
+      <span>{name}</span>
       <strong>
         {total}
         <small> {total === 1 ? "win" : "wins"}</small>
       </strong>
-      <span>{name}</span>
     </div>
   );
   const verdict = seriesVerdict(pair);
@@ -95,23 +100,28 @@ function SeriesResult({ history, left, right }: Sides & { history: History }) {
   const copy = `${verdict} In ${totalMeetings}, ${pair.firstName} has ${countLabel(pair.firstWins, "win")} and ${pair.secondName} has ${countLabel(pair.secondWins, "win")}${pair.ties ? `, with ${countLabel(pair.ties, "tie")}` : ""}. Each postseason week counts separately. ${latest.season}, Week ${latest.week} — ${gameLine(pair, latest)}.`;
   return (
     <>
-      <div className="faceoff-score">
-        {left === pair.first ? wins(pair.firstName, pair.firstWins) : wins(pair.secondName, pair.secondWins)}
-        <span className="faceoff-dash" aria-hidden="true">
-          –
-        </span>
-        {left === pair.first ? wins(pair.secondName, pair.secondWins) : wins(pair.firstName, pair.firstWins)}
+      <div className="faceoff-result" aria-live="polite" aria-atomic="true">
+        <div className="faceoff-score">
+          {left === pair.first ? wins(pair.firstName, pair.firstWins) : wins(pair.secondName, pair.secondWins)}
+          <span className="faceoff-dash" aria-hidden="true">–</span>
+          {left === pair.first ? wins(pair.secondName, pair.secondWins) : wins(pair.firstName, pair.firstWins)}
+        </div>
+        <p className="faceoff-meetings">{meetings}</p>
+        <dl className="faceoff-receipts faceoff-latest">
+          <GameReceipt
+            pair={pair}
+            game={latest}
+            label={latest === closest && pair.meetings > 1 ? "Latest meeting · closest score" : "Latest meeting"}
+          />
+        </dl>
       </div>
-      <p className="faceoff-meetings">{meetings}</p>
+      {children}
       <h3 className="faceoff-verdict">{verdict}</h3>
-      <dl className="faceoff-receipts">
-        <GameReceipt
-          pair={pair}
-          game={latest}
-          label={latest === closest && pair.meetings > 1 ? "Last meeting · closest score" : "Last meeting"}
-        />
-        {latest !== closest && <GameReceipt pair={pair} game={closest} label="Closest score" />}
-      </dl>
+      {latest !== closest && (
+        <dl className="faceoff-receipts">
+          <GameReceipt pair={pair} game={closest} label="Closest score" />
+        </dl>
+      )}
       <div className="almanac-actions">
         <button
           type="button"
@@ -198,18 +208,16 @@ function Comparison({
   return (
     <section ref={root} className="faceoff" data-rivalry-league={leagueId}>
       <h2>Head-to-head</h2>
+      <SeriesResult history={history} {...sides}>
+        <div className="faceoff-pickers">
+          {picker("Manager", "left")}
+          <span aria-hidden="true">vs.</span>
+          {picker("Opponent", "right")}
+        </div>
+      </SeriesResult>
       <p className="faceoff-scope">
-        Compare weekly scores, including playoff and consolation matchups. Each week of a two-week round
-        counts separately.
+        Includes playoff and consolation matchups. Each week of a two-week round counts separately.
       </p>
-      <div className="faceoff-pickers">
-        {picker("Manager", "left")}
-        <span aria-hidden="true">vs.</span>
-        {picker("Opponent", "right")}
-      </div>
-      <div className="faceoff-result" aria-live="polite" aria-atomic="true">
-        <SeriesResult history={history} {...sides} />
-      </div>
     </section>
   );
 }

@@ -1383,6 +1383,7 @@ function rankViewModel() {
     updated: valuesFreshness(),
   });
   if (view.card?.kind === "player") {
+    view.comparisonPlayers = cachedRankRows().filter(row => row.kind === "player");
     const { playerId, raw } = view.card;
     const directoryEntry = slimDirectory?.[playerId];
     if (directoryEntry) {
@@ -1446,6 +1447,7 @@ function renderRankHost(host) {
         openPlayerPage(id);
       },
       openTradeDialog: openRankAssetDialog,
+      startComparisonTrade,
       returnToRankings: () => {
         const depth = history.state?.rankingsDepth;
         if (Number.isInteger(depth) && depth > 0) history.go(-depth);
@@ -5662,6 +5664,33 @@ function openRankAssetDialog(assetId, inspectPick = false) {
   }
   if (!dialog.open) dialog.showModal();
   heading.focus({ preventScroll: true });
+}
+
+function startComparisonTrade(teamOnePlayerId, teamTwoPlayerId) {
+  const first = rankedAsset(teamOnePlayerId);
+  const second = rankedAsset(teamTwoPlayerId);
+  if (first?.kind !== "player" || second?.kind !== "player" || first.assetId === second.assetId || !(first.value > 0 && second.value > 0)) return;
+  // The calculator's right side is Team 1; its left side is Team 2.
+  let next = emptyValueCalcState();
+  for (const [side, player] of [["right", first], ["left", second]]) {
+    next = reduceDraft(next, { type: "add", side, asset: { assetId: player.assetId, name: player.name, assetType: "player" } });
+  }
+  prepareDeskPush();
+  state.ranks.selectedId = "";
+  playersBoardOpen = false;
+  selectedTradeSearchSide = "";
+  state.sentShare = null;
+  state.sharedTrade = null;
+  state.badShareLink = false;
+  counterofferOriginalKey = null;
+  if (draftAssetKey(state.valueCalc) !== draftAssetKey(next)) {
+    draftPushNext = true;
+    replaceDraft(next, "Opened the player comparison.");
+  } else {
+    updateUrlState({ mode: "push", force: true });
+  }
+  openRoom("trades", "calculator", { history: "silent" });
+  focusWhenShown("#calculator-section .calc-heading h2", { heading: true });
 }
 
 function addDraftFromPlayers(assetId, side) {

@@ -9,7 +9,7 @@
 #league-page .faceoff h2 {
   margin: 0 0 14px;
   color: inherit;
-  font: 400 clamp(25px, 3.5vw, 38px)/1.1 "Instrument Serif", Georgia, serif;
+  font: 400 clamp(25px, 3.5vw, 38px)/1.1 var(--font-editorial);
 }
 #league-page .faceoff-pickers, #league-page .faceoff-score {
   display: grid;
@@ -25,10 +25,10 @@
 }
 #league-page .faceoff-pickers select { min-height: 44px; width: 100%; padding-left: 8px; font-size: 16px; }
 #league-page .faceoff-pickers > span { align-self: end; margin-bottom: 12px; text-align: center; font: italic 16px Georgia, serif; }
-#league-page .faceoff-result { margin-top: 19px; }
+#league-page .faceoff-result { margin-bottom: 16px; }
 #league-page .faceoff-score {
-  align-items: start;
-  padding-top: 15px;
+  align-items: end;
+  padding-top: 12px;
   border-block-start: 3px double var(--faceoff-line);
   text-align: center;
 }
@@ -39,13 +39,13 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -.06em;
 }
-#league-page .faceoff-dash { font-weight: 400; font-size: 27px; line-height: 1.8; }
-#league-page .faceoff-total span { font-size: 13px; }
+#league-page .faceoff-dash { font-weight: 400; font-size: 27px; align-self: end; line-height: 1.6; }
+#league-page .faceoff-total span { font: 650 clamp(15px, 2vw, 20px)/1.3 var(--font-ui); }
 #league-page .faceoff-meetings { margin: 10px 0 0; text-align: center; font-size: 12px; color: #4c5c50; }
 #league-page .faceoff-verdict {
   margin: 22px 0 14px;
   color: var(--faceoff-ink);
-  font: 400 clamp(24px, 3.4vw, 35px)/1.12 "Instrument Serif", Georgia, serif;
+  font: 400 clamp(24px, 3.4vw, 35px)/1.12 var(--font-editorial);
   overflow-wrap: anywhere;
 }
 #league-page .faceoff-receipts {
@@ -60,4 +60,6 @@
 #league-page .faceoff-receipts .faceoff-date { color: #4c5c50; font-size: 12px; font-weight: 400; }
 #league-page .faceoff-empty { padding-block: 15px; border-top: 1px solid var(--faceoff-line); margin: 0; }
 #league-page .faceoff-total strong small { font: 500 12px/1 var(--font-ui); letter-spacing: normal; }
-#league-page .faceoff-scope { margin: -4px 0 18px; max-width: 60ch; color: #4c5c50; font-size: 13px; }
+#league-page .faceoff-scope { margin: 14px 0 0; max-width: 60ch; color: #4c5c50; font-size: 13px; }
+#league-page .faceoff-latest { margin: 12px 0 0; text-align: center; }
+#league-page .faceoff-latest > div { padding-block: 10px; border-block: 1px solid var(--faceoff-line); }
