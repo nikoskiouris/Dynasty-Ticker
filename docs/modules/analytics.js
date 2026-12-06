@@ -123,6 +123,7 @@ const ROUTE_TEMPLATES = [
   [/^\/$/, "/"],
   [/^\/players\/?$/, "/players"],
   [/^\/trade\/?$/, "/trade"],
+  [/^\/start-sit\/?$/, "/start-sit"],
   [/^\/connect\/?$/, "/connect"],
   [/^\/leagues\/?$/, "/leagues"],
   [/^\/l\/[^/]+\/?$/, "/l/:id"],

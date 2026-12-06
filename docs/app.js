@@ -1,4 +1,5 @@
 import { createElement, Fragment } from "react";
+import { StartSitScreen } from "./react/start-sit/StartSitScreen";
 import { renderInto, unmountFrom } from "./react/render";
 import { TeamHeader, PowerDashboard, TeamHighlights, RosterDirectory, RosterSheet } from "./react/league/Team";
 import { LeagueBack, LeaguePicker, ManagerOptions } from "./react/league/LeaguePicker";
@@ -722,7 +723,7 @@ const runQueuedFind = releaseBootGate(document);
 if (runQueuedFind) scheduleBootFind(() => requestFindLeagues());
 
 // ---------------------------------------------------------------------------
-// Desk navigation: three pages, each with a row of rooms
+// Desk navigation
 // ---------------------------------------------------------------------------
 
 function navigateTool(href) {
@@ -748,6 +749,9 @@ function navigateTool(href) {
   const playerId = playerIdFromPathname(url.pathname);
   if (playerId) { openPlayerPage(`player:${playerId}`); return; }
   if (url.pathname === "/" || url.pathname === "/players") { openPlayerBoard({ history: "push" }); return; }
+  if (url.pathname === "/start-sit") {
+    openRoom("start-sit", "comparison", { history: "push" }); return;
+  }
   if (url.pathname === "/trade") {
     playersBoardOpen = false; state.ranks.selectedId = "";
     openRoom("trades", "calculator", { history: "push" }); return;
@@ -869,6 +873,9 @@ function setActivePage(page, { history = "replace", scroll = "preserve", prepare
     setRoom("trades", "calculator");
   }
   if (history === "push" && !prepared) prepareDeskPush();
+  if (state.activePage === "start-sit" && nextPage !== "start-sit") {
+    unmountFrom(document.getElementById("start-sit-content"));
+  }
   state.activePage = nextPage;
 
   PAGE_IDS.forEach((pageId) => {
@@ -908,7 +915,7 @@ function syncPlayersBoardFlag() {
   const leagueTool = state.activePage === "leagues" || state.activePage === "league" || leagueMissing || sleeperUnreachable;
   const rankingsTool = playersBoardOpen || Boolean(state.ranks?.selectedId);
   syncSiteNavigation({
-    tool: leagueTool ? "leagues" : rankingsTool ? "rankings" : "trade",
+    tool: leagueTool ? "leagues" : state.activePage === "start-sit" ? "start-sit" : rankingsTool ? "rankings" : "trade",
   });
   document.documentElement.toggleAttribute("data-players-board", playersBoardOpen || /^\/players\/?$/.test(window.location.pathname));
   // /player/<id> is the player page: the card alone, no calculator or board list.
@@ -1187,6 +1194,10 @@ function renderActivePage() {
   // is visible. Room data and archive requests need the loaded league.
   if (page === "league" && !state.league && leagueLoader.busy()) return;
   if (livePoller && !(page === "league" && room === "standings")) stopLivePolling();
+  if (page === "start-sit") {
+    renderInto(document.getElementById("start-sit-content"), createElement(StartSitScreen));
+    return;
+  }
   if (page === "leagues") { renderLeagueRecent(document.querySelector("#leagues-page-content")); return; }
   if (page === "league" && room === "hub") {
     const archive = leagueArchive.snapshot;
@@ -2632,6 +2643,7 @@ function goSiteHome({ history = "push" } = {}) {
 
 
 function guestRouteHeading() {
+  if (state.activePage === "start-sit") return ROUTE_TAB_LABELS["start-sit"];
   const path = String(window.location.pathname || "/").replace(/\/+$/, "") || "/";
   // The page's hidden h1 names the page on screen (the redesign's names).
   const player = state.ranks?.selectedId ? routedPlayerName() : "";
@@ -2670,7 +2682,7 @@ function renderSessionSnapshot() {
 function renderLeagueHero() {
   const host = document.getElementById("workspace-header");
   if (!host) return;
-  if (state.leagueSwitching || !state.leagueId || !state.league) {
+  if (state.activePage === "start-sit" || state.leagueSwitching || !state.leagueId || !state.league) {
     paintLeagueHero(host, { loading: state.leagueSwitching });
     return;
   }

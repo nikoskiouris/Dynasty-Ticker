@@ -31,7 +31,8 @@ html body.compact-app #workspace {
   padding: 31px var(--shell-right) 18px var(--shell-left);
 }
 body.compact-app .workspace:focus { outline: none; }
-body.compact-app.trades-open #workspace-header { display: none; }
+body.compact-app.trades-open #workspace-header,
+#workspace:has(#start-sit-page:not([hidden])) #workspace-header { display: none; }
 .site-foot nav { display: flex; gap: 18px; justify-content: flex-end; padding-block: 18px; }
 .site-foot a { font: 400 12px/1.5 var(--font-ui); color: #58665e; text-decoration: none; }
 @media (max-width: 620px) {

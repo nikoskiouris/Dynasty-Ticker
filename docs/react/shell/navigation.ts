@@ -1,4 +1,4 @@
-type Tool = "rankings" | "trade" | "leagues";
+type Tool = "rankings" | "trade" | "leagues" | "start-sit";
 const listeners = new Set<() => void>();
 let currentTool: Tool | null = null;
 

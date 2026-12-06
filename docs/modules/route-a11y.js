@@ -5,6 +5,7 @@ export const ROUTE_SITE_NAME = "Dynasty Ticker";
 export const ROUTE_TAB_LABELS = Object.freeze({
   home: "Home",
   leagues: "My Leagues",
+  "start-sit": "Start/Sit",
   trades: "Trade Calculator",
   league: "My Leagues",
 });
@@ -12,9 +13,10 @@ export const ROUTE_ROOM_TITLES = Object.freeze({
   home: "Home", picker: "My Leagues", hub: "My Leagues", standings: "Standings", trades: "Trade History", history: "Historical Data",
   team: "My Team",
   calculator: "Trade Calculator",
+  comparison: "Start/Sit",
 });
 
-const PAGE_ROOTS = new Set(["home", "leagues", "trades", "league"]);
+const PAGE_ROOTS = new Set(["home", "leagues", "trades", "league", "start-sit"]);
 
 function clean(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
@@ -109,6 +111,7 @@ export function focusViewHeading(root, { focusVisible = false } = {}) {
 
 // One heading per room. Waiting on a selector (not a node) survives re-renders.
 const ROOM_HEADINGS = Object.freeze({
+  "start-sit:comparison": "#start-sit-heading",
   "leagues:picker": "#leagues-heading",
   "league:hub": "#league-hub-heading",
   "league:standings": "#league-standings-heading",

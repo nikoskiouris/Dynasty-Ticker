@@ -230,6 +230,15 @@ export function DeskScreens() {
       <PlayerTools />
       <LeagueRooms />
       <LeagueDirectory />
+      <section
+        id="start-sit-page"
+        className="workspace-page app-page hidden"
+        data-page="start-sit"
+        aria-labelledby="start-sit-heading"
+        hidden
+      >
+        <div id="start-sit-content" />
+      </section>
     </>
   );
 }

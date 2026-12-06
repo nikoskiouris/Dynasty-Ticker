@@ -6,6 +6,7 @@ const tools = [
   { id: "rankings", href: "/players", label: "Rankings" },
   { id: "trade", href: "/trade", label: "Trade calculator" },
   { id: "leagues", href: "/leagues", label: "My Leagues" },
+  { id: "start-sit", href: "/start-sit", label: "Start/Sit" },
 ] as const;
 
 export function Masthead({ ticker = false }: { ticker?: boolean }) {

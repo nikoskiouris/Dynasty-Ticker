@@ -21,6 +21,7 @@ FIXED = [
     ("/trade", "daily", None),
     ("/players", "daily", None),
     ("/leagues", "weekly", None),
+    ("/start-sit", "weekly", None),
 ]
 
 
