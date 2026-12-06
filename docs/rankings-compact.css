@@ -12,27 +12,6 @@
   box-shadow: none;
   color: var(--board-ink);
 }
-html[data-players-board]:not([data-player-page]) body #ranks-section > .panel-heading {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 3px 12px;
-  margin: 0 0 17px;
-  text-align: left;
-}
-html[data-players-board] body #ranks-section .panel-heading h2 {
-  color: var(--board-ink);
-  margin: 0;
-  font: 600 clamp(23px, 3vw, 27px)/1.16 var(--font-body, sans-serif);
-  letter-spacing: -.045em;
-}
-#ranks-section :is(.rank-date, .rank-format) {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--board-muted);
-  margin: 4px 0 0;
-}
 #ranks-dashboard { scroll-margin-top: 8px; }
 #ranks-section .ranks { display: block; width: 100%; margin: 0; }
 #ranks-section .ranks-toolbar {
@@ -68,9 +47,10 @@ html[data-players-board] body #ranks-section .panel-heading h2 {
 }
 #ranks-section .rank-asset-tabs {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--board-rule);
-  border-radius: 6px;
+  padding: 3px;
+  background: #e8ede7;
+  border: 1px solid #d9e0d7;
+  border-radius: 9px;
 }
 #ranks-section .rank-asset-tabs button,
 #ranks-section .rank-pager button,
@@ -97,8 +77,9 @@ html[data-players-board] body #ranks-section .panel-heading h2 {
   white-space: nowrap;
 }
 #ranks-section .rank-asset-tabs button[aria-pressed=true] {
-  background: #e2ece5;
-  color: #164d3c;
+  background: var(--board-green);
+  color: white;
+  border-radius: 6px;
 }
 #ranks-section .rank-search-label {
   flex: 1;
@@ -140,7 +121,8 @@ html[data-players-board] body #ranks-section .panel-heading h2 {
   font-weight: 600;
 }
 #ranks-section .ranks-note { max-width: 65ch; font-size: 12px; margin: 0; }
-#ranks-section .rankings-table { font-variant-numeric: tabular-nums; }
+#ranks-section .rankings-table { background: var(--panel); font-variant-numeric: tabular-nums; }
+#ranks-section .rankings-table tbody tr:focus-within { background: var(--panel-tint); }
 #ranks-section .rankings-table th,
 #ranks-section .rankings-table td {
   padding: 0 10px;
@@ -158,8 +140,8 @@ html[data-players-board] body #ranks-section .panel-heading h2 {
   top: calc(var(--rank-toolbar-height, 0px) + env(safe-area-inset-top, 0px));
   height: 29px;
   width: auto;
-  background: #eef0e9;
-  color: #536259;
+  background: #e6ede7;
+  color: #3d5347;
   font-size: 11px;
   font-weight: 600;
 }
@@ -175,7 +157,7 @@ html[data-players-board] body #ranks-section .panel-heading h2 {
 #ranks-section .rankings-table :is(a, button) {
   scroll-margin-top: calc(var(--rank-toolbar-height, 0px) + env(safe-area-inset-top, 0px) + 40px);
 }
-#ranks-section .rankings-table td.rank-table-value { color: var(--board-ink); font-size: 14px; font-weight: 600; }
+#ranks-section .rankings-table td.rank-table-value { text-align: right; color: var(--board-green); font-size: 18px; font-weight: 700; }
 #ranks-section button.rank-sort-btn {
   display: block;
   white-space: nowrap;
@@ -269,22 +251,20 @@ html[data-players-board] body #ranks-section .panel-heading h2 {
 #ranks-section .player-comparables { gap: 6px; }
 #ranks-section .player-comparables a { text-decoration: none; }
 @media (max-width: 620px) {
-  html[data-players-board]:not([data-player-page]) body #ranks-section > .panel-heading { display: block; margin-bottom: 12px; }
-  #ranks-section .rank-date { font-size: 11px; margin-top: 2px; }
   #ranks-section .rank-tools { gap: 8px; }
   #ranks-section .rank-search-label { flex: 1; }
   #ranks-section .rank-asset-tabs button { min-height: 40px; padding-inline: 9px; }
   #ranks-section .rank-options summary { min-height: 36px; align-content: center; }
   #ranks-section .ranks-search { min-height: 44px; font-size: 16px; }
   #ranks-section .col-rank { width: 32px; }
-  #ranks-section .col-position { width: 30px; }
+  #ranks-section .col-position { width: 38px; }
   #ranks-section .col-team { width: 42px; }
   #ranks-section .col-value { width: 72px; }
   #ranks-section .rankings-table :is(th,td) { padding-inline: 4px; }
   #ranks-section .rankings-table thead th { font-size: 10px; }
   #ranks-section .rankings-table td { font-size: 12px; }
   #ranks-section :is(button, a).rank-name-link { gap: 6px; font-size: 14px; }
-  #ranks-section .rankings-table td.rank-table-value { font-size: 13px; }
+  #ranks-section .rankings-table td.rank-table-value { font-size: 15px; }
   #ranks-section .rank-pager button { min-height: 38px; }
   #ranks-section button.rank-sort-btn { min-height: 32px; }
 }

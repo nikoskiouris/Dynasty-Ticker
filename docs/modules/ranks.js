@@ -47,7 +47,7 @@ export function ownerLine(owner, { leagueOpen = false, kind = "player" } = {}) {
 
 export function rankBoardNote({ format = "sf", leagueFormat = "", caveat = "" } = {}) {
   const scale = "Players and picks share a 0–100 scale. Player values reflect expected PPR production above replacement. Pick values reflect historical rookie outcomes.";
-  return caveat ? `${caveat} ${scale}` : scale;
+  return `${caveat || "Values are for 12-team Superflex, full PPR."} ${scale}`;
 }
 
 export function buildRankBoard({
@@ -172,7 +172,7 @@ export function pickQueryWords(value) {
   return foldRankQuery(remainder) ? text : [year, bucket, round].filter(Boolean).join(" ");
 }
 
-export function filterRankRows(rows, { query = "", position = "ALL" } = {}) {
+export function filterRankRows(rows, { query = "", position = "ALL", watchlist = new Set() } = {}) {
   const want = foldRankQuery(pickQueryWords(query));
   const pos = String(position || "ALL").toUpperCase();
   // "jsn" also finds Jaxon Smith-Njigba, and still finds any name containing "jsn".
@@ -188,17 +188,30 @@ export function filterRankRows(rows, { query = "", position = "ALL" } = {}) {
   // Bucket prices are scenarios for a round. Only include one when the
   // manager asks for that slot so it never changes the overall board ranks.
   const bucket = String(query).toLowerCase().match(/\b(early|mid|late)\b/)?.[0];
-  const candidates = bucket ? list.flatMap(row => {
-    if (row.kind !== "pick") return [row];
-    const slot = row.spread?.find(item => item.bucket === bucket);
-    return slot ? [{ ...row, ...slot, overallRank: null, boardRank: "" }] : [];
-  }).sort(byRankValue) : list;
+  const watching = pos === "WATCHLIST";
+  let candidates = list;
+  if (watching) {
+    // Specific early/mid/late picks are searchable assets, too.
+    candidates = list.flatMap(row => {
+      const saved = watchlist.has(row.assetId) ? [row] : [];
+      for (const slot of row.spread || []) {
+        if (watchlist.has(slot.assetId)) saved.push({ ...row, ...slot, overallRank: null, boardRank: "" });
+      }
+      return saved;
+    }).sort(byRankValue);
+  } else if (bucket) {
+    candidates = list.flatMap(row => {
+      if (row.kind !== "pick") return [row];
+      const slot = row.spread?.find(item => item.bucket === bucket);
+      return slot ? [{ ...row, ...slot, overallRank: null, boardRank: "" }] : [];
+    }).sort(byRankValue);
+  }
   return candidates.filter((row) => {
     if (pos === "PICK" && row.kind !== "pick") return false;
-    if (pos !== "ALL" && pos !== "PICK" && row.position !== pos) return false;
+    if (!watching && pos !== "ALL" && pos !== "PICK" && row.position !== pos) return false;
     if (want && !onTeam(row) && !foldRankQuery(row.name).includes(want) && !(alias && row.kind !== "pick" && foldRankQuery(row.name).includes(alias))) return false;
     if (row.kind === "pick") return true;
-    return Number(row.value) > 0 || Boolean(want);
+    return watching || Number(row.value) > 0 || Boolean(want);
   }).map((row, index) => ({ ...row, listRank: index + 1 }));
 }
 
@@ -245,9 +258,10 @@ export function rankView({
   history = null,
   updated = null,
   sort = "rank",
+  watchlist = new Set(),
 } = {}) {
   const sortKey = position !== "PICK" && RANK_SORTS.includes(sort) ? sort : "rank";
-  const filtered = filterRankRows(rows, { query, position });
+  const filtered = filterRankRows(rows, { query, position, watchlist });
   const matches = position === "ALL" ? filtered.filter(row => row.kind === "player") : filtered;
   const visible = sortRankRows(matches, sortKey);
   const requestedStart = Math.max(0, (Number(shown) || RANK_PAGE_SIZE) - RANK_PAGE_SIZE);
@@ -267,15 +281,19 @@ export function rankView({
   }
   let emptyLabel = "";
   if (!visible.length) {
-    emptyLabel = !rows.length
-      ? "Player values did not load."
-      : (query ? (position === "PICK" ? "No matching draft picks." : "No matching players.") : "Nothing in this filter.");
+    if (!rows.length) emptyLabel = "Player values did not load.";
+    else if (position === "WATCHLIST") {
+      emptyLabel = query.trim() ? "No watchlist entries match your search." : "Star a player or draft pick to add it to your watchlist.";
+    } else {
+      emptyLabel = query ? (position === "PICK" ? "No matching draft picks." : "No matching players.") : "Nothing in this filter.";
+    }
   }
   return {
     loading: Boolean(loading),
     failed: Boolean(failed),
     query,
-    position: RANK_POSITIONS.includes(position) ? position : "ALL",
+    position: position === "WATCHLIST" || RANK_POSITIONS.includes(position) ? position : "ALL",
+    watchlist,
     format: "sf",
     note: rankBoardNote({ format, leagueFormat, caveat }),
     rows: visible.slice(start, start + RANK_PAGE_SIZE),
@@ -327,7 +345,7 @@ export function rankCountMessage(view) {
   if (!view || view.loading || view.failed) return "";
   const total = view.total;
   if (!total) return String(view.emptyLabel || "No results.");
-  const where = view.position && view.position !== "ALL" ? ` among ${rankPositionLabel(view.position).toLowerCase()}` : "";
+  const where = view.position === "WATCHLIST" ? " on your watchlist" : view.position && view.position !== "ALL" ? ` among ${rankPositionLabel(view.position).toLowerCase()}` : "";
   const query = String(view.query || "").trim();
   return `${total} ${total === 1 ? "result" : "results"}${query ? ` for “${query}”` : ""}${where}.`;
 }

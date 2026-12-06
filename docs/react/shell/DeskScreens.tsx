@@ -56,13 +56,6 @@ function PlayerTools() {
           <div id="calculator-shell" className="calculator-shell"></div>
         </section>
         <section className="workspace-panel" id="ranks-section">
-          <div className="panel-heading">
-            <div>
-              <h2>Player rankings</h2>
-              <p className="rank-format">12-team Superflex · Full PPR</p>
-            </div>
-            <p className="rank-date" data-rank-date=""></p>
-          </div>
           <div id="ranks-dashboard"></div>
           <dialog id="rank-asset-dialog" aria-labelledby="rank-asset-title">
             <h2 id="rank-asset-title" tabIndex={-1}></h2>
