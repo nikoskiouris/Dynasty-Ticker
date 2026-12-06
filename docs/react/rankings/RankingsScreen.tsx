@@ -354,14 +354,17 @@ function RankingsScreen({ view, actions }: ScreenProps) {
         <>
           <h2 className="sr-only" id="rankings-heading">Player rankings</h2>
           <RankToolbar view={view} actions={actions} />
-          <details className="rank-options">
-            <summary>How values work</summary>
-            <p className="ranks-note muted">{view.note}</p>
-            {view.position !== "PICK" && <p className="ranks-note muted">
-              Arrows show the change between available player prices in the last {TREND_WINDOW_DAYS} days.
-            </p>}
-            <ValuesFreshness status={view.updated} />
-          </details>
+          <div className={styles.boardLinks}>
+            <details className="rank-options">
+              <summary>How values work</summary>
+              <p className="ranks-note muted">{view.note}</p>
+              {view.position !== "PICK" && <p className="ranks-note muted">
+                Arrows show the change between available player prices in the last {TREND_WINDOW_DAYS} days.
+              </p>}
+              <ValuesFreshness status={view.updated} />
+            </details>
+            {view.position !== "PICK" && <a className="ss-link" href="/start-sit/">Start/sit comparison</a>}
+          </div>
         </>
       )}
       <div data-ranks-body="">

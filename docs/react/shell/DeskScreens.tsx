@@ -123,6 +123,7 @@ function LeagueRooms() {
         >
           <div className="panel-heading">
             <h2 id="team-start-sit-heading">Start/Sit</h2>
+            <a className="ss-link" href="/start-sit/">Compare any two players</a>
           </div>
           <div id="team-start-sit-content"></div>
         </section>

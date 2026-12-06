@@ -50,7 +50,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       input: Object.fromEntries(
-        ["index", "privacy", "terms", "404"].map((name) => [name, resolve(source, name + ".html")])
+        ["index", "privacy", "terms", "404", "start-sit/index"].map((name) => [name, resolve(source, name + ".html")])
       ),
     },
   },

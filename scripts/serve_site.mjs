@@ -50,6 +50,7 @@ function decodePath(pathname) {
 export function classifyRequest(pathname) {
   const clean = decodePath(pathname);
   if (clean == null) return { status: 400, file: null };
+  if (clean === "/start-sit" || clean === "/start-sit/") return { status: 200, file: fileAt("/start-sit/index.html") };
   if (clean === "/.netlify/functions/espn-league") return { status: 200, file: null, fn: "espn-league" };
   if (clean.startsWith("/api/") || clean.startsWith("/.netlify/")) return { status: 404, file: fileAt("/404.html") };
   if (isMarketFile(clean.slice(1))) return { status: 200, file: null, fn: "market" };

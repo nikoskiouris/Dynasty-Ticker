@@ -1,3 +1,12 @@
+.boardLinks {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.boardLinks a { flex-shrink: 0; }
+
 .searchIcon {
   position: relative;
   flex: none;

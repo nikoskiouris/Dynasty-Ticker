@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" />
+    <meta name="theme-color" content="#122037" />
+    <title>Start / Sit Lab · Dynasty Ticker</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="navwrap">
+        <a class="brand" href="/players" aria-label="Dynasty Ticker home"
+          ><img src="/brand/wordmark-on-dark.svg" alt="Dynasty Ticker"
+        /></a>
+        <nav aria-label="Main navigation">
+          <button class="active" id="home">Start / Sit</button
+          ><button id="pool">Player pool</button>
+        </nav>
+        <button id="guide" class="guide">
+          <i data-i="book"></i> Model guide
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="intro">
+        <div class="eyebrow">
+          <span class="shortline"></span> FANTASY FOOTBALL TOOLS
+        </div>
+        <h1>Start / Sit Lab<span>.</span></h1>
+        <p>Compare two players and find the right start for your matchup.</p>
+        <span class="week"
+          ><i data-i="calendar"></i> <span id="snapshot-week"></span
+        ></span>
+      </section>
+      <section class="compare">
+        <div class="section-head">
+          <h2><i data-i="users"></i> Player comparison</h2>
+          <span class="scoring" title="Dynasty Ticker weekly scoring"
+            >Full PPR</span
+          >
+        </div>
+        <div id="cards"></div>
+      </section>
+      <section class="strategy">
+        <div class="section-head">
+          <h2><i data-i="target"></i> Matchup strategy</h2>
+        </div>
+        <div
+          class="strategies"
+          role="group"
+          aria-label="Matchup strategy"
+        ></div>
+      </section>
+      <section class="verdict" aria-live="polite">
+        <div class="decision">
+          <div class="vlabel"><i data-i="bolt"></i> THE LINEUP CALL</div>
+          <h2 id="pick"></h2>
+          <p id="reason"></p>
+        </div>
+        <div class="bench">
+          <div class="benchlabel">SIT</div>
+          <strong id="bench-name"></strong>
+        </div>
+      </section>
+      <section class="breakdown">
+        <div class="section-head">
+          <h2><i data-i="chart"></i> Outcome breakdown</h2>
+        </div>
+        <div id="range"></div>
+      </section>
+      <footer><span>Dynasty Ticker</span><span id="source"></span></footer>
+    </main>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="dialog-head">
+        <h2 id="modal-title"></h2>
+        <button id="close" aria-label="Close"><i data-i="x"></i></button>
+      </div>
+      <div id="modal-body"></div>
+    </dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
