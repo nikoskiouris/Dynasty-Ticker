@@ -1,5 +1,5 @@
 import styles from "./Calculator.module.css";
-import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { formatNumber } from "../../modules/html.js";
 import { PlayerFace } from "../PlayerFace";
 import { ValuesFreshness } from "../PlayerValue";
@@ -62,7 +62,12 @@ interface Comparison {
     rows: { assetId: string; name: string; value: number; unpriced?: boolean }[];
   }[];
 }
+interface Addition {
+  uids: Set<string>;
+  expiresAt: number;
+}
 interface ScreenProps {
+  addition: Addition | null;
   freshness: Freshness;
   legacy: boolean;
   dropped: string;
@@ -135,7 +140,8 @@ function DraftNotice({ notice, compact = false }: { notice: string; compact?: bo
     )
   );
 }
-function DraftPane({ side, team, lead, tokens, total, extra, extraLabel }: Pane) {
+function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }: Pane & { added?: Set<string> }) {
+  const received = tokens.some(item => added?.has(item.uid));
   return (
     <section className={`calc-pane ${side === "left" ? "team-a" : "team-b"}`} data-draft-side={side}>
       <header className="calc-pane-head">
@@ -161,7 +167,7 @@ function DraftPane({ side, team, lead, tokens, total, extra, extraLabel }: Pane)
       </header>
       <div className="calc-selected">
         {tokens.map((item) => (
-          <span key={item.uid} className="selected-token" data-uid={item.uid}>
+          <span key={item.uid} className="selected-token" data-added={added?.has(item.uid) || undefined} data-uid={item.uid}>
             {(!item.playerId || !item.name) && <span className="token-face-blank" aria-hidden="true" />}
             {item.name || item.fallback ? (
               <span className={`selected-token-label${item.playerId && item.name ? " player-name" : ""}`}>
@@ -214,7 +220,7 @@ function DraftPane({ side, team, lead, tokens, total, extra, extraLabel }: Pane)
           </p>
         )}
         {total && (
-          <p className="trade-total">
+          <p className="trade-total" data-added={received || undefined}>
             <span>{extra ? "Adjusted total" : "Total"}</span>
             <strong>{total}</strong>
           </p>
@@ -516,7 +522,15 @@ function VerdictSummary({
 }
 
 export function Calculator(props: ScreenProps) {
-  const { shared, comparison, freshness } = props;
+  const { shared, comparison, freshness, addition } = props;
+  const [expiredAt, setExpiredAt] = useState(0);
+  useEffect(() => {
+    if (!addition) return;
+    const remaining = Math.max(0, addition.expiresAt - performance.now());
+    const timer = window.setTimeout(() => setExpiredAt(addition.expiresAt), remaining);
+    return () => window.clearTimeout(timer);
+  }, [addition]);
+  const added = addition && addition.expiresAt > expiredAt ? addition.uids : undefined;
   if (shared && comparison) {
     const max = Math.max(...comparison.packages.map((pkg) => pkg.total));
     return (
@@ -619,7 +633,7 @@ export function Calculator(props: ScreenProps) {
       </div>
       <div className={`calc-grid ${styles.grid}`}>
         {props.panes.map((pane) => (
-          <DraftPane key={pane.side} {...pane} />
+          <DraftPane key={pane.side} {...pane} added={added} />
         ))}
       </div>
       <div id="draft-notice">

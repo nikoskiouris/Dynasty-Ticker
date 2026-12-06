@@ -138,6 +138,7 @@ function SortHeader({ by, sort, actions }: { by: "rank" | "team"; sort: string; 
 }
 
 function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
+  const starPulse = useRef<Animation | undefined>(undefined);
   const pick = row.kind === "pick";
   const trend = !pick && row.value > 0 ? playerValueTrend(view.history, row.assetId, "sf") : null;
   const watched = view.watchlist.has(row.assetId);
@@ -213,7 +214,16 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
           aria-label={`Watch ${row.name}`}
           aria-pressed={watched}
           title={watched ? `Remove ${row.name} from watchlist` : `Add ${row.name} to watchlist`}
-          onClick={(event) => actions.toggleWatch(row.assetId, event.detail === 0)}
+          onClick={(event) => {
+            starPulse.current?.cancel();
+            actions.toggleWatch(row.assetId, event.detail === 0);
+            if (!watched && window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+              starPulse.current = event.currentTarget.querySelector("svg")?.animate(
+                [{ scale: "1" }, { scale: "1.12" }, { scale: "1" }],
+                { duration: 160, easing: "ease-out" }
+              );
+            }
+          }}
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" focusable="false">
             <path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z" />
