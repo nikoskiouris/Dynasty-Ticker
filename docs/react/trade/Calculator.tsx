@@ -469,6 +469,52 @@ function Details(props: ScreenProps) {
     </div>
   );
 }
+const teamName = (side: Side) => (side === "right" ? "Team 1" : "Team 2");
+
+function VerdictSummary({
+  comparison,
+  label,
+  shared,
+  credit,
+}: {
+  comparison: Comparison;
+  label: string;
+  shared: ScreenProps["shared"];
+  credit: ScreenProps["credit"];
+}) {
+  const Heading = shared ? "h1" : "h3";
+  return (
+    <>
+      <p className="shared-model-label">{shared?.dated ? "Current DT trade value" : "DT trade value"}</p>
+      <Heading id={shared ? "shared-trade-title" : undefined} className={styles.verdictTitle}>
+        {comparison.incomplete ? (
+          comparison.headline
+        ) : (
+          <>
+            {label} trade.<span className={styles.margin}> {comparison.headline}.</span>
+          </>
+        )}
+      </Heading>
+      <dl className={styles.totals} aria-label="Trade value totals">
+        {comparison.packages.map((pkg) => {
+          const missing = pkg.rows.some((row) => row.unpriced);
+          const adjustment = !comparison.incomplete && credit?.side === pkg.side ? credit.amount : 0;
+          return (
+            <div key={pkg.side} data-side={pkg.side}>
+              <dt>{teamName(pkg.side)} total</dt>
+              <dd className={styles.points}>{missing ? "Unavailable" : formatNumber(pkg.total)}</dd>
+              <dd className={styles.sideLabel}>{pkg.label}</dd>
+              {adjustment > 0 && (
+                <dd className={styles.credit}>Includes +{formatNumber(adjustment)} roster-space credit</dd>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+    </>
+  );
+}
+
 export function Calculator(props: ScreenProps) {
   const { shared, comparison, freshness } = props;
   if (shared && comparison) {
@@ -476,8 +522,12 @@ export function Calculator(props: ScreenProps) {
     return (
       <article className="shared-glance" data-code={shared.code}>
         <header className="shared-glance-head" id="value-calc-verdict">
-          <p className="shared-model-label">{shared.dated ? "Current DT trade value" : "DT trade value"}</p>
-          <h1 id="shared-trade-title">{comparison.headline}</h1>
+          <VerdictSummary
+            comparison={comparison}
+            label={props.verdictLabel}
+            shared={shared}
+            credit={props.credit}
+          />
           <p className="shared-format">12-team Superflex · Full PPR</p>
           <div className="shared-price-notes">
             {shared.notes.map((line) => (
@@ -486,7 +536,7 @@ export function Calculator(props: ScreenProps) {
           </div>
         </header>
         <div className="shared-packages">
-          {comparison.packages.map((pkg, i) => (
+          {comparison.packages.map((pkg) => (
             <section
               key={pkg.side}
               className="shared-package"
@@ -494,7 +544,7 @@ export function Calculator(props: ScreenProps) {
               data-leading={pkg.side === comparison.leading}
               aria-label={pkg.label}
             >
-              <h2 className="shared-package-label">{i === 0 ? "One side gets" : "In return"}</h2>
+              <h2 className="shared-package-label">{teamName(pkg.side)} receives</h2>
               <ul className="shared-assets">
                 {pkg.rows.map((row, j) => (
                   <li className="shared-asset" key={j}>
@@ -513,12 +563,6 @@ export function Calculator(props: ScreenProps) {
                   </li>
                 ))}
               </ul>
-              <div className="shared-total">
-                <span>Model total</span>
-                <strong>
-                  {pkg.rows.some((row) => row.unpriced) ? "Unavailable" : formatNumber(pkg.total)}
-                </strong>
-              </div>
               {!comparison.incomplete && max > 0 && (
                 <div className="shared-meter" aria-hidden="true">
                   <span style={{ width: `${(pkg.total / max) * 100}%` }} />
@@ -549,15 +593,15 @@ export function Calculator(props: ScreenProps) {
         </div>
         <ValuesFreshness status={freshness} />
       </div>
-      <TradeSearch {...props.search} />
-      <div id="talk-log" className="talk-log" aria-live="polite">
-        <TalkLog turn={props.turn} connected={props.connected} />
-      </div>
       <div id="value-calc-verdict" className="editor-verdict">
         {comparison ? (
           <>
-            <p className="shared-model-label">DT trade value</p>
-            <h3>{comparison.headline}</h3>
+            <VerdictSummary
+              comparison={comparison}
+              label={props.verdictLabel}
+              shared={null}
+              credit={props.credit}
+            />
             {props.incompleteMessage && <p>{props.incompleteMessage}</p>}
           </>
         ) : (
@@ -568,6 +612,10 @@ export function Calculator(props: ScreenProps) {
             </span>
           ))
         )}
+      </div>
+      <TradeSearch {...props.search} />
+      <div id="talk-log" className="talk-log" aria-live="polite">
+        <TalkLog turn={props.turn} connected={props.connected} />
       </div>
       <div className={`calc-grid ${styles.grid}`}>
         {props.panes.map((pane) => (

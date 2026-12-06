@@ -26,15 +26,16 @@ function packageLabel(rows, other, fallback) {
 export function sharedPackages({ left, right, model }) {
   const incomplete = left.some(row => row.unpriced) || right.some(row => row.unpriced);
   const packages = [
-    { side: "left", rows: left, label: packageLabel(left, right, "Team 2 package"), total: incomplete ? model.give : model.compareGive },
     { side: "right", rows: right, label: packageLabel(right, left, "Team 1 package"), total: incomplete ? model.get : model.compareGet },
+    { side: "left", rows: left, label: packageLabel(left, right, "Team 2 package"), total: incomplete ? model.give : model.compareGive },
   ];
   const copy = verdictCopy(model.verdict);
-  if (!incomplete && copy.tier !== "even") packages.sort((a, b) => b.total - a.total);
+  // Keep both receiving teams in the same columns on the editor and shared links.
+  const leading = copy.side === "Get" ? packages[0] : packages[1];
   let headline;
   if (incomplete) headline = "Current verdict unavailable";
   else if (copy.tier === "even") headline = model.compareGive === model.compareGet ? "The packages are even" : "The packages are within 5%";
-  else if (copy.more == null || copy.more > 900) headline = `${packages[0].label} is worth over 10× as much`;
-  else headline = `${packages[0].label} leads by ${displayMore(copy.more)}%`;
-  return { packages, headline, incomplete, leading: !incomplete && copy.tier !== "even" ? packages[0].side : "" };
+  else if (copy.more == null || copy.more > 900) headline = `${leading.label} is worth over 10× as much`;
+  else headline = `${leading.label} leads by ${displayMore(copy.more)}%`;
+  return { packages, headline, incomplete, leading: !incomplete && copy.side ? leading.side : "" };
 }
