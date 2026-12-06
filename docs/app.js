@@ -1454,13 +1454,6 @@ function updateRankSort(sort) {
 function renderRankHost(host) {
   if (!host) return;
   const view = rankViewModel();
-  const stamp = host.closest("#ranks-section")?.querySelector("[data-rank-date]");
-  if (stamp) {
-    const status = view.updated;
-    const date = status?.iso && new Date(status.iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-    stamp.textContent = date ? `Values as of ${date}${status.stale ? " · " + status.label : ""}` : "";
-    stamp.title = status?.absolute || "";
-  }
   renderRankings(host, {
     view,
     actions: {

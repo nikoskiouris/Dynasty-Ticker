@@ -3,7 +3,7 @@ import { formatNumber } from "../../modules/html.js";
 import { pathForPlace } from "../../modules/history-route.js";
 import { RANK_PAGE_SIZE, RANK_POSITIONS, rankCountMessage, rankPositionLabel } from "../../modules/ranks.js";
 import { playerValueTrend, TREND_WINDOW_DAYS } from "../../modules/value-scale.js";
-import { ValueTrend } from "../PlayerValue";
+import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
@@ -342,6 +342,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
     <div className="ranks" data-ranks-root="">
       {!view.card && !view.missing && (
         <>
+          <h2 className="sr-only" id="rankings-heading">Player rankings</h2>
           <RankToolbar view={view} actions={actions} />
           <details className="rank-options">
             <summary>How values work</summary>
@@ -349,6 +350,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
             {view.position !== "PICK" && <p className="ranks-note muted">
               Arrows show the change between available player prices in the last {TREND_WINDOW_DAYS} days.
             </p>}
+            <ValuesFreshness status={view.updated} />
           </details>
         </>
       )}

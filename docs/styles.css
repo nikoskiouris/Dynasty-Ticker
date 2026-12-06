@@ -4673,17 +4673,6 @@ h1,
     padding-inline: 0;
   }
 
-  body:not(.league-loaded) #ranks-section .panel-heading {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-
-  body:not(.league-loaded) #ranks-section .panel-heading h2 {
-    font-size: var(--fs-h2);
-  }
-
   body:not(.league-loaded) #ranks-section .section-copy {
     text-align: center;
   }
@@ -6104,7 +6093,6 @@ html[data-players-board]:not([data-player-page]) #calculator-section { display: 
 /* Player page: a selected player is its own page (report 2026-10-31). */
 html[data-player-page] #calculator-section { display: none !important; }
 html[data-player-page] #ranks-section { display: block !important; }
-html[data-player-page] #ranks-section .panel-heading,
 html[data-player-page] #ranks-section .ranks-toolbar,
 html[data-player-page] #ranks-section .ranks-shelf,
 html[data-player-page] #ranks-section .ranks-list,

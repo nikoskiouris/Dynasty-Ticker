@@ -12,43 +12,6 @@
   box-shadow: none;
   color: var(--board-ink);
 }
-html[data-players-board]:not([data-player-page]) body #ranks-section > .panel-heading {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 8px 20px;
-  box-sizing: border-box;
-  min-height: clamp(138px, 17vw, 174px);
-  padding: clamp(18px, 3.5vw, 32px);
-  margin: 0 0 18px;
-  border-radius: 12px;
-  background: linear-gradient(90deg, rgb(7 32 24 / 90%), rgb(7 32 24 / 50%) 58%, rgb(7 32 24 / 14%)),
-    #153a2b url("./images/rankings-field.webp") center 52% / cover no-repeat;
-  text-align: left;
-}
-html[data-players-board] body #ranks-section .panel-heading h2 {
-  color: #fffdf4;
-  margin: 5px 0 0;
-  font: 400 clamp(40px, 5.5vw, 62px)/1 var(--font-editorial);
-  letter-spacing: -.025em;
-}
-#ranks-section .rank-format {
-  margin: 0;
-  color: #edebc8;
-  font: 600 11px/1.5 var(--font-ui);
-  text-transform: uppercase;
-  letter-spacing: .105em;
-}
-#ranks-section .rank-date {
-  margin: 0;
-  padding: 4px 9px;
-  border-radius: 4px;
-  background: rgb(9 35 25 / 83%);
-  color: #fafaf2;
-  font: 500 12px/1.4 var(--font-ui);
-}
-#ranks-section .rank-date:empty { display: none; }
 #ranks-dashboard { scroll-margin-top: 8px; }
 #ranks-section .ranks { display: block; width: 100%; margin: 0; }
 #ranks-section .ranks-toolbar {
@@ -288,13 +251,6 @@ html[data-players-board] body #ranks-section .panel-heading h2 {
 #ranks-section .player-comparables { gap: 6px; }
 #ranks-section .player-comparables a { text-decoration: none; }
 @media (max-width: 620px) {
-  html[data-players-board]:not([data-player-page]) body #ranks-section > .panel-heading {
-    flex-direction: column;
-    align-items: start;
-    justify-content: end;
-    margin-bottom: 10px;
-  }
-  #ranks-section .rank-date { padding: 0; background: transparent; font-size: 11px; }
   #ranks-section .rank-tools { gap: 8px; }
   #ranks-section .rank-search-label { flex: 1; }
   #ranks-section .rank-asset-tabs button { min-height: 40px; padding-inline: 9px; }
