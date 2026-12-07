@@ -3,7 +3,7 @@ export function Privacy() {
     <div className="legal-shell">
       <main className="legal-card legal-prose">
         <h1>Privacy policy</h1>
-        <p className="muted">Effective December 2, 2026. Updates appear here.</p>
+        <p className="muted">Effective December 7, 2026. Updates appear here.</p>
         <h2>Site data</h2>
         <p>
           We use Sleeper and ESPN data to show leagues and players. Your browser stores league data,
@@ -15,6 +15,14 @@ export function Privacy() {
           Netlify processes URLs, IP addresses and browser information to host the site. We measure visits,
           referrals and tool use with browser and session IDs. When enabled, PostHog receives these IDs and
           usage events. Do Not Track and Global Privacy Control disable our browser analytics.
+        </p>
+        <h2>AI chat</h2>
+        <p>
+          When you send a question to Ask Dynasty Ticker, our server sends your question, recent messages
+          in the conversation and relevant public player or pick data to OpenAI to generate a reply.
+          The conversation stays in this tab until you start a new chat or reload the page. We request
+          that OpenAI disable response storage. Its API data retention policies also apply.{" "}
+          <a href="https://platform.openai.com/docs/guides/your-data">OpenAI API data controls</a>.
         </p>
         <h2>Advertising</h2>
         <p>

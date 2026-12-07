@@ -350,7 +350,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
     );
   return (
     <div className="ranks" data-ranks-root="">
-      <SmartSearch view={view} actions={actions} />
+      <SmartSearch hidden={Boolean(view.card || view.missing)} />
       {!view.card && !view.missing && (
         <>
           <h2 className="sr-only" id="rankings-heading">Player rankings</h2>

@@ -28,7 +28,6 @@ const DRAFT_ASSET_ID = /^(?:player:[A-Za-z0-9_.-]+|pick:\d{4}:r\d+:[A-Za-z0-9_-]
 // The one verdict, with or without a league. Pane totals stay the listed totals.
 // A package of two or more adds a stud credit, even when both sides send the same
 // number of pieces. A straight one-for-one stays at the listed prices.
-/** @param {number[]} giveValues @param {number[]} getValues */
 export function draftVerdictModel(giveValues = [], getValues = []) {
   // Keep a 0 in the list so a missing player still counts as a side. Infinity
   // and NaN become 0 here; stud credit drops them before the package comparison.
@@ -300,9 +299,6 @@ export function evenUpPickChoice(gap, picks = [], { scoreAdded = null, beforePct
 
 // Rescore every pick on the short side. Matching the raw gap is not enough:
 // the first extra piece turns on stud credit and can reopen the hole.
-/**
- * @param {{giveValues?: number[], getValues?: number[], picks?: {assetId: string, name: string, value: number}[]}} options
- */
 export function evenUpTradePick({ giveValues = [], getValues = [], picks = [] } = {}) {
   const give = (Array.isArray(giveValues) ? giveValues : []).map(finiteAssetValue);
   const get = (Array.isArray(getValues) ? getValues : []).map(finiteAssetValue);

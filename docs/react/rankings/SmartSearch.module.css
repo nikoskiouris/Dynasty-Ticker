@@ -7,39 +7,73 @@
   color: var(--board-ink);
   text-align: left;
 }
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
 .panel h2 {
-  margin: 0 0 10px;
+  margin: 0;
   font: 400 clamp(23px, 3vw, 31px)/1.1 var(--font-editorial);
   letter-spacing: normal;
   text-transform: none;
 }
 .panel h2 label { margin: 0; font: inherit; color: inherit; }
+.attribution { margin: 3px 0 0; color: var(--board-muted); font-size: 12px; }
+.attribution a { color: var(--board-green); }
+.transcript {
+  max-height: min(50vh, 28rem);
+  margin-bottom: 10px;
+  padding: 0 3px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  font: 400 14px/1.5 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.transcript > div {
+  width: fit-content;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+}
+.transcript > div + div { margin-top: 8px; }
+.transcript strong { display: block; margin-bottom: 2px; color: var(--board-muted); font-size: 12px; }
+.transcript p { margin: 0; white-space: pre-wrap; }
+.question { margin-left: auto; background: var(--green-soft); }
+.reply { border: 1px solid var(--board-rule); background: var(--panel); }
+.status, .note { color: var(--board-muted); font-size: 12px; }
+.status:not(:empty), .error { margin: 4px 0 8px; }
+.error { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 14px; }
+.note { margin: 6px 0 0; }
 .form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
 }
-.form input, .form button {
+.form textarea, .form button {
   min-height: 44px;
   margin: 0;
   border-radius: var(--r-sm);
   box-shadow: none;
 }
-.form input {
+.form textarea {
   min-width: 0;
-  padding: 8px 12px;
+  padding: 9px 12px;
   border: 1px solid var(--board-rule);
   background: var(--panel);
   color: var(--board-ink);
   font: 400 16px/1.4 var(--font-ui);
+  resize: vertical;
 }
 .form button {
+  align-self: end;
   padding: 0 20px;
   background: var(--board-green);
   color: white;
   font: 600 14px var(--font-ui);
 }
-.examples, .profiles {
+.examples {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -48,7 +82,7 @@
   color: var(--board-muted);
   font-size: 12px;
 }
-.examples button, .answerHeading button {
+.examples button, .heading button, .error button {
   width: auto;
   min-height: 32px;
   margin: 0;
@@ -59,25 +93,11 @@
   box-shadow: none;
   font: 600 13px/1.4 var(--font-ui);
 }
-.examples button:hover, .answerHeading button:hover { text-decoration: underline; }
-.answer {
-  margin-top: 6px;
-  padding-top: 12px;
-  border-top: 1px solid var(--board-rule);
-  font: 400 14px/1.5 var(--font-ui);
-  overflow-wrap: anywhere;
-}
-.answerHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.answerHeading h3 { margin: 0; font: 700 16px/1.4 var(--font-ui); }
-.answer p, .answer ul { margin: 6px 0 0; }
-.answer ul { padding-left: 20px; }
-.answer li + li { margin-top: 3px; }
-.profiles a { color: var(--board-green); font-weight: 600; }
-.panel :is(input, button, a):focus-visible {
+.panel button:not(:disabled):hover { text-decoration: underline; }
+.panel :is(textarea, button, a, .transcript):focus-visible {
   outline: 2px solid var(--board-green);
   outline-offset: 2px;
 }
 @media (pointer: coarse) {
-  .examples button, .answerHeading button, .profiles a { min-height: 44px; }
-  .profiles a { display: inline-flex; align-items: center; }
+  .examples button, .heading button, .error button { min-height: 44px; }
 }
