@@ -5,7 +5,7 @@ import { isInactivePlayerAsset, parsePickAssetId, upcomingDraftSeason } from "./
 import { playerInitials, sleeperPlayerThumbUrl } from "./player-face.js";
 import { playerAgeFromNfl } from "./player-notes.js";
 
-export const RANK_PAGE_SIZE = 10;
+export const RANK_PAGE_SIZE = 25;
 export const RANK_POSITIONS = Object.freeze(["ALL", "QB", "RB", "WR", "TE", "PICK"]);
 export const RANK_FORMATS = Object.freeze(["sf"]);
 const SKILL_POSITIONS = new Set(["QB", "RB", "WR", "TE"]);

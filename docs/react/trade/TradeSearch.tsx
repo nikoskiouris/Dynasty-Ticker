@@ -60,66 +60,68 @@ export function TradeSearch({ placeholder, maxLength, receivingSide, suggest, on
           Search for a player or pick, or enter both sides of an offer
         </label>
         <div className="talk-row">
-          <input
-            ref={input}
-            id="trade-talk-input"
-            name="say"
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={Boolean(rows.length)}
-            aria-controls="smart-trade-list"
-            aria-activedescendant={index >= 0 ? `smart-option-${index}` : undefined}
-            data-input="smart-trade"
-            maxLength={maxLength}
-            placeholder={placeholder}
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="go"
-            onFocus={refresh}
-            onInput={(event) => {
-              if (!(event.nativeEvent as InputEvent).isComposing) {
-                refresh();
-                onTyping();
-              }
-            }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Escape") {
-                if (rows.length) event.preventDefault();
-                dismiss();
-              } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                event.preventDefault();
-                const options = open ? rows : suggest(input.current?.value.trim() || "").rows;
-                if (!open) refresh();
-                if (!options.length) return;
-                const down = event.key === "ArrowDown";
-                const next =
-                  index < 0
-                    ? down
-                      ? 0
-                      : options.length - 1
-                    : (index + (down ? 1 : -1) + options.length) % options.length;
-                setActiveId(options[next].assetId);
-                requestAnimationFrame(() =>
-                  list.current?.children[next]?.scrollIntoView({ block: "nearest" })
-                );
-              } else if (
-                event.key === "Enter" &&
-                rows.length &&
-                !/\b(for|offered|receive|give|swap)\b/i.test(input.current?.value || "")
-              ) {
-                event.preventDefault();
-                list.current?.children[Math.max(index, 0)]
-                  ?.querySelector<HTMLButtonElement>(
-                    `[data-side="${event.shiftKey ? opposite : receivingSide}"]`
-                  )
-                  ?.click();
-              }
-            }}
-          />
+          <span className="board-search-field">
+            <input
+              ref={input}
+              id="trade-talk-input"
+              name="say"
+              type="text"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={Boolean(rows.length)}
+              aria-controls="smart-trade-list"
+              aria-activedescendant={index >= 0 ? `smart-option-${index}` : undefined}
+              data-input="smart-trade"
+              maxLength={maxLength}
+              placeholder={placeholder}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              onFocus={refresh}
+              onInput={(event) => {
+                if (!(event.nativeEvent as InputEvent).isComposing) {
+                  refresh();
+                  onTyping();
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Escape") {
+                  if (rows.length) event.preventDefault();
+                  dismiss();
+                } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                  event.preventDefault();
+                  const options = open ? rows : suggest(input.current?.value.trim() || "").rows;
+                  if (!open) refresh();
+                  if (!options.length) return;
+                  const down = event.key === "ArrowDown";
+                  const next =
+                    index < 0
+                      ? down
+                        ? 0
+                        : options.length - 1
+                      : (index + (down ? 1 : -1) + options.length) % options.length;
+                  setActiveId(options[next].assetId);
+                  requestAnimationFrame(() =>
+                    list.current?.children[next]?.scrollIntoView({ block: "nearest" })
+                  );
+                } else if (
+                  event.key === "Enter" &&
+                  rows.length &&
+                  !/\b(for|offered|receive|give|swap)\b/i.test(input.current?.value || "")
+                ) {
+                  event.preventDefault();
+                  list.current?.children[Math.max(index, 0)]
+                    ?.querySelector<HTMLButtonElement>(
+                      `[data-side="${event.shiftKey ? opposite : receivingSide}"]`
+                    )
+                    ?.click();
+                }
+              }}
+            />
+          </span>
           <button type="submit" className="talk-send">
             Check an offer
           </button>
