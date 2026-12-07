@@ -155,15 +155,7 @@ function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }
             <h3>{team} receives</h3>
           )}
         </div>
-        <button
-          type="button"
-          className="ghost-btn btn-sm draft-add-focus"
-          data-action="smart-focus"
-          data-side={side}
-          aria-label={`Add player or pick to ${team}`}
-        >
-          + Add
-        </button>
+        {tokens.length > 0 && <span className="draft-value-label">Value</span>}
       </header>
       <div className="calc-selected">
         {tokens.map((item) => (
@@ -226,6 +218,15 @@ function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }
           </p>
         )}
       </div>
+      <button
+        type="button"
+        className="ghost-btn draft-add-focus"
+        data-action="smart-focus"
+        data-side={side}
+        aria-label={`Add player or pick to ${team}`}
+      >
+        + Add player or pick
+      </button>
     </section>
   );
 }

@@ -69,8 +69,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
             Watchlist
           </button>
         </div>
-        <label className="rank-search-label">
-          <span aria-hidden="true" className={styles.searchIcon} />
+        <label className="rank-search-label board-search-field">
           <input
             ref={input}
             className="ranks-search"

@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 16px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -14,7 +14,7 @@
 
 :global(#calculator-shell) .verdictTitle {
   margin: 0;
-  font: 400 clamp(32px, 5vw, 42px)/1.06 var(--font-editorial, "Almanac Serif", Georgia, serif);
+  font: 700 clamp(22px, 3vw, 28px)/1.15 var(--font-ui);
   letter-spacing: -.025em;
   text-wrap: pretty;
   overflow-wrap: anywhere;
@@ -23,7 +23,8 @@
 .margin {
   display: block;
   margin-top: 4px;
-  font: 550 clamp(16px, 2.3vw, 19px)/1.35 var(--font-ui);
+  color: var(--board-muted);
+  font: 500 15px/1.35 var(--font-ui);
   letter-spacing: -.01em;
 }
 .totals {
@@ -37,17 +38,16 @@
 .totals > div {
   min-width: 0;
   padding: 7px 0 6px;
-  border-top: 3px solid var(--green);
+  border-top: 1px solid var(--board-rule);
 }
-.totals > div[data-side="left"] { border-color: var(--violet); }
 .totals dt {
   font: 600 13px/1.35 var(--font-ui);
   color: var(--muted);
 }
 .totals dd { margin: 0; }
 .points {
-  color: var(--text);
-  font: 650 clamp(20px, 3vw, 25px)/1.25 var(--font-ui);
+  color: var(--board-green);
+  font: 700 clamp(20px, 3vw, 25px)/1.25 var(--font-ui);
   overflow-wrap: anywhere;
 }
 .sideLabel, .credit {
