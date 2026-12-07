@@ -296,6 +296,7 @@ export function rankView({
     watchlist,
     format: "sf",
     note: rankBoardNote({ format, leagueFormat, caveat }),
+    board: rows,
     rows: visible.slice(start, start + RANK_PAGE_SIZE),
     total: visible.length,
     start,

@@ -37,7 +37,7 @@ export interface RankRow {
   owner?: { name: string; mine: boolean } | null;
   round?: number;
   season?: number;
-  spread?: { label: string; value: number }[];
+  spread?: { assetId: string; name: string; label: string; value: number }[];
 }
 
 export interface ComparisonPlayer extends RankRow {
@@ -57,6 +57,7 @@ export interface PlayerCard extends ComparisonPlayer {
 }
 
 export interface RankView {
+  board: ComparisonPlayer[];
   rows: RankRow[];
   watchlist: ReadonlySet<string>;
   card?: PlayerCard | null;

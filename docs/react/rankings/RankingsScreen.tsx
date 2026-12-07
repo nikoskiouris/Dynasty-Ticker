@@ -7,6 +7,7 @@ import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
+import { SmartSearch } from "./SmartSearch";
 import styles from "./Rankings.module.css";
 import "../../rankings-watchlist.css";
 import type { RankView, RankRow, RankingActions } from "./types";
@@ -349,6 +350,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
     );
   return (
     <div className="ranks" data-ranks-root="">
+      <SmartSearch view={view} actions={actions} />
       {!view.card && !view.missing && (
         <>
           <h2 className="sr-only" id="rankings-heading">Player rankings</h2>

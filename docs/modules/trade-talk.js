@@ -56,7 +56,7 @@ function editDistance(a, b, cap = 3) {
   return prev[b.length];
 }
 
-function indexPlayers(rows) {
+export function indexPlayers(rows) {
   return rows
     .filter((row) => row?.assetType !== "pick" && row?.name)
     .map((row) => {

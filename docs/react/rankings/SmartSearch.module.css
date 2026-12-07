@@ -1,0 +1,83 @@
+.panel {
+  margin: 0 0 10px;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--board-rule);
+  border-radius: var(--r-md);
+  background: var(--board-tint);
+  color: var(--board-ink);
+  text-align: left;
+}
+.panel h2 {
+  margin: 0 0 10px;
+  font: 400 clamp(23px, 3vw, 31px)/1.1 var(--font-editorial);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.panel h2 label { margin: 0; font: inherit; color: inherit; }
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.form input, .form button {
+  min-height: 44px;
+  margin: 0;
+  border-radius: var(--r-sm);
+  box-shadow: none;
+}
+.form input {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--board-rule);
+  background: var(--panel);
+  color: var(--board-ink);
+  font: 400 16px/1.4 var(--font-ui);
+}
+.form button {
+  padding: 0 20px;
+  background: var(--board-green);
+  color: white;
+  font: 600 14px var(--font-ui);
+}
+.examples, .profiles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 5px;
+  color: var(--board-muted);
+  font-size: 12px;
+}
+.examples button, .answerHeading button {
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--board-green);
+  box-shadow: none;
+  font: 600 13px/1.4 var(--font-ui);
+}
+.examples button:hover, .answerHeading button:hover { text-decoration: underline; }
+.answer {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--board-rule);
+  font: 400 14px/1.5 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.answerHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.answerHeading h3 { margin: 0; font: 700 16px/1.4 var(--font-ui); }
+.answer p, .answer ul { margin: 6px 0 0; }
+.answer ul { padding-left: 20px; }
+.answer li + li { margin-top: 3px; }
+.profiles a { color: var(--board-green); font-weight: 600; }
+.panel :is(input, button, a):focus-visible {
+  outline: 2px solid var(--board-green);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .examples button, .answerHeading button, .profiles a { min-height: 44px; }
+  .profiles a { display: inline-flex; align-items: center; }
+}
