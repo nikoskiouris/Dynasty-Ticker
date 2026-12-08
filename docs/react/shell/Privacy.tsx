@@ -18,9 +18,10 @@ export function Privacy() {
         </p>
         <h2>AI chat</h2>
         <p>
-          When you send a question to Ask Dynasty Ticker, our server sends your question, recent messages
-          in the conversation and relevant public player or pick data to OpenAI to generate a reply.
-          Netlify’s AI Gateway may process the request on its way to OpenAI.
+          Ask Dynasty Ticker uses your question, recent messages in this conversation and relevant public
+          player or pick data to generate a reply. The chat identifies the provider above the question box.
+          On the public site, OpenAI processes these messages, sometimes through Netlify’s AI Gateway.
+          In a preview labeled “local,” the model runs on the preview server.
           The conversation stays in this tab until you start a new chat or reload the page. We request
           that OpenAI disable response storage. Its API data retention policies also apply.{" "}
           <a href="https://platform.openai.com/docs/guides/your-data">OpenAI API data controls</a>.

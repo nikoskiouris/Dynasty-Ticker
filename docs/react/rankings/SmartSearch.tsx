@@ -10,6 +10,9 @@ const examples = [
 
 type Action = { label: string; href: string };
 type Message = { role: "user" | "assistant"; content: string; actions?: Action[]; asOf?: string };
+type Availability = { available: boolean | null; providerLabel?: string };
+
+const chatPath = "/api/dynasty-chat";
 
 function boardActions(data: unknown): Action[] {
   const links = new Map<string, Action>();
@@ -33,6 +36,20 @@ function NewTabLink({ href, label }: Action) {
   </a>;
 }
 
+function BoardLinks() {
+  return <>
+    <a href="#rankings-player-search">Search rankings</a>
+    <NewTabLink href="/trade" label="Open trade calculator" />
+  </>;
+}
+
+function replyText(paragraph: string) {
+  // Captured spans are the text between paired ** markers. React escapes all text.
+  return paragraph.split(/\*\*([^*\n]+)\*\*/g).map((text, index) =>
+    index % 2 === 1 ? <strong key={index}>{text}</strong> : text
+  );
+}
+
 const maxHistoryMessages = 9;
 function requestBody(messages: Message[]) {
   // Keep complete exchanges together when fitting the service's context window.
@@ -47,6 +64,7 @@ function requestBody(messages: Message[]) {
 }
 
 export function SmartSearch({ hidden }: { hidden: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -54,6 +72,32 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
+  const [availability, setAvailability] = useState<Availability>();
+  const canAsk = availability !== undefined && availability.available !== false;
+
+  useEffect(() => {
+    if (hidden || availability) return;
+    const controller = new AbortController();
+    async function checkAvailability() {
+      let status: Availability = { available: null };
+      try {
+        const response = await fetch(chatPath, {
+          cache: "no-store",
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
+        });
+        const data = response.ok ? await response.json() : null;
+        if (typeof data?.available === "boolean") {
+          const label = typeof data.providerLabel === "string" ? data.providerLabel.trim() : "";
+          status = { available: data.available, providerLabel: label || "OpenAI" };
+        }
+      } catch {
+        // A failed status check still allows an actual chat request.
+      }
+      if (!controller.signal.aborted) setAvailability(status);
+    }
+    void checkAvailability();
+    return () => controller.abort();
+  }, [hidden, availability]);
 
   useEffect(() => () => request.current?.abort(), []);
   useLayoutEffect(() => {
@@ -64,14 +108,14 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
   }, [messages, hidden]);
 
   async function send(next: Message[]) {
-    if (request.current) return;
+    if (request.current || !canAsk) return;
     const controller = new AbortController();
     request.current = controller;
     setError("");
     setMessages(next);
     setWaiting(true);
     try {
-      const response = await fetch("/api/dynasty-chat", {
+      const response = await fetch(chatPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: requestBody(next),
@@ -79,6 +123,11 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
       });
       const result = await response.json().catch(() => null);
       if (controller.signal.aborted) return;
+      if (!response.ok && (result?.code === "not_configured" || result?.code === "provider_unavailable")) {
+        if (input.current?.form?.contains(document.activeElement)) heading.current?.focus({ preventScroll: true });
+        setAvailability({ available: false });
+        return;
+      }
       if (!response.ok || typeof result?.answer !== "string" || !result.answer.trim()) {
         const fallback = response.status === 429 ? "Too many messages. Try again in a minute."
           : response.status === 504 ? "The reply took too long. Try again."
@@ -119,17 +168,19 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
     setWaiting(false);
     setError("");
     setQuery("");
-    input.current?.focus();
+    (canAsk ? input.current : heading.current)?.focus({ preventScroll: true });
   }
 
   return (
     <section className={styles.panel} hidden={hidden} aria-labelledby="smart-search-heading">
       <div className={styles.heading}>
         <div>
-          <h2 id="smart-search-heading"><label htmlFor="smart-search-query">Ask Dynasty Ticker</label></h2>
-          <p className={styles.attribution}>AI chat powered by OpenAI · <a href="/privacy">Privacy</a></p>
+          <h2 id="smart-search-heading" ref={heading} tabIndex={-1}>Ask Dynasty Ticker</h2>
+          {canAsk && <p className={styles.attribution}>
+            {availability.providerLabel ? `AI chat powered by ${availability.providerLabel}` : "AI chat"} · <a href="/privacy">Privacy</a>
+          </p>}
         </div>
-        {messages.length > 0 && <button type="button" onClick={reset}>New chat</button>}
+        {messages.length > 0 && <button type="button" onClick={reset}>{canAsk ? "New chat" : "Clear chat"}</button>}
       </div>
       {messages.length > 0 && (
         <div ref={transcript} className={styles.transcript} role="log" aria-label="Conversation" tabIndex={0}>
@@ -139,7 +190,9 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
                 <strong>{role === "user" ? "You" : "Dynasty Ticker"}</strong>
                 {asOf && <time dateTime={asOf}>Board as of {boardDateFormat.format(new Date(asOf))}</time>}
               </div>
-              {content.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+              {content.split(/\n\s*\n/).map((paragraph, i) => (
+                <p key={i}>{role === "assistant" ? replyText(paragraph) : paragraph}</p>
+              ))}
               {actions && actions.length > 0 && (
                 <div className={styles.actions} role="group" aria-label="Explore this answer">
                   {actions.map(action => <NewTabLink key={action.href} {...action} />)}
@@ -149,7 +202,13 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
           ))}
         </div>
       )}
-      <div role="status" className={styles.status}>{waiting && "Dynasty Ticker is thinking…"}</div>
+      <div role="status" className={styles.status}>
+        {!availability ? "Checking chat availability…" : waiting ? "Dynasty Ticker is thinking…" : ""}
+      </div>
+      {availability?.available === false && <>
+        <p className={styles.unavailable} role="status">AI chat is currently unavailable.</p>
+        <div className={styles.recovery}><BoardLinks /></div>
+      </>}
       {error && (
         <div className={styles.error}>
           <span role="alert">{error}</span>
@@ -158,17 +217,17 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
               if (event.detail === 0) input.current?.focus();
               void send(messages);
             }}>Retry</button>
-            <a href="#rankings-player-search">Search rankings</a>
-            <NewTabLink href="/trade" label="Open trade calculator" />
+            <BoardLinks />
           </div>
         </div>
       )}
-      <form className={styles.form} onSubmit={(event) => {
+      {canAsk && <form className={styles.form} onSubmit={(event) => {
         event.preventDefault();
         ask(query);
       }}>
         <textarea
           id="smart-search-query"
+          aria-labelledby="smart-search-heading"
           ref={input}
           rows={1}
           maxLength={1200}
@@ -185,8 +244,8 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
           }}
         />
         <button type="submit" disabled={waiting || !query.trim()}>Send</button>
-      </form>
-      {!messages.length && (
+      </form>}
+      {canAsk && !messages.length && (
         <div className={styles.examples} role="group" aria-label="Example questions">
           {examples.map(({ label, question }) => (
             <button type="button" key={label} onClick={(event) => {
@@ -199,7 +258,7 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
           ))}
         </div>
       )}
-      {messages.length >= maxHistoryMessages && (
+      {canAsk && messages.length >= maxHistoryMessages && (
         <p className={styles.note}>Follow-ups use up to your four most recent exchanges.</p>
       )}
     </section>

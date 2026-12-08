@@ -3,30 +3,19 @@ import { MARKET_STORE, RECEIPTS_FILE, readMarketFile } from "./market-data.js";
 import { buildRankBoard, rankFormatLabel } from "../../docs/modules/ranks.js";
 import { roundPrice } from "../../docs/modules/price-units.js";
 import { draftVerdictModel, evenUpTradePick } from "../../docs/modules/trade-draft.js";
-import { indexPlayers, parsePickPhrase, priceNeighbors, resolvePlayer } from "../../docs/modules/asset-language.js";
+import { indexPlayers, normalizePlayerName, parsePickPhrase, priceNeighbors, resolvePlayer } from "../../docs/modules/asset-language.js";
+import { PLAYER_ALIASES } from "../../docs/modules/player-aliases.js";
 import { formatGenericPickAssetLabel, parsePickAssetId, upcomingDraftSeason } from "../../docs/modules/values.js";
 import { verdictCopy } from "../../docs/modules/verdict-copy.js";
 
 const MAX_NAMES = 8;
-const nameField = { type: "string", description: "One player name or one dated draft pick, as the manager wrote it." };
-const namesField = { type: "array", items: nameField, minItems: 1, maxItems: MAX_NAMES };
-const positionField = { type: "string", enum: ["ALL", "QB", "RB", "WR", "TE", "PICK"] };
-
-function tool(name, description, properties) {
-  return {
-    type: "function", name, description, strict: true,
-    parameters: { type: "object", properties, required: Object.keys(properties), additionalProperties: false },
-  };
-}
-
-export const dynastyTools = [
-  tool("lookup_assets", "Look up or compare assets on Dynasty Ticker. Returns ranks, prices, model contributions, available projections and factor differences for two players. Preserve ambiguous names as written.", { names: namesField }),
-  tool("find_trade_returns", "Find one-for-one returns and balanced player-plus-pick packages for one outgoing asset. Also returns recent completed trades from the public Sleeper sample when the outgoing player was traded alone. Keep those dated transactions distinct from the calculator examples. Pick slots in receipts are unreported.", { asset: nameField }),
-  tool("evaluate_trade", "Price both sides of a trade with the site's calculator. Give is everything the user sends, get is everything they want. Includes the adjusted gap and alternative single additions to the lighter side. Use repeated entries for multiple comparable picks.", { give: namesField, get: namesField }),
-  tool("browse_rankings", "Show the top ten assets by published board value for a position and optional NFL team. Use ALL and an empty team string for the overall board.", {
-    position: positionField, team: { type: "string", description: "An NFL team code or an empty string." },
-  }),
-];
+const positions = new Set(["ALL", "QB", "RB", "WR", "TE", "PICK"]);
+const requiredFields = new Map([
+  ["lookup_assets", ["names"]],
+  ["find_trade_returns", ["asset"]],
+  ["evaluate_trade", ["give", "get"]],
+  ["browse_rankings", ["position", "team"]],
+]);
 
 function assetSummary(row) {
   return {
@@ -141,6 +130,68 @@ function evaluateTrade(give, get, players, picks) {
   return { give: give.map(assetSummary), get: get.map(assetSummary), ...score, alternativeAdditions: additions };
 }
 
+// Some board names also occur constantly in ordinary football questions ("will
+// Gibbs", "trade price", "all players"). Full names can always identify them.
+const conversationalWords = new Set("all will price likely long strong worthy case love young rush sample tip tank max mark marks black blue green gray drew grant jam sharp strange lock".split(" "));
+
+function createMentionFinder(index, allById, firstDraft) {
+  const names = new Map();
+  for (const { row, norm, first, last, lastTok } of index) {
+    const [given, ...family] = row.name.split(/\s+/);
+    for (const key of [norm, normalizePlayerName(given), normalizePlayerName(family.join(" ")), first, last, lastTok]) {
+      if (!key) continue;
+      // A null entry recognizes the name without choosing between homonyms.
+      if (names.has(key) && names.get(key)?.assetId !== row.assetId) names.set(key, null);
+      else names.set(key, row);
+    }
+  }
+  for (const [alias, fullName] of Object.entries(PLAYER_ALIASES)) {
+    if (names.has(fullName)) names.set(alias, names.get(fullName));
+  }
+
+  return function mentions(input) {
+    const text = String(input || "");
+    const words = [...text.matchAll(/[\p{L}\p{N}]+(?:[.'’–-][\p{L}\p{N}]+)*/gu)];
+    const found = [];
+    for (let i = 0; i < words.length; i++) {
+      const start = words[i].index;
+      // Look longest-first so "Parker Washington" wins over both individual
+      // names. Offsets always refer to the original string.
+      for (let j = Math.min(i + 7, words.length - 1); j >= i; j--) {
+        const word = words[j];
+        const end = word.index + word[0].replace(/['’]s$/i, "").length;
+        const phrase = text.slice(start, end);
+        if (/[^\p{L}\p{N}\s.'’–-]/u.test(phrase)) continue;
+        const key = normalizePlayerName(phrase);
+        let row;
+        if (names.has(key)) {
+          if (conversationalWords.has(key)) {
+            const before = text.slice(0, start);
+            const after = text.slice(end);
+            const followsName = /^\s*(?:$|[.!?,;:+]|(?:or|and|for|vs|versus|worth|ranked|instead|if)\b)/i.test(after);
+            const expectsName = /\b(?:for|compare|trade|send|give up|acquire|want|add|versus|vs\.?|is)\s+$/i.test(before);
+            if (text.trim() !== phrase && !(expectsName && followsName)) continue;
+          }
+          row = names.get(key);
+        } else {
+          if (!/\b(?:firsts?|seconds?|thirds?|fourths?|fifths?|[1-5](?:st|nd|rd|th)s?|r[1-5]|round\s+[1-5]|[1-5]\.\d{1,2})\b/i.test(phrase)) continue;
+          if (/^(?:in|of|the)\s|\s(?:in|of|the|own|a|an)$/i.test(phrase)) continue;
+          // "Ranks first" is a ranking; "a first" or "add a first" is a pick.
+          if (/^(?:first|second|third|fourth|fifth)$/i.test(phrase)
+            && text.trim() !== phrase && !/\b(?:add|plus|send|offer|trade|for|and)\s+$/i.test(text.slice(0, start))) continue;
+          const pick = parsePickPhrase(phrase, { season: firstDraft });
+          if (!pick) continue;
+          if (pick.seasonGiven && pick.count === 1) row = allById.get(`pick:${pick.season}:r${pick.round}:${pick.bucket || "any"}`);
+        }
+        found.push({ text: phrase, start, end, ...(row && { assetId: row.assetId, name: row.name }) });
+        i = j;
+        break;
+      }
+    }
+    return found;
+  };
+}
+
 function createBoardRunner(board, firstDraft, receipts) {
   const rows = buildRankBoard({ values: board.sf, names: board.names, modelPlayers: board.players, minPickSeason: firstDraft });
   const players = rows.filter(row => row.kind === "player");
@@ -172,13 +223,12 @@ function createBoardRunner(board, firstDraft, receipts) {
   }
 
   function run(name, args) {
-    const definition = dynastyTools.find(item => item.name === name);
-    if (!definition || !args || Array.isArray(args) || typeof args !== "object") return { error: "invalid_tool_call" };
-    const keys = definition.parameters.required;
+    const keys = requiredFields.get(name);
+    if (!keys || !args || Array.isArray(args) || typeof args !== "object") return { error: "invalid_tool_call" };
     if (Object.keys(args).length !== keys.length || !keys.every(key => Object.hasOwn(args, key))) return { error: "invalid_arguments" };
 
     if (name === "browse_rankings") {
-      if (!positionField.enum.includes(args.position) || typeof args.team !== "string" || !/^[a-z]{0,3}$/i.test(args.team)) {
+      if (!positions.has(args.position) || typeof args.team !== "string" || !/^[a-z]{0,3}$/i.test(args.team)) {
         return { error: "invalid_ranking_filters" };
       }
       const team = args.team.toUpperCase();
@@ -225,7 +275,9 @@ function createBoardRunner(board, firstDraft, receipts) {
       }),
     };
   }
-  return (name, args) => ({ ...source, ...run(name, args) });
+  const toolRunner = (name, args) => ({ ...source, ...run(name, args) });
+  toolRunner.mentions = createMentionFinder(index, allById, firstDraft);
+  return toolRunner;
 }
 
 // A conversation turn sees one consistent board. Rebuild the search index when

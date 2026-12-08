@@ -100,8 +100,12 @@ export function createSiteServer(deps = {}) {
       const url = new URL(req.url || "/", origin);
       // Local previews can use a different host and HTTPS at the proxy.
       if (classified.fn === "dynasty-chat") {
-        url.host = req.headers.host || url.host;
-        if (req.headers["x-forwarded-proto"] === "https") url.protocol = "https:";
+        const host = req.headers["x-forwarded-host"]?.split(",")[0].trim() || req.headers.host;
+        if (req.headers["x-forwarded-proto"]?.split(",")[0].trim() === "https") url.protocol = "https:";
+        if (host) {
+          url.port = "";
+          url.host = host;
+        }
       }
       fns[classified.fn](new Request(url, init))
         .then((response) => sendResponse(res, response))

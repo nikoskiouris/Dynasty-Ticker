@@ -20,7 +20,7 @@
   letter-spacing: normal;
   text-transform: none;
 }
-.panel h2 label { margin: 0; font: inherit; color: inherit; }
+.unavailable { margin: 0; color: var(--board-muted); font-size: 14px; }
 .attribution { margin: 3px 0 0; color: var(--board-muted); font-size: 12px; }
 .attribution a { color: var(--board-green); }
 .transcript {
