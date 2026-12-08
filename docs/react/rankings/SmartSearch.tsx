@@ -1,18 +1,42 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { safeNext } from "../../modules/history-route.js";
 import styles from "./SmartSearch.module.css";
 
 const examples = [
-  { label: "Sell Gibbs", question: "What can I get for Gibbs?" },
-  { label: "Gibbs vs. Bijan", question: "Why is Gibbs ranked higher than Bijan?" },
-  { label: "Make an offer for Bijan", question: "I want Bijan and want to give up Parker Washington. How much more do I need to give?" },
+  { label: "Explore trade returns", question: "What could I get for Gibbs?" },
+  { label: "Compare rankings", question: "Why is Gibbs ranked above Bijan?" },
+  { label: "Build an offer", question: "What do I add to Parker Washington to get Bijan?" },
 ];
 
-type Message = { role: "user" | "assistant"; content: string };
+type Action = { label: string; href: string };
+type Message = { role: "user" | "assistant"; content: string; actions?: Action[]; asOf?: string };
+
+function boardActions(data: unknown): Action[] {
+  const links = new Map<string, Action>();
+  for (const action of Array.isArray(data) ? data : []) {
+    if (typeof action?.href !== "string" || typeof action.label !== "string" || !action.label.trim()) continue;
+    const receipt = /^\/l\/[0-9]+\/trades\?receipt=1#trade-[0-9]+$/.test(action.href);
+    const href = receipt ? action.href : safeNext(action.href);
+    if (receipt || href.startsWith("/player/") || href === "/trade" || href.startsWith("/trade?")) {
+      links.set(href, { label: action.label.trim(), href });
+    }
+    if (links.size === 4) break;
+  }
+  return Array.from(links.values());
+}
+
+const boardDateFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" });
+
+function NewTabLink({ href, label }: Action) {
+  return <a href={href} target="_blank" rel="noopener noreferrer">
+    {label} <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span>
+  </a>;
+}
 
 const maxHistoryMessages = 9;
 function requestBody(messages: Message[]) {
   // Keep complete exchanges together when fitting the service's context window.
-  const recent = messages.slice(-maxHistoryMessages);
+  const recent = messages.slice(-maxHistoryMessages).map(({ role, content }) => ({ role, content }));
   const encoder = new TextEncoder();
   let body = JSON.stringify({ messages: recent });
   while (recent.length > 1 && encoder.encode(body).length > 64 * 1024) {
@@ -62,7 +86,13 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
         setError(typeof result?.error === "string" && result.error.trim() ? result.error : fallback);
         return;
       }
-      setMessages([...next, { role: "assistant", content: result.answer.trim() }]);
+      const timestamp = typeof result.asOf === "string" ? Date.parse(result.asOf) : NaN;
+      setMessages([...next, {
+        role: "assistant",
+        content: result.answer.trim(),
+        asOf: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined,
+        actions: boardActions(result.actions),
+      }]);
     } catch {
       if (!controller.signal.aborted) setError("Couldn’t reach Dynasty Ticker. Check your connection and try again.");
     } finally {
@@ -103,10 +133,18 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
       </div>
       {messages.length > 0 && (
         <div ref={transcript} className={styles.transcript} role="log" aria-label="Conversation" tabIndex={0}>
-          {messages.map(({ role, content }, index) => (
+          {messages.map(({ role, content, asOf, actions }, index) => (
             <div key={index} className={role === "user" ? styles.question : styles.reply}>
-              <strong>{role === "user" ? "You" : "Dynasty Ticker"}</strong>
-              <p>{content}</p>
+              <div className={styles.speaker}>
+                <strong>{role === "user" ? "You" : "Dynasty Ticker"}</strong>
+                {asOf && <time dateTime={asOf}>Board as of {boardDateFormat.format(new Date(asOf))}</time>}
+              </div>
+              {content.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+              {actions && actions.length > 0 && (
+                <div className={styles.actions} role="group" aria-label="Explore this answer">
+                  {actions.map(action => <NewTabLink key={action.href} {...action} />)}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -115,10 +153,14 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
       {error && (
         <div className={styles.error}>
           <span role="alert">{error}</span>
-          <button type="button" onClick={(event) => {
-            if (event.detail === 0) input.current?.focus();
-            void send(messages);
-          }}>Retry</button>
+          <div className={styles.recovery}>
+            <button type="button" onClick={(event) => {
+              if (event.detail === 0) input.current?.focus();
+              void send(messages);
+            }}>Retry</button>
+            <a href="#rankings-player-search">Search rankings</a>
+            <NewTabLink href="/trade" label="Open trade calculator" />
+          </div>
         </div>
       )}
       <form className={styles.form} onSubmit={(event) => {
@@ -131,7 +173,7 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
           rows={1}
           maxLength={1200}
           value={query}
-          placeholder={messages.length ? "Ask a follow-up…" : "What can I get for Gibbs?"}
+          placeholder={messages.length ? "Ask a follow-up…" : "Ask about a player, ranking or trade…"}
           autoComplete="off"
           enterKeyHint="send"
           onChange={(event) => setQuery(event.currentTarget.value)}
@@ -146,12 +188,14 @@ export function SmartSearch({ hidden }: { hidden: boolean }) {
       </form>
       {!messages.length && (
         <div className={styles.examples} role="group" aria-label="Example questions">
-          <span aria-hidden="true">Try</span>
           {examples.map(({ label, question }) => (
             <button type="button" key={label} onClick={(event) => {
               if (event.detail === 0) input.current?.focus();
               ask(question);
-            }}>{label}</button>
+            }}>
+              <strong>{label}</strong>
+              <span>{question}</span>
+            </button>
           ))}
         </div>
       )}

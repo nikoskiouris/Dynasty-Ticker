@@ -1,10 +1,10 @@
 import { getStore } from "@netlify/blobs";
-import { MARKET_STORE, readMarketFile } from "./market-data.js";
+import { MARKET_STORE, RECEIPTS_FILE, readMarketFile } from "./market-data.js";
 import { buildRankBoard, rankFormatLabel } from "../../docs/modules/ranks.js";
 import { roundPrice } from "../../docs/modules/price-units.js";
 import { draftVerdictModel, evenUpTradePick } from "../../docs/modules/trade-draft.js";
 import { indexPlayers, parsePickPhrase, priceNeighbors, resolvePlayer } from "../../docs/modules/asset-language.js";
-import { upcomingDraftSeason } from "../../docs/modules/values.js";
+import { formatGenericPickAssetLabel, parsePickAssetId, upcomingDraftSeason } from "../../docs/modules/values.js";
 import { verdictCopy } from "../../docs/modules/verdict-copy.js";
 
 const MAX_NAMES = 8;
@@ -20,8 +20,8 @@ function tool(name, description, properties) {
 }
 
 export const dynastyTools = [
-  tool("lookup_assets", "Look up or compare assets on Dynasty Ticker. Returns ranks, prices, model contributions and available projections. Preserve ambiguous names as written.", { names: namesField }),
-  tool("find_trade_returns", "Find similarly priced single players for one outgoing asset. Includes comparable prices and point differences. These are estimates independent of roster ownership or willingness to trade.", { asset: nameField }),
+  tool("lookup_assets", "Look up or compare assets on Dynasty Ticker. Returns ranks, prices, model contributions, available projections and factor differences for two players. Preserve ambiguous names as written.", { names: namesField }),
+  tool("find_trade_returns", "Find one-for-one returns and balanced player-plus-pick packages for one outgoing asset. Also returns recent completed trades from the public Sleeper sample when the outgoing player was traded alone. Keep those dated transactions distinct from the calculator examples. Pick slots in receipts are unreported.", { asset: nameField }),
   tool("evaluate_trade", "Price both sides of a trade with the site's calculator. Give is everything the user sends, get is everything they want. Includes the adjusted gap and alternative single additions to the lighter side. Use repeated entries for multiple comparable picks.", { give: namesField, get: namesField }),
   tool("browse_rankings", "Show the top ten assets by published board value for a position and optional NFL team. Use ALL and an empty team string for the overall board.", {
     position: positionField, team: { type: "string", description: "An NFL team code or an empty string." },
@@ -49,6 +49,73 @@ function tradeScore(give, get) {
   };
 }
 
+function returnPackages(outgoing, players, picks) {
+  const candidates = [];
+  for (const pick of picks) {
+    if (pick.value <= 0 || pick.value >= outgoing.value) continue;
+    // Avoid returning the same pick under both a full-round and a slot estimate.
+    if (outgoing.kind === "pick" && pick.season === outgoing.season && pick.round === outgoing.round) continue;
+    // Both pieces should contribute to bringing the package into the even tier.
+    if (tradeScore([outgoing], [pick]).calculatorVerdict === "Even") continue;
+    const nearby = priceNeighbors(players, outgoing.value - pick.value, { exclude: [outgoing.assetId], limit: players.length });
+    for (const player of nearby) {
+      if (player.value >= outgoing.value || tradeScore([outgoing], [player]).calculatorVerdict === "Even") continue;
+      const score = tradeScore([outgoing], [player, pick]);
+      if (score.calculatorVerdict === "Even") candidates.push({ incoming: [player, pick], ...score });
+    }
+  }
+  candidates.sort((a, b) => a.adjustedGap - b.adjustedGap);
+  const best = candidates[0];
+  if (!best) return [];
+  const differentPlayers = candidates.filter(candidate => candidate.incoming[0].assetId !== best.incoming[0].assetId);
+  const second = differentPlayers.find(candidate => candidate.incoming[1].assetId !== best.incoming[1].assetId) || differentPlayers[0];
+  return (second ? [best, second] : [best]).map(candidate => ({
+    ...candidate, incoming: candidate.incoming.map(assetSummary),
+  }));
+}
+
+function completedPlayerTrades(outgoing, receipts, names) {
+  if (!receipts || outgoing.kind !== "player") return [];
+  const now = Date.now();
+  const earliest = now - 60 * 86400000;
+  const matches = [];
+  for (const trade of receipts.trades) {
+    if (trade.accepted < earliest || trade.accepted > now) continue;
+    const sent = trade.sides.findIndex(side => side.length === 1 && side[0] === outgoing.playerId);
+    if (sent < 0 || trade.sides[1 - sent].includes(outgoing.playerId)) continue;
+    const incoming = trade.sides[1 - sent].map(id => {
+      const pick = parsePickAssetId(id);
+      if (pick) return { assetId: `pick:${pick.season}:r${pick.round}:any`, name: formatGenericPickAssetLabel(id) };
+      return { assetId: `player:${id}`, name: names[`player:${id}`] };
+    });
+    // Omitting an unidentified asset would turn this into a different deal.
+    if (incoming.every(asset => asset.name)) matches.push({ trade, incoming });
+  }
+  matches.sort((a, b) => b.trade.accepted - a.trade.accepted);
+  return matches.slice(0, 2).map(({ trade, incoming }) => ({
+    leagueId: trade.league, transactionId: trade.transaction,
+    date: new Date(trade.accepted).toISOString().slice(0, 10),
+    outgoing: [{ assetId: outgoing.assetId, name: outgoing.name }], incoming,
+  }));
+}
+
+function compareContributions(assets) {
+  if (assets.length !== 2 || assets[0].value === assets[1].value) return;
+  const [higher, lower] = [...assets].sort((a, b) => b.value - a.value);
+  if (higher.model?.priceBasis !== "football" || lower.model?.priceBasis !== "football") return;
+  const labels = { lineup: "Rest-of-season production", future: "Future production", draft: "Draft capital" };
+  const factorDifferences = [];
+  for (const [key, factor] of Object.entries(labels)) {
+    const higherPoints = higher.model.factors?.[key];
+    const lowerPoints = lower.model.factors?.[key];
+    if (!Number.isFinite(higherPoints) || !Number.isFinite(lowerPoints)) continue;
+    const advantageForHigher = roundPrice(higherPoints - lowerPoints);
+    if (advantageForHigher !== 0) factorDifferences.push({ factor, higherPoints, lowerPoints, advantageForHigher });
+  }
+  factorDifferences.sort((a, b) => b.advantageForHigher - a.advantageForHigher);
+  return { higherValued: higher.name, lowerValued: lower.name, valueGap: roundPrice(higher.value - lower.value), factorDifferences };
+}
+
 function evaluateTrade(give, get, players, picks) {
   const taken = new Set();
   for (const row of [...give, ...get]) {
@@ -74,7 +141,7 @@ function evaluateTrade(give, get, players, picks) {
   return { give: give.map(assetSummary), get: get.map(assetSummary), ...score, alternativeAdditions: additions };
 }
 
-function createBoardRunner(board, firstDraft) {
+function createBoardRunner(board, firstDraft, receipts) {
   const rows = buildRankBoard({ values: board.sf, names: board.names, modelPlayers: board.players, minPickSeason: firstDraft });
   const players = rows.filter(row => row.kind === "player");
   const index = indexPlayers(players);
@@ -134,13 +201,20 @@ function createBoardRunner(board, firstDraft) {
     if (name === "evaluate_trade") return evaluateTrade(groups.give, groups.get, players, eligiblePicks);
     if (name === "find_trade_returns") {
       const [asset] = groups.asset;
-      const alternatives = priceNeighbors(players, asset.value, { exclude: [asset.assetId], limit: 5 });
-      return { outgoing: assetSummary(asset), comparablePlayers: alternatives.map(row => ({
-        ...assetSummary(row), valueMinusOutgoing: roundPrice(row.value - asset.value),
-        calculatorVerdict: tradeScore([asset], [row]).calculatorVerdict,
-      })) };
+      const alternatives = priceNeighbors(players, asset.value, { exclude: [asset.assetId], limit: 3 });
+      return {
+        outgoing: assetSummary(asset),
+        comparablePlayers: alternatives.map(row => ({
+          ...assetSummary(row), valueMinusOutgoing: roundPrice(row.value - asset.value),
+          calculatorVerdict: tradeScore([asset], [row]).calculatorVerdict,
+        })),
+        comparablePackages: returnPackages(asset, players, eligiblePicks),
+        completedTrades: completedPlayerTrades(asset, receipts, board.names || {}),
+        receiptSampleAsOf: receipts?.asOf,
+      };
     }
     return {
+      comparison: compareContributions(groups.names),
       assets: groups.names.map(row => {
         const model = row.model;
         return { ...assetSummary(row), age: row.age, reason: model?.priceBasis,
@@ -160,11 +234,18 @@ let cached;
 export async function createDynastyToolRunner() {
   let store = null;
   try { store = getStore(MARKET_STORE); } catch { /* A local run reads the bundled board. */ }
-  const file = await readMarketFile("data/player_values.json", { store });
+  const [file, receiptFile] = await Promise.all([
+    readMarketFile("data/player_values.json", { store }),
+    readMarketFile(RECEIPTS_FILE, { store }).catch(() => null),
+  ]);
   if (!file) throw new Error("Dynasty Ticker's value board is unavailable.");
   const firstDraft = upcomingDraftSeason();
-  if (cached?.etag !== file.etag || cached.firstDraft !== firstDraft) {
-    cached = { etag: file.etag, firstDraft, run: createBoardRunner(JSON.parse(file.text), firstDraft) };
+  if (cached?.etag !== file.etag || cached.firstDraft !== firstDraft || cached.receiptEtag !== receiptFile?.etag) {
+    const receipts = receiptFile ? JSON.parse(receiptFile.text) : null;
+    cached = {
+      etag: file.etag, firstDraft, receiptEtag: receiptFile?.etag,
+      run: createBoardRunner(JSON.parse(file.text), firstDraft, receipts),
+    };
   }
   return cached.run;
 }

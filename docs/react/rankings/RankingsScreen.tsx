@@ -73,6 +73,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
         <label className="rank-search-label board-search-field">
           <input
             ref={input}
+            id="rankings-player-search"
             className="ranks-search"
             type="search"
             aria-label="Search players, picks or an NFL team"
