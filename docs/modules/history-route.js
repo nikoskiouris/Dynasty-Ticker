@@ -18,6 +18,7 @@ export const HOME_PLACE = Object.freeze({
 export const ROUTES = Object.freeze([
   { name: "home", pattern: "/", page: "home", room: "home" },
   { name: "players", pattern: "/players", page: "trades", room: "calculator" },
+  { name: "start-sit", pattern: "/start-sit", page: "start-sit", room: "comparison" },
   { name: "trade", pattern: "/trade", page: "trades", room: "calculator" },
   { name: "connect", pattern: "/connect", page: "leagues", room: "picker" },
   { name: "leagues", pattern: "/leagues", page: "leagues", room: "picker" },
@@ -439,6 +440,7 @@ export function pathForPlace({
   }
   const leagueSegment = placePage === "league" ? LEAGUE_ROOM_SEGMENT[placeRoom] : "";
   if (placePage === "home") return urlPath();
+  if (placePage === "start-sit") return urlPath("start-sit");
   if (placePage === "leagues") return urlPath("leagues");
   if (placePage === "league" && placeRoom === "hub" && LEAGUE_ID.test(String(leagueId || ""))) return urlPath("l", leagueId);
   if (sleeperId) href = playerPathname(sleeperId, playerName);
@@ -488,11 +490,13 @@ export const SPA_REWRITES = Object.freeze([
   "/l/:id/:view",
   "/players",
   "/trade",
+  "/start-sit",
   "/connect",
   "/leagues",
   "/leagues/",
   "/players/",
   "/trade/",
+  "/start-sit/",
   "/connect/",
   "/l/:id/",
   "/l/:id/:view/",

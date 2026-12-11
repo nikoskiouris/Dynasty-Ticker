@@ -62,6 +62,6 @@
 @media (max-width: 620px) {
   .inner { display: block; }
   .brand { min-height: 44px; font-size: 18px; }
-  .tools { min-height: 44px; gap: 23px; }
+  .tools { min-height: 44px; gap: clamp(8px, 4vw, 23px); flex-wrap: wrap; row-gap: 0; }
   .tools a { font-size: 12px; }
 }

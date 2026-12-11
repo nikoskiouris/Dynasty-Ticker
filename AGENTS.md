@@ -2,13 +2,14 @@
 
 ## Product purpose
 
-Dynasty Ticker helps a dynasty manager answer three connected questions:
+Dynasty Ticker helps a dynasty manager answer four connected questions:
 
 1. **What is this player worth?** Player Rankings (`/players`) and the player page (`/player/<id>`).
 2. **Is this offer fair, and what is the tradeoff?** Trade Calculator (`/trade`), including the talk box that reads a typed trade, and shared trade links (`/t/<code>`).
 3. **Does this move help my team and my window?** My Leagues opens a connected Sleeper league (`/l/<id>`) with Lineup, Standings, Trades and History above the League Almanac. Trade Calculator is never team-specific (owner rule, Nov 19, 2026): with or without a league it shows Team 1 / Team 2, no league header, team browse, ownership or Team impact.
+4. **Who should I start this week?** Start/Sit (`/start-sit`) compares players for one lineup spot using the manager’s matchup outlook.
 
-Home opens Player Rankings. The shared header links to Player Rankings, Trade Calculator and My Leagues. Player Rankings and Trade Calculator must work without a league. Connecting Sleeper adds league context to My Leagues and Player Rankings. It must never reset that task. A good visit ends with: "I understand the answer, why I should trust it, and what I can do next."
+Home opens Player Rankings. The shared header links to Player Rankings, Trade Calculator, My Leagues and Start/Sit. Player Rankings, Trade Calculator and Start/Sit must work without a league. Connecting Sleeper adds league context to My Leagues and Player Rankings. It must never reset that task. A good visit ends with: "I understand the answer, why I should trust it, and what I can do next."
 
 Trustworthy numbers and useful league context are the product. More features or more elaborate formulas do not prove it.
 
