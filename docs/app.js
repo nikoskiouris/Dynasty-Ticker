@@ -260,6 +260,8 @@ import { renderRankings, renderRankAssetDialog } from "./react/rankings/Rankings
 import {
   buildRankBoard,
   RANK_PAGE_SIZE,
+  RANK_WATCH_PREFIX,
+  readRankWatchlist,
   rankView,
   rankSearchShowsPicks,
   } from "./modules/ranks.js";
@@ -667,7 +669,8 @@ document.addEventListener("click", event => {
   const link = event.target.closest(".site-masthead a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
   if (!link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const href = link.getAttribute("href");
-  if (!href?.startsWith("/")) return;
+  // Trade Tape owns its document and URL filters, outside the desk router.
+  if (!href?.startsWith("/") || link.dataset.tool === "tape") return;
   event.preventDefault();
   const before = routePlaceNow();
   navigateTool(href);
@@ -1354,15 +1357,8 @@ function leagueLoadBlocksPlayer() {
   return Boolean(state.ranks?.selectedId);
 }
 
-const RANK_WATCH_PREFIX = "dt:rank-watch:v1:";
 const rankStorage = safeStorage("localStorage");
-const rankWatchlist = new Set();
-try {
-  for (let i = 0; i < (rankStorage?.length || 0); i++) {
-    const key = rankStorage.key(i);
-    if (key?.startsWith(RANK_WATCH_PREFIX)) rankWatchlist.add(key.slice(RANK_WATCH_PREFIX.length));
-  }
-} catch { /* The watchlist still works in memory when storage is blocked. */ }
+const rankWatchlist = readRankWatchlist(rankStorage);
 
 window.addEventListener("storage", event => {
   if (event.storageArea !== rankStorage) return;
@@ -8397,13 +8393,6 @@ function formatMarketValues() {
   const selected = state.valueBundles?.[format]?.values;
   return selected && Object.keys(selected).length ? selected : state.values;
 }
-
-document.addEventListener("error", (event) => {
-  const img = event.target;
-  if (!(img instanceof HTMLImageElement)) return;
-  if (!img.classList.contains("player-face-photo") && !img.classList.contains("rather-photo")) return;
-  img.classList.add("is-broken");
-}, true);
 
 function startLeagueLoadingUi() {
   if (el.loadLeagueBtn) {

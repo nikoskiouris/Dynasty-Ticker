@@ -1,3 +1,4 @@
+import { tapeHref } from "../tape/links";
 import { useState, type MouseEvent } from "react";
 import { PlayerComparisonPanel } from "./PlayerComparison";
 import { pathForPlace } from "../../modules/history-route.js";
@@ -258,6 +259,7 @@ export function PlayerProfile({
         >
           Compare players
         </button>
+        <a className="rank-tape-link" href={tapeHref(row.assetId)}>View real trades →</a>
         <p className="player-share-status" role="status" aria-live="polite" />
       </div>
       <PlayerComparisonPanel open={comparing} row={row} view={view} actions={actions} />

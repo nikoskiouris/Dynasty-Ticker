@@ -5,6 +5,7 @@ import styles from "./Masthead.module.css";
 const tools = [
   { id: "rankings", href: "/players", label: "Rankings" },
   { id: "trade", href: "/trade", label: "Trade calculator" },
+  { id: "tape", href: "/tape", label: "Trade Tape" },
   { id: "leagues", href: "/leagues", label: "My Leagues" },
 ] as const;
 
