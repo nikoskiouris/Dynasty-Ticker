@@ -369,3 +369,11 @@
   #calculator-shell[data-shared-view="1"] .calc-actions { gap: 6px; }
   #calculator-shell[data-shared-view="1"] .calc-actions button { padding-inline: 10px; }
 }
+
+.trade-receipts .receipt-tape-link {
+  display: block;
+  width: fit-content;
+  padding-block: 9px;
+  color: var(--board-green);
+  font: 600 13px/1.45 var(--font-ui);
+}

@@ -5,6 +5,19 @@ import { isInactivePlayerAsset, parsePickAssetId, upcomingDraftSeason } from "./
 import { playerInitials, sleeperPlayerThumbUrl } from "./player-face.js";
 import { playerAgeFromNfl } from "./player-notes.js";
 
+export const RANK_WATCH_PREFIX = "dt:rank-watch:v1:";
+
+export function readRankWatchlist(storage) {
+  const ids = new Set();
+  try {
+    for (let i = 0; i < (storage?.length || 0); i++) {
+      const key = storage.key(i);
+      if (key?.startsWith(RANK_WATCH_PREFIX)) ids.add(key.slice(RANK_WATCH_PREFIX.length));
+    }
+  } catch { /* Rankings still works in memory when storage is blocked. */ }
+  return ids;
+}
+
 export const RANK_PAGE_SIZE = 25;
 export const RANK_POSITIONS = Object.freeze(["ALL", "QB", "RB", "WR", "TE", "PICK"]);
 export const RANK_FORMATS = Object.freeze(["sf"]);

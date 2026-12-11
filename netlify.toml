@@ -171,6 +171,11 @@
   status = 200
 
 [[redirects]]
+  from = "/tape"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/connect"
   to = "/index.html"
   status = 200
@@ -182,6 +187,11 @@
 
 [[redirects]]
   from = "/trade/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/tape/"
   to = "/index.html"
   status = 200
 

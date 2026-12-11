@@ -1,3 +1,4 @@
+import { offerLinks } from "../tape/links";
 import { useEffect, useState } from "react";
 import { tradeReceiptEvidence } from "../../modules/trade-receipts.js";
 
@@ -45,6 +46,11 @@ export function Receipts({ offer, basis, players }: ReceiptProps) {
           Comparable trades <span className="receipt-count">{count}</span>
         </summary>
         <div className="receipt-evidence">
+          {offerLinks(offer, basis.nameMap).map(({ name, href }) => (
+            <a key={href} className="receipt-tape-link" href={href} target="_blank" rel="noopener noreferrer">
+              Compare this offer with real returns for {name} ↗
+            </a>
+          ))}
           {!result ? (
             <p className="receipt-source" role="status">
               Loading trades…

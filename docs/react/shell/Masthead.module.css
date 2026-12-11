@@ -59,9 +59,18 @@
 }
 .masthead a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .masthead a:focus-visible { outline: 2px solid #146248; outline-offset: 2px; }
-@media (max-width: 620px) {
+@media (max-width: 680px) {
   .inner { display: block; }
   .brand { min-height: 44px; font-size: 18px; }
-  .tools { min-height: 44px; gap: 23px; }
-  .tools a { font-size: 12px; }
+  .tools {
+    min-height: 44px;
+    max-width: 360px;
+    gap: 10px;
+    justify-content: space-between;
+  }
+  .tools a { font-size: 12px; white-space: normal; text-align: center; }
+}
+@media (max-width: 344px) {
+  .tools { gap: 7px; }
+  .tools a { letter-spacing: -.025em; }
 }

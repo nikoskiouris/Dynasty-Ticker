@@ -311,3 +311,15 @@
   border: 1px solid var(--board-rule);
 }
 #rank-asset-dialog .rank-side-choice small { display: block; color: var(--board-muted); font-weight: 400; }
+
+#ranks-section .rank-tape-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline: 6px;
+  color: var(--board-green);
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+}
+#ranks-section .rank-tape-link:hover { text-decoration: underline; }

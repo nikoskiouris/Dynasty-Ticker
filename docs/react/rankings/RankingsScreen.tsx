@@ -1,3 +1,4 @@
+import { tapeHref } from "../tape/links";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatNumber } from "../../modules/html.js";
 import { pathForPlace } from "../../modules/history-route.js";
@@ -408,6 +409,9 @@ function AssetDialogContent({ row, view }: { row: RankRow; view: DialogView }) {
           Dynasty value <strong>{formatNumber(row.value)} / 100</strong>
         </p>
         {spread && <p>{spread}</p>}
+        <a className="rank-tape-link" href={tapeHref(row.assetId.replace(/:(early|mid|late)$/, ":any"))}>
+          View trades for this round →
+        </a>
         <button type="button" onClick={view.chooseTeam}>
           Add to trade
         </button>
