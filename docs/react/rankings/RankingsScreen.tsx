@@ -7,6 +7,7 @@ import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
+import { SmartSearch } from "./SmartSearch";
 import styles from "./Rankings.module.css";
 import "../../rankings-watchlist.css";
 import type { RankView, RankRow, RankingActions } from "./types";
@@ -72,6 +73,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
         <label className="rank-search-label board-search-field">
           <input
             ref={input}
+            id="rankings-player-search"
             className="ranks-search"
             type="search"
             aria-label="Search players, picks or an NFL team"
@@ -349,6 +351,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
     );
   return (
     <div className="ranks" data-ranks-root="">
+      <SmartSearch hidden={Boolean(view.card || view.missing)} />
       {!view.card && !view.missing && (
         <>
           <h2 className="sr-only" id="rankings-heading">Player rankings</h2>

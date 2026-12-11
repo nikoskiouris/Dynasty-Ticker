@@ -7,6 +7,7 @@ import { createMarketHandler, isMarketFile } from "../netlify/lib/market-data.js
 import { createSharePageHandler } from "../netlify/lib/trade-share.js";
 import { createTradeCardHandler } from "../netlify/lib/trade-card.js";
 import { createPlayerPageHandler } from "../netlify/lib/player-share.js";
+import dynastyChat from "../netlify/functions/dynasty-chat.mjs";
 import espnLeague from "../netlify/functions/espn-league.mjs";
 
 const root = join(process.cwd(), "dist");
@@ -50,6 +51,7 @@ function decodePath(pathname) {
 export function classifyRequest(pathname) {
   const clean = decodePath(pathname);
   if (clean == null) return { status: 400, file: null };
+  if (clean === "/api/dynasty-chat") return { status: 200, file: null, fn: "dynasty-chat" };
   if (clean === "/.netlify/functions/espn-league") return { status: 200, file: null, fn: "espn-league" };
   if (clean.startsWith("/api/") || clean.startsWith("/.netlify/")) return { status: 404, file: fileAt("/404.html") };
   if (isMarketFile(clean.slice(1))) return { status: 200, file: null, fn: "market" };
@@ -74,6 +76,7 @@ async function sendResponse(res, response) {
 export function createSiteServer(deps = {}) {
   const origin = deps.origin || `http://127.0.0.1:${port}`;
   const fns = {
+    "dynasty-chat": dynastyChat,
     "espn-league": espnLeague,
     market: createMarketHandler(),
     "trade-page": createSharePageHandler({ origin, ...deps }),
@@ -88,7 +91,23 @@ export function createSiteServer(deps = {}) {
       classified = { status: 400, file: null };
     }
     if (classified.fn) {
-      fns[classified.fn](new Request(new URL(req.url || "/", origin), { method: req.method }))
+      const method = req.method || "GET";
+      const init = { method, headers: req.headers };
+      if (method !== "GET" && method !== "HEAD") {
+        init.body = req;
+        init.duplex = "half";
+      }
+      const url = new URL(req.url || "/", origin);
+      // Local previews can use a different host and HTTPS at the proxy.
+      if (classified.fn === "dynasty-chat") {
+        const host = req.headers["x-forwarded-host"]?.split(",")[0].trim() || req.headers.host;
+        if (req.headers["x-forwarded-proto"]?.split(",")[0].trim() === "https") url.protocol = "https:";
+        if (host) {
+          url.port = "";
+          url.host = host;
+        }
+      }
+      fns[classified.fn](new Request(url, init))
         .then((response) => sendResponse(res, response))
         .catch(() => {
           res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
