@@ -7,10 +7,26 @@
   src: url("./fonts/dm-sans-latin.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Almanac Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/instrument-serif-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Almanac Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/instrument-serif-italic.woff2") format("woff2");
+}
+
 :root {
   /* fonts */
   --font-ui: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-brand: var(--font-ui);
+  --font-editorial: "Almanac Serif", Georgia, serif;
   --num: tabular-nums;
   /* type scale (mobile) */
   --fs-xs: 11px;
@@ -88,7 +104,24 @@
   --amber: #8f5f00;
   --violet: #2f5bb8;
   --teal: #9c3d50;
+  /* Shared Player Rankings and Trade Calculator board styles. */
+  --board-ink: var(--text);
+  --board-muted: var(--muted);
+  --board-green: var(--green);
+  --board-rule: var(--line);
+  --board-header: #e6ede7;
+  --board-header-ink: #3d5347;
+  --board-tint: #f0f5ee;
+  --board-name-size: 15px;
+  --board-value-size: 18px;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+}
+
+@media (max-width: 620px) {
+  :root {
+    --board-name-size: 14px;
+    --board-value-size: 15px;
+  }
 }
 
 @media (min-width: 900px) {

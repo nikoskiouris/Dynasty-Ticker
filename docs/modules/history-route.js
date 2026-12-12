@@ -365,7 +365,7 @@ export function legacyRedirect(pathname = "/", search = "") {
 
 // /players?pos=te: the rankings' position filter, so the link opens the same
 // list. "All" is the bare /players.
-const RANK_POSITION_PARAMS = Object.freeze({ qb: "QB", rb: "RB", wr: "WR", te: "TE", pick: "PICK", picks: "PICK" });
+const RANK_POSITION_PARAMS = Object.freeze({ qb: "QB", rb: "RB", wr: "WR", te: "TE", pick: "PICK", picks: "PICK", watchlist: "WATCHLIST" });
 
 export function rankPositionFromSearch(search = "") {
   const params = new URLSearchParams(String(search || "").replace(/^\?/, ""));
@@ -488,11 +488,13 @@ export const SPA_REWRITES = Object.freeze([
   "/l/:id/:view",
   "/players",
   "/trade",
+  "/tape",
   "/connect",
   "/leagues",
   "/leagues/",
   "/players/",
   "/trade/",
+  "/tape/",
   "/connect/",
   "/l/:id/",
   "/l/:id/:view/",

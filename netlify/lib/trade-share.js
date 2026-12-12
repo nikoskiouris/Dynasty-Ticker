@@ -144,7 +144,7 @@ export async function readSiteFile(rel, origin) {
   }
   for (const base of [process.cwd(), join(process.cwd(), "..")]) {
     try {
-      return await readFile(join(base, "docs", rel), "utf8");
+      return await readFile(join(base, rel === "index.html" ? "dist" : "docs", rel), "utf8");
     } catch {
       // try the next place
     }
