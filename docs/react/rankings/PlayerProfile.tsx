@@ -3,6 +3,7 @@ import { useState, type MouseEvent } from "react";
 import { PlayerComparisonPanel } from "./PlayerComparison";
 import { pathForPlace } from "../../modules/history-route.js";
 import { formatNumber } from "../../modules/html.js";
+import { playerAnalysis } from "../../modules/player-analysis.js";
 import { playerValueTrend } from "../../modules/value-scale.js";
 import { PlayerFace } from "../PlayerFace";
 import { ValuesFreshness, ValueTrend } from "../PlayerValue";
@@ -69,7 +70,7 @@ function ValueBreakdown({ row, view }: { row: PlayerCard; view: RankView }) {
         The model estimates points above a replacement starter through the next two seasons.
         {Number.isFinite(rate) &&
           ` One value point represents ${formatNumber(rate)} discounted PPR points above replacement, up to a value of 100.`}{" "}
-        <a href="https://github.com/nikoskiouris/Dynasty-Ticker/tree/develop/player-values">
+        <a href="/methodology">
           Data sources and methodology
         </a>
       </p>
@@ -164,6 +165,13 @@ export function PlayerProfile({
     .join(" · ");
   const priced = row.value > 0;
   const comparison = pickComparison(row);
+  const analysis = playerAnalysis(
+    row,
+    view.comparisonPlayers || [],
+    view.priceModel?.seasonReplacement?.[row.position],
+    view.updated?.iso,
+  );
+  const peer = analysis?.peer;
   const firsts =
     priced && row.pickRef?.spread?.map((slot) => `${slot.label} ${formatNumber(slot.value)}`).join(" · ");
   const comparables = row.neighbors.filter((n) => n.kind === "player" && n.value > 0);
@@ -263,6 +271,28 @@ export function PlayerProfile({
         <p className="player-share-status" role="status" aria-live="polite" />
       </div>
       <PlayerComparisonPanel open={comparing} row={row} view={view} actions={actions} />
+      {analysis && (
+        <section className="player-analysis">
+          <h2>Where the value comes from</h2>
+          <p>{analysis.outlook}</p>
+          {peer && (
+            <p>
+              The closest {row.position} by value is{" "}
+              <a
+                href={pathForPlace({ playerId: peer.playerId, playerName: peer.name, leagueId: view.leagueId })}
+                onClick={(event) => openRankLink(event, peer, actions)}
+              >
+                {peer.name}
+              </a>{" "}
+              ({formatNumber(peer.value)}). {analysis.comparison}
+            </p>
+          )}
+          <p className="analysis-source">
+            {analysis.date && <><time dateTime={analysis.date}>{analysis.date}</time> UTC · </>}
+            <a href="/methodology">How we value players</a>
+          </p>
+        </section>
+      )}
       <div className="player-evidence">
         <ValueBreakdown row={row} view={view} />
         <StatsAndProjections row={row} view={view} />

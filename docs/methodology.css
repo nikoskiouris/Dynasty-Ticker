@@ -1,0 +1,86 @@
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.6 var(--font-ui);
+}
+
+.skip:not(:focus),
+caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+a { color: var(--green); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+main {
+  max-width: 680px;
+  margin: clamp(24px, 5vw, 48px) auto;
+  padding-inline: var(--shell-left) var(--shell-right);
+  overflow-wrap: anywhere;
+}
+
+h1, h2, p, ul, figure { margin: 0; }
+h1 {
+  margin-block: 12px;
+  font-size: clamp(31px, 5.8vw, 46px);
+  line-height: 1.06;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: clamp(22px, 3.2vw, 26px);
+  line-height: 1.2;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.byline {
+  display: flex;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 700;
+}
+.byline span, figcaption { color: var(--muted); font-weight: 400; }
+.intro { font-size: clamp(17px, 2.4vw, 19px); color: var(--muted-strong); }
+main nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 12px;
+}
+main nav a, li a { display: inline-flex; align-items: center; min-height: 44px; }
+section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
+header + section { margin-top: 12px; }
+section p, ul { margin-top: 12px; }
+ul { padding-left: 18px; }
+li::marker { color: var(--green); }
+figure { margin-block: 20px; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  background: var(--panel);
+}
+td, th { text-align: right; padding: 11px; border-bottom: 1px solid var(--line); }
+th:first-child { text-align: left; }
+thead { font-size: 13px; color: var(--board-header-ink); background: var(--board-header); }
+td:last-child { font-weight: 700; }
+figcaption { font-size: 13px; margin-top: 8px; }
+
+@media (max-width: 500px) {
+  main nav { column-gap: 14px; }
+  section { margin-top: 24px; padding-top: 20px; }
+  td, th { padding: 10px 5px; }
+  table { font-size: 14px; }
+  thead { font-size: 12px; }
+}

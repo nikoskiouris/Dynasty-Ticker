@@ -12,6 +12,7 @@ export function Terms() {
         </p>
       </main>
       <footer className="legal-foot">
+        <a href="/methodology">Value methodology</a>
         <a href="/privacy">Privacy</a>
       </footer>
     </div>

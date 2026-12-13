@@ -1,3 +1,19 @@
+button.analysisLink {
+  float: right;
+  min-height: 27px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--board-green);
+  font: 600 12px/1.4 var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 799px) {
+  button.analysisLink { min-height: 36px; }
+}
 .filters {
   display: flex;
   align-items: center;

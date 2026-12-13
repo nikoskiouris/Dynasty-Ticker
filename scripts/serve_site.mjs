@@ -7,6 +7,7 @@ import { createMarketHandler, isMarketFile } from "../netlify/lib/market-data.js
 import { createSharePageHandler } from "../netlify/lib/trade-share.js";
 import { createTradeCardHandler } from "../netlify/lib/trade-card.js";
 import { createPlayerPageHandler } from "../netlify/lib/player-share.js";
+import sitemap from "../netlify/functions/sitemap.js";
 import espnLeague from "../netlify/functions/espn-league.mjs";
 
 const root = join(process.cwd(), "dist");
@@ -44,7 +45,7 @@ function decodePath(pathname) {
 }
 
 // A real file wins. SPA_REWRITES (the same placeholder rules as netlify.toml,
-// including the trailing-slash forms) fall back to index.html. A segment
+// including the trailing-slash forms) fall back to leagues.html. A segment
 // like x.js matches too. /api stays a 404. Everything else, including a
 // /data miss, returns 404.html.
 export function classifyRequest(pathname) {
@@ -52,16 +53,21 @@ export function classifyRequest(pathname) {
   if (clean == null) return { status: 400, file: null };
   if (clean === "/.netlify/functions/espn-league") return { status: 200, file: null, fn: "espn-league" };
   if (clean.startsWith("/api/") || clean.startsWith("/.netlify/")) return { status: 404, file: fileAt("/404.html") };
+  if (clean === "/sitemap.xml") return { status: 200, file: null, fn: "sitemap" };
   if (isMarketFile(clean.slice(1))) return { status: 200, file: null, fn: "market" };
   // Same as netlify.toml: shared trades and their cards go to the functions.
-  if (/^\/t\/[^/]+\/?$/.test(clean)) return { status: 200, file: fileAt("/index.html"), fn: "trade-page" };
+  if (/^\/t\/[^/]+\/?$/.test(clean)) return { status: 200, file: fileAt("/shell.html"), fn: "trade-page" };
   if (/^\/og\/t\/[^/]+$/.test(clean)) return { status: 200, file: null, fn: "trade-card" };
-  if (/^\/player\/[^/]+(\/[^/]+)?\/?$/.test(clean) && !isAssetLikePath(clean)) return { status: 200, file: fileAt("/index.html"), fn: "player-page" };
+  if (/^\/player\/[^/]+(\/[^/]+)?\/?$/.test(clean) && !isAssetLikePath(clean)) return { status: 200, file: fileAt("/shell.html"), fn: "player-page" };
   // Netlify's pretty URLs serve /privacy from privacy.html. The footer links
   // /privacy and /terms, so the local server does the same.
   const staticFile = clean === "/" ? null : (fileAt(clean) || (/^\/[a-z0-9-]+$/i.test(clean) ? fileAt(`${clean}.html`) : null));
   if (staticFile) return { status: 200, file: staticFile };
-  if (clean === "/" || isSpaPath(clean)) return { status: 200, file: fileAt("/index.html") };
+  if (clean === "/") return { status: 200, file: fileAt("/index.html") };
+  if (/^\/(players|trade|tape|methodology|leagues)\/$/.test(clean)) {
+    return { status: 200, file: fileAt(clean.slice(0, -1) + ".html") };
+  }
+  if (isSpaPath(clean)) return { status: 200, file: fileAt("/leagues.html") };
   return { status: 404, file: fileAt("/404.html") };
 }
 
@@ -74,6 +80,7 @@ async function sendResponse(res, response) {
 export function createSiteServer(deps = {}) {
   const origin = deps.origin || `http://127.0.0.1:${port}`;
   const fns = {
+    sitemap,
     "espn-league": espnLeague,
     market: createMarketHandler(),
     "trade-page": createSharePageHandler({ origin, ...deps }),

@@ -41,6 +41,7 @@ function Workspace({ start }: { start?: StartApp }) {
           Dismiss
         </button>
       </div>
+      <div id="public-preview"></div>
       <div id="boot-status" className={styles.status} role="status">
         <p>
           <span className="football-loader" aria-hidden="true"></span>Opening Dynasty Ticker…
@@ -76,7 +77,8 @@ export function AppShell({ start }: { start?: StartApp }) {
         <Workspace start={start} />
       </div>
       <footer className="site-foot">
-        <nav aria-label="Legal">
+        <nav aria-label="Site information">
+          <a href="/methodology">Methodology</a>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
         </nav>

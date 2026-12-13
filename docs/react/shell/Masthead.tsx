@@ -29,6 +29,7 @@ export function Masthead({ ticker = false }: { ticker?: boolean }) {
             </a>
           ))}
         </nav>
+        <a href="/methodology" className={styles.guide}>Methodology</a>
       </div>
       {ticker && <section className="market-ticker" aria-label="Player value risers" hidden />}
     </header>

@@ -4,10 +4,11 @@ import { formatNumber } from "../../modules/html.js";
 import { PlayerFace } from "../PlayerFace";
 import { ValuesFreshness } from "../PlayerValue";
 import { TradeSearch } from "./TradeSearch";
+import { TradeExample } from "./TradeExample";
 import { Receipts, type ReceiptProps } from "./Receipts";
 import type { Side } from "../../modules/draft-reducer";
 
-const methodology = "https://github.com/nikoskiouris/Dynasty-Ticker/tree/develop/player-values";
+const methodology = "/methodology";
 type Freshness = ComponentProps<typeof ValuesFreshness>["status"];
 interface Token {
   uid: string;
@@ -647,6 +648,7 @@ export function Calculator(props: ScreenProps) {
       </div>
       <Actions {...props} />
       <Details {...props} />
+      {!props.hasAssets && <TradeExample />}
       <details className="shared-trade-about">
         <summary>How values work</summary>
         <p>
