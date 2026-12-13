@@ -1,4 +1,4 @@
-/* The bound volume below the edition's lead stories. */
+/* Chapter navigation stays available throughout the record book. */
 #league-page .league-history-page {
   --archive-ink: #153d31;
   --archive-paper: #f6f3e9;
@@ -50,28 +50,31 @@
   border-top: 4px double var(--archive-ink);
   color: var(--archive-ink);
 }
-#league-page .almanac-library-header {
+#league-page .almanac-navigation {
   position: sticky;
   top: env(safe-area-inset-top);
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 14px 0;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-block: 4px;
   background: var(--archive-paper);
+}
+#league-page .almanac-navigation .almanac-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+}
+#league-page .almanac-navigation .history-jump { position: static; margin: 0; padding: 0; }
+#league-page .almanac-navigation select { width: 11.5em; max-width: 100%; min-height: 44px; }
+#league-page .almanac-library-header {
+  padding: 14px 0;
   border-bottom: 1px solid var(--archive-ink);
 }
 #league-page .almanac-library-header h2 { font-size: clamp(24px, 3vw, 32px); }
-#league-page .almanac-library-header .history-jump {
-  position: static;
-  margin: 0;
-  padding: 0;
-}
-#league-page .almanac-library-header select {
-  width: fit-content;
-  max-width: 100%;
-}
 #league-page .almanac-shelf {
   display: grid;
   grid-template-columns: minmax(130px, 1fr) minmax(0, 4fr);
@@ -143,7 +146,7 @@
 #league-page .almanac-chapter .league-history-season dd { text-align: end; }
 #league-page .almanac-chapter,
 #league-page .almanac-chapter :is(a,button,summary,[tabindex]) {
-  scroll-margin-top: calc(85px + env(safe-area-inset-top));
+  scroll-margin-top: calc(60px + env(safe-area-inset-top));
 }
 @media (max-width: 680px) {
   #league-page .almanac-shelf {
@@ -151,12 +154,11 @@
     gap: 3px;
   }
   #league-page .almanac-shelf > h3 { margin-block: 8px 4px; }
-  #league-page .almanac-library-header { flex-wrap: wrap; padding-block: 8px; }
+  #league-page .almanac-library-header { padding-block: 8px; }
   #league-page .almanac-library-header h2 { font-size: 24px; }
-  #league-page .almanac-library-header select { width: 166px; }
   #league-page .almanac-chapter-body { padding-inline: 10px; }
   #league-page .almanac-chapter,
   #league-page .almanac-chapter :is(a,button,summary,[tabindex]) {
-    scroll-margin-top: calc(110px + env(safe-area-inset-top));
+    scroll-margin-top: calc(64px + env(safe-area-inset-top));
   }
 }

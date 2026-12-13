@@ -1,4 +1,4 @@
-import { escapeHtml, formatNumber } from "./html.js";
+import { formatNumber } from "./html.js";
 import { roundPrice } from "./price-units.js";
 import { displayMore, verdictCopy } from "./verdict-copy.js";
 
@@ -32,27 +32,4 @@ export function tradeValueExplanation(model, give, get) {
   if (!gap) return `${left} and ${right} total ${formatNumber(model.compareGive)} each.`;
   const [higher, lower] = gap > 0 ? [left, right] : [right, left];
   return `DT has ${higher} ahead of ${lower} by ${formatNumber(Math.abs(gap))} ${Math.abs(gap) === 1 ? "point" : "points"}.`;
-}
-
-export function renderTradeFairness(verdict, options = {}) {
-  const scale = tradeFairness(verdict, options);
-  const [verdictLabel, explanation] = scale.sentence.split(" · ");
-  return `<div class="trade-fairness${options.ready === false ? " is-empty" : ""}">
-    <p class="trade-fairness-sentence">${explanation ? `<strong>${escapeHtml(verdictLabel)}</strong> · ${escapeHtml(explanation)}` : escapeHtml(verdictLabel)}</p>
-  </div>`;
-}
-
-export function renderTradeScale(verdict, options = {}) {
-  const scale = tradeFairness(verdict, options);
-  const labels = ["Lopsided", "Unfair", "Close", "Even", "Close", "Unfair", "Lopsided"];
-  const stop = (label, index) => {
-    const team = index === 0 ? options.team1 || "Team 1" : index === 6 ? options.team2 || "Team 2" : "";
-    return `<span class="trade-fairness-stop${index === scale.stop ? " is-current" : ""}" aria-hidden="true">
-      <span class="trade-scale-tier">${label}</span>${team ? '<abbr class="trade-scale-short" title="Lopsided">Lop.</abbr>' : ""}${team ? `<small>${escapeHtml(team)}</small>` : ""}
-    </span>`;
-  };
-  return `<div class="trade-fairness-track" role="meter" aria-label="Trade fairness" aria-valuemin="0" aria-valuemax="6" aria-valuenow="${scale.stop}" aria-valuetext="${escapeHtml(scale.label)}">
-    <span class="trade-fairness-marker" style="left:${scale.stop / 6 * 100}%" aria-hidden="true"></span>
-    ${labels.map(stop).join("")}
-  </div>`;
 }

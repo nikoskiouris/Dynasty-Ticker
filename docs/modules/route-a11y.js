@@ -124,7 +124,7 @@ export function headingSelectorFor(place = {}) {
   if (overlay === "player" || place.playerId) return "#player-detail-name, .ranks-card h2, .player-week-sheet h2";
   const page = place.page || place.tab || "";
   const room = String(place.view || "");
-  if (place.playersBoard && page === "trades" && room === "calculator") return "#ranks-dashboard h1, #ranks-section .panel-heading h2";
+  if (place.playersBoard && page === "trades" && room === "calculator") return "#ranks-dashboard h1, #rankings-heading";
   if (ROOM_HEADINGS[`${page}:${room}`]) return ROOM_HEADINGS[`${page}:${room}`];
   return "";
 }

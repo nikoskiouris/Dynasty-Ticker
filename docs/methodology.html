@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="google-adsense-account" content="ca-pub-1977733390488454" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>How we value dynasty players and rookie picks — Dynasty Ticker</title>
+    <meta name="description" content="How Dynasty Ticker turns projected lineup points into 12-team Superflex PPR values, prices rookie picks and compares trades. See the data and historical errors." />
+    <meta name="theme-color" content="#fafaf7" />
+    <meta property="og:title" content="How Dynasty Ticker values players and picks" />
+    <meta property="og:description" content="Compare two quarterbacks, see how we price a rookie pick and check the model against three seasons of NFL results." />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://dynastyticker.com/methodology" />
+    <meta property="og:image" content="https://dynastyticker.com/og-image.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://dynastyticker.com/methodology" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link vite-ignore rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/shell-compact.css" />
+    <link rel="stylesheet" href="/react/shell/Masthead.module.css" />
+    <link rel="stylesheet" href="/methodology.css" />
+  </head>
+  <body>
+    <a class="skip" href="#guide">Skip to methodology</a>
+    <!--dynasty-shell-->
+    <main id="guide">
+      <header>
+        <p class="byline">Dynasty Ticker methodology <span>Updated <time datetime="2026-12-13">December 13, 2026</time></span></p>
+        <h1>How we value players and picks</h1>
+        <p class="intro">
+          We estimate how many extra fantasy points a player can add to a starting lineup over the rest of this
+          season and the next two. Our <a href="/players">rankings</a> and <a href="/trade">trade calculator</a>
+          use the same scale for a 12-team Superflex league with one point per reception.
+        </p>
+        <nav aria-label="On this page">
+          <a href="#players">Players</a>
+          <a href="#picks">Rookie picks</a>
+          <a href="#trades">Trades</a>
+          <a href="#evidence">Accuracy</a>
+          <a href="#sources">Sources</a>
+        </nav>
+      </header>
+
+      <section>
+        <h2>Two quarterbacks, two different timelines</h2>
+        <p>
+          On December 13, 2026, less than one point separated Dak Prescott and Brock Purdy.
+          Splitting their values by season changes the decision for a team chasing a title.
+        </p>
+        <figure>
+          <table>
+            <caption>Quarterback values on December 13, 2026</caption>
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Rest of 2026</th>
+                <th scope="col">2027–28</th>
+                <th scope="col">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><a href="/player/3294/dak-prescott">Dak Prescott</a></th>
+                <td>6.48</td><td>40.78</td><td>47.26</td>
+              </tr>
+              <tr>
+                <th scope="row"><a href="/player/8183/brock-purdy">Brock Purdy</a></th>
+                <td>14.04</td><td>32.27</td><td>46.31</td>
+              </tr>
+            </tbody>
+          </table>
+          <figcaption>Value points from our <a href="https://github.com/nikoskiouris/Dynasty-Ticker/blob/b5059476b3e0d331a79add9224661587536a51c4/docs/data/player_values.json">December 13 board</a>. Player links open current profiles.</figcaption>
+        </figure>
+        <p>
+          Purdy led by <strong>7.56 value points</strong> for the rest of 2026. Prescott’s
+          <strong>8.51-point edge</strong> over the next two seasons put him narrowly ahead overall.
+          If you can start either quarterback immediately, look at the first column of numbers.
+          If both would sit behind your starters, much of Purdy’s short-term advantage disappears for you.
+        </p>
+      </section>
+
+      <section id="players">
+        <h2>What a player adds to a lineup</h2>
+        <p>
+          Imagine a receiver projected for 15 points this week. If the next player you could start projects
+          for 12, the receiver adds three points to your lineup. We call that difference <strong>surplus</strong>.
+        </p>
+        <p>
+          We run that comparison across 12 teams. Each starts one quarterback, two running backs, three wide
+          receivers, one tight end, one flex and one superflex. A quarterback can fill the superflex spot, so
+          losing a starter there can push a running back or receiver into the lineup. Connecting a league
+          with different rules leaves these reference lineups unchanged.
+        </p>
+        <p>
+          <strong>This season.</strong> We combine Sleeper projections, completed games, injury information and
+          the remaining NFL schedule. Games that have started drop out of the forecast. A player can lose
+          value after a good game because there are fewer starts left to contribute.
+        </p>
+        <p>
+          <strong>Next two seasons.</strong> We compare production, age and playing time with the records of
+          past players at the same position. NFL draft position carries more weight early in a career, when
+          we have little game evidence. We count next season’s surplus at 85% and the following season’s at
+          72.25% to account for the wait.
+        </p>
+        <p>
+          We adjust the forecast using historical NFL outcomes, then divide the expected discounted surplus
+          by <strong>3.6137</strong> to get value points. A score of 50 represents about 181 extra PPR points
+          over that window. The scale caps at 100 and stays fixed when a new player takes first place.
+        </p>
+      </section>
+
+      <section id="picks">
+        <h2>What a rookie pick can buy</h2>
+        <p>
+          We followed the first 48 quarterbacks, running backs, wide receivers and tight ends taken in each
+          NFL draft from 2000 through 2018. We used NFL selection order as a stand-in for fantasy draft order
+          and measured each player’s first three seasons above replacement. Players who never produced
+          NFL points counted as zero.
+        </p>
+        <p>
+          Each round has an early, middle and late group of four picks. Across those 19 draft classes,
+          our estimate for an early first was 119.13 discounted surplus points, or <strong>32.97 value points</strong> before accounting
+          for the wait until the rookie season. A pick another year away gets a further 15% discount.
+        </p>
+        <p>
+          If the draft slot is unknown, we average the round’s three groups. A strong or weak incoming
+          class can change what a manager will pay. Our historical average treats each class the same.
+        </p>
+      </section>
+
+      <section id="trades">
+        <h2>Why two players can cost more than one</h2>
+        <p>
+          A manager taking two players may have to cut someone or leave one acquisition on the bench.
+          The <a href="/trade">calculator</a> gives a roster-space credit to the side receiving the best
+          asset when the other side gets more value in the remaining pieces.
+        </p>
+        <p>
+          Suppose you receive a 50-point player and give up players worth 30 and 20.
+          Your lead on the best player is 20. The other side leads by 20 on the remaining pieces.
+          We take 10% of the smaller gap, so you get two extra points.
+          The calculator compares <strong>52 against 50</strong>. Each player keeps his listed value.
+        </p>
+        <p>
+          The credit is a rule of thumb. If you have two open starting jobs, the pair may help you more.
+          Use <a href="/tape">Trade Tape</a> to compare completed Sleeper deals and
+          <a href="/leagues">My Leagues</a> to check your own depth.
+        </p>
+      </section>
+
+      <section id="evidence">
+        <h2>How close did we get?</h2>
+        <p>
+          We calibrated our scale on 2018 and 2020 forecasts. We then checked the top 240 players on two
+          reconstructed 2023 boards, preseason and Week 13, against actual results through 2025.
+          Across 480 observations, the average absolute error was <strong>13.96 value points</strong>.
+          Both boards cover one season and some players appear twice.
+        </p>
+        <p>
+          For individual rookies drafted in 2019–22, the average absolute error was <strong>12.93 value points</strong>.
+          A pick’s average value can hide a wide range of outcomes. Treat a small difference between offers as
+          a reason to check your lineup, injury news and appetite for risk before you trade.
+        </p>
+      </section>
+
+      <section id="sources">
+        <h2>Sources and research</h2>
+        <p>
+          We refresh the board daily. The timestamp in the <a href="/data/player_values.json">current values file</a>
+          records when we retrieved the inputs. Sleeper may have revised individual projections earlier.
+          We use <a href="https://docs.sleeper.com/">Sleeper</a> for projections, scoring and league data, and
+          <a href="https://github.com/nflverse/nflverse-data">nflverse</a> for historical production, draft records,
+          rosters and schedules.
+        </p>
+        <ul>
+          <li><a href="https://github.com/nikoskiouris/Dynasty-Ticker/blob/develop/player-values/research/inseason-forecast.md">How we forecast the remaining games</a></li>
+          <li><a href="https://github.com/nikoskiouris/Dynasty-Ticker/blob/develop/player-values/research/production-evidence.md">Player age, production and draft position</a></li>
+          <li><a href="https://github.com/nikoskiouris/Dynasty-Ticker/blob/develop/player-values/research/utility-scale.md">Calibration data and 2023 results by rank</a></li>
+          <li><a href="https://github.com/nikoskiouris/Dynasty-Ticker/tree/develop/player-values#rookie-picks">Rookie pick calculations and source files</a></li>
+        </ul>
+      </section>
+    </main>
+    <footer class="site-foot">
+      <nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+    </footer>
+  </body>
+</html>

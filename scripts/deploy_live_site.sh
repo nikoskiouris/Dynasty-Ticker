@@ -18,19 +18,8 @@ cd "$root"
 # The preflight inspects installed function dependencies on clean runners.
 npm ci
 
-# Fail before touching Netlify if an expected function, edge function, or
-# included_files entry is missing from the checkout.
-node scripts/deploy_bundle_expect.mjs "$root"
-
 # Keep in step with the bundler versions netlify-cli@NETLIFY_CLI_VERSION resolves.
 NETLIFY_CLI_VERSION="27.12.1"
-
-# VISIT_SALT must exist on the Netlify site before functions
-# boot. Missing or public defaults are replaced with a random secret.
-# Already-set secrets are left alone. Values are not printed.
-python3 scripts/ensure_netlify_salts.py
-
-bash scripts/netlify_stop_git_builds.sh
 
 # A manual market refresh explicitly requests a rebuild. On a normal release,
 # keep the reviewed board unless a fresh source snapshot is needed.
@@ -46,6 +35,18 @@ case "${SKIP_MARKET_REFRESH:-auto}" in
 esac
 python3 scripts/check_market_files.py --fail-on-age
 python3 scripts/archive_price_snapshot.py
+
+# Compile the exact board, archive and sitemap selected for this release.
+npm run build
+node scripts/deploy_bundle_expect.mjs "$root"
+
+# VISIT_SALT must exist on the Netlify site before functions
+# boot. Missing or public defaults are replaced with a random secret.
+# Already-set secrets are left alone. Values are not printed.
+python3 scripts/ensure_netlify_salts.py
+
+bash scripts/netlify_stop_git_builds.sh
+
 node scripts/publish_market_blobs.mjs --check-only
 
 message="${DEPLOY_MESSAGE:-Dynasty Ticker live deploy}"
@@ -64,16 +65,12 @@ node "$bundle_tools/verify_deploy_bundle.mjs" "$root"
 # This immutable write leaves the existing live board and history index alone.
 node scripts/publish_market_blobs.mjs --archive-only
 
-stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
-node scripts/stage_client.mjs "$stage/docs"
-
 # NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID stay in the environment.
 # The CLI reads both. Do not put the token on the command line.
 # --skip-functions-cache: never reuse zips from an old .netlify/functions manifest.
 npx --yes "netlify-cli@${NETLIFY_CLI_VERSION}" deploy \
   --prod \
-  --dir="$stage/docs" \
+  --dir="$root/dist" \
   --functions=netlify/functions \
   --no-build \
   --skip-functions-cache \

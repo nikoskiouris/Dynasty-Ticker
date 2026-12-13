@@ -1,4 +1,3 @@
-import { escapeHtml } from "./html.js";
 import { safeStorage } from "./safe-storage.js";
 
 // The last league and team this browser opened, so a
@@ -59,18 +58,4 @@ export function lastLeagueHref(entry) {
   if (!row) return "";
   if (row.provider === "espn") return `/leagues?espn=${row.leagueId}${row.season ? "&season=" + row.season : ""}${row.rosterId ? "&team=" + row.rosterId : ""}`;
   return `/l/${row.leagueId}${row.rosterId ? `?me=${row.rosterId}` : ""}`;
-}
-
-export function lastLeagueMarkup(entry) {
-  const row = normalizeLastLeague(entry);
-  if (!row) return "";
-  const name = row.leagueName || "your league";
-  const who = row.managerName ? `As ${row.managerName}. ` : "";
-  return `
-    <a class="launch-action launch-primary launch-resume-open" href="${escapeHtml(lastLeagueHref(row))}">
-      <strong>Back to ${escapeHtml(name)} <span aria-hidden="true">›</span></strong>
-      <span>${escapeHtml(who)}You opened it last time in this browser.</span>
-    </a>
-    <button type="button" class="link-btn launch-resume-forget" data-action="forget-last-league">Forget this league</button>
-  `;
 }

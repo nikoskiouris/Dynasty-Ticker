@@ -1,0 +1,31 @@
+.market-note {
+  margin-block: 18px 4px;
+  padding: clamp(14px, 2.5vw, 24px);
+  background: var(--board-tint);
+  border-block: 1px solid var(--board-rule);
+  color: var(--board-ink);
+  scroll-margin-top: calc(var(--rank-toolbar-height, 0px) + 12px);
+  font: 400 14px/1.55 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.market-note > div {
+  max-width: 74ch;
+  margin-inline: auto;
+}
+.market-note .market-note-date {
+  color: var(--board-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.market-note h2 {
+  margin: 5px 0 12px;
+  font: 400 clamp(26px, 3vw, 32px)/1.1 var(--font-editorial);
+}
+.market-note p {
+  margin: 0 0 10px;
+}
+.market-note a {
+  color: var(--board-green);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}

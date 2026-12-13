@@ -1,5 +1,3 @@
-import { facePlayerId, renderPlayerFace } from "./player-face.js";
-
 export function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -53,54 +51,6 @@ export function formatStarterRankLabel(rank, totalTeams) {
 
 export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
-}
-
-function tradeFaceSize(options) {
-  const size = options?.faceSize;
-  return size === "sm" || size === "md" || size === "xs" ? size : "xs";
-}
-
-export function renderTradeAssetLabel(item, formatValue = formatNumber, options = {}) {
-  const faceSize = tradeFaceSize(options);
-  if (item?.draftedPlayerName) {
-    const pickLabel = escapeHtml(item.pickLabel || item.name || "Pick");
-    const extraValue = Number(item.draftedPlayerValue) > 0
-      ? `, ${formatValue(item.draftedPlayerValue)}`
-      : "";
-    const face = renderPlayerFace(item.draftedPlayerId, item.draftedPlayerName, { size: faceSize });
-    return `${pickLabel} <span class="pick-selection">(${face}${escapeHtml(item.draftedPlayerName)}${extraValue})</span>`;
-  }
-  const name = escapeHtml(item?.name || "Asset");
-  const face = renderPlayerFace(facePlayerId(item), item?.name, { size: faceSize });
-  if (!face) return name;
-  return `${face}<span class="player-name-text">${name}</span>`;
-}
-
-export function renderTradeMoveSide(items, formatValue = formatNumber) {
-  const list = Array.isArray(items) ? items.filter(Boolean) : [];
-  if (!list.length) return `<span class="trade-chip trade-chip-empty">picks</span>`;
-  return list.map((item) => {
-    const label = renderTradeAssetLabel(item, formatValue);
-    const faced = label.startsWith("<span class=\"player-face");
-    return `<span class="trade-chip${faced ? " has-face" : ""}">${label}</span>`;
-  }).join("");
-}
-
-export function renderTradeMove(row, formatValue = formatNumber) {
-  return `<span class="trade-row-move"><span class="trade-move-side">${renderTradeMoveSide(row?.received, formatValue)}</span><span class="trade-arrow" aria-hidden="true">←</span><span class="trade-move-side">${renderTradeMoveSide(row?.sent, formatValue)}</span></span>`;
-}
-
-export function renderConnectGate({
-  copy = "Connect my league to open this.",
-  label = "Connect my league",
-  action = "draft-connect",
-} = {}) {
-  return `
-    <section class="connect-gate">
-      <p>${escapeHtml(copy)}</p>
-      <button type="button" data-action="${escapeHtml(action)}">${escapeHtml(label)}</button>
-    </section>
-  `;
 }
 
 export async function copyTextToClipboard(text, clipboard = globalThis.navigator?.clipboard, doc = globalThis.document) {

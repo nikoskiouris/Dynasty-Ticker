@@ -3,7 +3,7 @@
 Dynasty Ticker helps a Sleeper dynasty manager answer three questions: what is this player worth, is this trade fair, and does this move help my team. The site publishes one dynasty value per supported asset for 12-team superflex PPR leagues. Player point projections come directly from Sleeper. The site reads Sleeper from the browser and public ESPN Fantasy Football leagues through a Netlify function.
 
 ## What is in this repo
-- **Web app:** `docs/` — the site at [dynastyticker.com](https://dynastyticker.com/).
+- **Web app:** React and TypeScript screens in `docs/react/`. Vite builds the static site into `dist/`.
 - **Modules:** `docs/modules/` — routing, Sleeper client, values, verdict copy, trade talk, rankings, league history, season engine.
 - **Functions:** `netlify/` — shared-trade pages and cards (`/t/<code>`), the daily player-value file (`market`), first-party page counts, the searched-username list.
 - **Player values:** `player-values/` — the valuation model, daily builder and historical evaluation.
@@ -11,13 +11,14 @@ Dynasty Ticker helps a Sleeper dynasty manager answer three questions: what is t
 
 ## Web app
 
-Open `docs/` locally (`npm run serve`) or [dynastyticker.com](https://dynastyticker.com/).
+Install dependencies with `npm ci`, then run `npm run serve`. This type-checks the frontend, creates a production build, and serves it at http://127.0.0.1:4173 with the local market, ESPN, player-page, and trade-share handlers. Run `npm run build` after editing to rebuild while the server is running.
 
-Home opens Player Rankings. The header links to Rankings, Trade calculator and League history on phones and larger screens. Rankings and the calculator work before a league is connected.
+Home opens Player Rankings. The header links to Rankings, Trade calculator, Trade Tape and My Leagues on phones and larger screens. Rankings and the calculator work before a league is connected.
 
 1. **Trade Calculator** (`/trade?give=…&get=…`) — two columns (Team 1 receives / Team 2 receives) and one trade draft. Type a whole trade in plain words in the talk box ("Gibbs and a 1st for Nabers", "is Gibbs for Bijan fair?", "undo") or add pieces by search. One verdict on a fairness scale (Even, Close, Unfair, Lopsided), an "Even it up" suggestion, and **Get trade advice** (rules, no AI). The calculator is never team-specific: with or without a league it shows Team 1 / Team 2 and no ownership or Team impact. Connecting Sleeper keeps the trade. **Share trade** makes a `/t/<code>` link with its own preview card.
 2. **Player Rankings** (`/players`) — every priced player and pick, sortable, with search (nicknames like JSN work). Player pages (`/player/<sleeper id>`) show the price, the factors behind it, its trend, production, and similar values.
-3. **My Leagues** (`/leagues`, then `/l/<league>`) — enter a Sleeper username or league ID. Open **Lineup** for weekly Start/Sit and your roster, **Standings** for records and playoff odds, **Trades** for past deals and grades, or **History** for champions, records and rivalries. Leagues without weekly lineup decisions show **My Team** for roster value, picks and position ranks.
+3. **Trade Tape** (`/tape`) — search for a player or pick, browse the most traded assets, or open your Rankings watchlist. Each bar represents a completed Sleeper trade where the asset went alone. Select a bar to see both packages, inspect the original league trade or open the deal in a new calculator tab. **Compare an offer** plots a hypothetical return in gold and keeps the assets in the URL. The calculator also links eligible offers from **Comparable trades**. Totals use current listed DT values before roster-space credit. The sample through date and the valuation date can differ. Picks have no reported slot. Trades with unavailable prices stay in the list and are excluded from the chart.
+4. **My Leagues** (`/leagues`, then `/l/<league>`) — enter a Sleeper username or league ID. Open **Lineup** for weekly Start/Sit and your roster, **Standings** for records and playoff odds, **Trades** for past deals and grades, or **History** for champions, records and rivalries. Leagues without weekly lineup decisions show **My Team** for roster value, picks and position ranks.
 
 The ESPN field under **My Leagues** accepts a football league ID or a fantasy.espn.com league or team link. It shows team rosters with current Dynasty Ticker values, weekly matchups, and standings. ESPN team links carry the selected team and season. For a private league, choose **Open my league on ESPN**, sign in, then return to Dynasty Ticker. If an iPhone opens the ESPN Fantasy app, the private-league screen lets you copy the ESPN address and paste it into a new browser tab. If the browser cannot connect, check whether ESPN’s data page shows your league. A member can paste a roster response or choose a saved copy. An ESPN authorization error contains no roster to import. The imported snapshot stays in the current tab and clears on reload. Future pick ownership and trade history are available through the Sleeper integration.
 
@@ -52,7 +53,7 @@ Netlify emails on a GitHub merge do **not** mean credits were spent. On credit p
 
 1. GitHub → **Settings → General → Default branch:** `develop`. Scheduled jobs run only from the default branch. While that setting stays on `main`, the daily player-value refresh never starts, and `docs/data` goes stale.
 2. Open [Netlify](https://app.netlify.com/), sign up with GitHub, **Add new site → Import an existing project**, pick this repo.
-3. Netlify reads `netlify.toml` (`publish = docs`). First deploy gives a `*.netlify.app` URL.
+3. Netlify reads `netlify.toml` (`publish = dist`). First deploy gives a `*.netlify.app` URL.
 4. **Domain management → Add custom domain:** `dynastyticker.com` and `www.dynastyticker.com`.
 5. In **Namecheap** (you just bought this name there), paste the DNS records Netlify shows. Apex `A` / `www` `CNAME`. Wait for SSL.
 6. Repo **Settings → Secrets and variables → Actions**, add:

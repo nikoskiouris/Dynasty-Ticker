@@ -144,7 +144,7 @@ export async function readSiteFile(rel, origin) {
   }
   for (const base of [process.cwd(), join(process.cwd(), "..")]) {
     try {
-      return await readFile(join(base, "docs", rel), "utf8");
+      return await readFile(join(base, rel === "shell.html" ? "dist" : "docs", rel), "utf8");
     } catch {
       // try the next place
     }
@@ -278,15 +278,15 @@ export async function summaryForCode(code, deps = {}) {
 
 export function markNoindex(html) {
   const page = String(html);
-  if (/<meta name="robots"/.test(page)) return page.replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="noindex" />');
-  return page.replace("</head>", '    <meta name="robots" content="noindex" />\n  </head>');
+  if (/<meta name="robots"/.test(page)) return page.replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="noindex" data-route="1" />');
+  return page.replace("</head>", '    <meta name="robots" content="noindex" data-route="1" />\n  </head>');
 }
 
 export function createSharePageHandler(deps = {}) {
   return async (req) => {
     const url = new URL(req.url);
     const origin = deps.origin || SITE_ORIGIN;
-    const html = await (deps.readIndex || (() => readSiteFile("index.html", origin)))();
+    const html = await (deps.readIndex || (() => readSiteFile("shell.html", origin)))();
     const code = url.searchParams.get("code") || codeFromPath(url.pathname);
     // A code that does not decode is a broken link: 404, noindex, default tags.
     // The app still loads and shows "This trade link is broken or expired".

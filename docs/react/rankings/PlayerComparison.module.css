@@ -1,0 +1,140 @@
+.panel {
+  margin-block: 18px;
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid var(--board-rule);
+  border-radius: 7px;
+  background: #fff;
+}
+
+.search {
+  display: grid;
+  gap: 4px;
+  max-width: 30rem;
+  color: var(--board-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.search input {
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--board-rule);
+  border-radius: 5px;
+  box-shadow: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--board-ink);
+}
+
+.options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-block: 8px 14px;
+}
+.options small,
+.note {
+  color: var(--board-muted);
+  font-size: 12px;
+}
+.options small {
+  margin-right: 3px;
+}
+.options p {
+  margin: 4px;
+}
+.panel .options button {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--board-rule);
+  border-radius: 5px;
+  color: var(--board-ink);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: 12px;
+}
+.panel .options button[aria-pressed="true"] {
+  border-color: var(--board-green);
+  background: #e8f1e9;
+  color: var(--board-green);
+}
+
+.metrics {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.metrics th,
+.metrics td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--board-rule);
+  vertical-align: middle;
+}
+.metrics :is(th, td):first-child {
+  width: 32%;
+  padding-left: 0;
+}
+.metrics thead th {
+  vertical-align: top;
+  text-align: left;
+}
+.metrics thead small {
+  display: block;
+  color: var(--board-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.playerName {
+  display: block;
+  font: 500 clamp(16px, 2.2vw, 23px)/1.1 var(--font-editorial, Georgia, serif);
+  color: var(--board-ink);
+  margin-block: 3px;
+  overflow-wrap: anywhere;
+}
+.metrics tbody th {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--board-muted);
+  text-align: left;
+}
+.metrics tbody td {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--board-ink);
+}
+.metrics tbody tr:first-child td {
+  color: var(--board-green);
+  font-size: 20px;
+}
+.metrics :global(.value-trend) {
+  max-width: 100%;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.trade {
+  margin-top: 12px;
+}
+@media (max-width: 620px) {
+  .panel {
+    padding: 12px 9px;
+  }
+  .options small {
+    flex-basis: 100%;
+  }
+  .panel .options button {
+    min-height: 37px;
+  }
+  .search input {
+    font-size: 16px;
+  }
+  .metrics th,
+  .metrics td {
+    padding: 8px 4px;
+  }
+  .metrics :global(.value-spark) {
+    display: none;
+  }
+}

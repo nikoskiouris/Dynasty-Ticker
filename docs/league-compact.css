@@ -208,25 +208,11 @@ body.league-loading:not(.league-loaded) #league-page [data-room-panel] > :not(h1
 body.league-loading:not(.league-loaded) #workspace-header { display: none; }
 
 /* The League Almanac's cover and lookup, confined to the league entrance. */
-@font-face {
-  font-family: "Almanac Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./fonts/instrument-serif-latin.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Almanac Serif";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./fonts/instrument-serif-italic.woff2") format("woff2");
-}
 body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; }
 #leagues-page {
   --almanac-ink: #153d31;
   --almanac-rule: #c9c8b9;
-  --almanac-display: "Almanac Serif", Georgia, serif;
+  --almanac-display: var(--font-editorial);
   max-width: none;
   gap: 0;
   color: var(--almanac-ink);

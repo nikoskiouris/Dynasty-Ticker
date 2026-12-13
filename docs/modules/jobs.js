@@ -1,4 +1,3 @@
-import { escapeHtml } from "./html.js";
 export const DESK_JOBS = Object.freeze([
   {
     id: "trade",
@@ -33,16 +32,3 @@ export function landingSearchHint(job) {
   if (!job?.cta) return DEFAULT_LANDING_HINT;
   return `Type your Sleeper username to ${job.cta}.`;
 }
-
-export function renderJobButton(job, { selectedId = "", action = "" } = {}) {
-  if (!job) return "";
-  const selected = job.id === selectedId;
-  const actionAttr = action ? ` data-action="${escapeHtml(action)}"` : "";
-  return `
-    <button type="button" class="desk-job${selected ? " active" : ""}"${actionAttr} data-job="${escapeHtml(job.id)}" data-page="${escapeHtml(job.page)}" data-room="${escapeHtml(job.room)}" aria-pressed="${selected ? "true" : "false"}">
-      <strong>${escapeHtml(job.label)}</strong>
-      <small>${escapeHtml(job.blurb)}</small>
-    </button>
-  `;
-}
-

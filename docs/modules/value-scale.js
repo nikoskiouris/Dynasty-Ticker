@@ -1,5 +1,5 @@
 import { roundPrice } from "./price-units.js";
-import { escapeHtml, formatNumber } from "./html.js";
+import { formatNumber } from "./html.js";
 
 export const DYNASTY_SCORE_GUIDE = "Players and rookie picks share one 0–100 trade scale. Player values estimate PPR production above replacement. Rookie pick values estimate returns from past draft classes.";
 
@@ -45,11 +45,6 @@ export function tierForValue(value, values) {
   }
   if (!prices.length) return null;
   return VALUE_TIERS.find(tier => value >= prices[Math.min(tier.rank, prices.length) - 1]);
-}
-
-export function renderValueTierBadge(tier) {
-  if (!tier) return "";
-  return `<span class="value-tier"><span aria-hidden="true">${escapeHtml(tier.label)}</span><span class="sr-only">Dynasty player value tier: ${escapeHtml(tier.label)}</span></span>`;
 }
 
 function utcDay(value) {
@@ -314,7 +309,7 @@ export function playerValueTrend(history, assetId, format = "sf", now = new Date
   return trend;
 }
 
-export function renderValueSparkline(series) {
+export function valueSparkPoints(series) {
   const nums = (Array.isArray(series) ? series : []).map((point) => Number(point?.value)).filter(Number.isFinite);
   if (nums.length < 2) return "";
   const min = Math.min(...nums);
@@ -327,14 +322,13 @@ export function renderValueSparkline(series) {
     const y = (height - 2) - ((value - min) / span) * (height - 4);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
-  return `<svg class="value-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><polyline points="${points}" /></svg>`;
+  return points;
 }
 
 // showWindow puts the window on screen ("↑6.77 since Oct 28", "No change since
 // Nov 19"); a bare "→0" does not say over what time, so a reader cannot tell
 // flat-for-a-month from two days of history.
-export function renderValueTrend(trend, { spark = false, showWindow = false, now = new Date() } = {}) {
-  if (!trend) return "";
+export function valueTrendLabel(trend, showWindow = false, now = new Date()) {
   const arrow = trend.direction === "up" ? "↑" : trend.direction === "down" ? "↓" : "→";
   const word = trend.direction === "up" ? "up" : trend.direction === "down" ? "down" : "flat";
   const amount = formatNumber(Math.abs(trend.delta));
@@ -343,11 +337,7 @@ export function renderValueTrend(trend, { spark = false, showWindow = false, now
   const visual = showWindow
     ? (trend.direction === "flat" ? `No change ${windowText}` : `${arrow}${amount} ${windowText}`)
     : `${arrow}${amount}`;
-  return `<span class="value-trend ${trend.direction}" title="Change ${escapeHtml(windowText)}">${spark ? renderValueSparkline(trend.series) : ""}<span aria-hidden="true">${escapeHtml(visual)}</span><span class="sr-only">${escapeHtml(`${word} ${amount} ${windowText}`)}</span></span>`;
-}
-
-export function renderTrendSoon() {
-  return `<span class="value-trend soon">No trend yet</span>`;
+  return { title: `Change ${windowText}`, visual, spoken: `${word} ${amount} ${windowText}` };
 }
 
 function parseStamp(value) {
@@ -406,11 +396,3 @@ export function valuesUpdatedStatus(stamp, now = new Date()) {
     iso: date.toISOString(),
   };
 }
-
-export function renderValuesFreshness(status, { align = "" } = {}) {
-  if (!status?.label) return "";
-  const title = status.absolute ? ` title="${escapeHtml(status.absolute)}"` : "";
-  const end = align === "end" ? " is-end" : "";
-  return `<p class="values-updated${end}" data-values-updated${title}>${escapeHtml(status.label)}</p>`;
-}
-
