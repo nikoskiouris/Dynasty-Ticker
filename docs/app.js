@@ -669,8 +669,8 @@ document.addEventListener("click", event => {
   const link = event.target.closest(".site-masthead a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
   if (!link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const href = link.getAttribute("href");
-  // Trade Tape owns its document and URL filters, outside the desk router.
-  if (!href?.startsWith("/") || link.dataset.tool === "tape") return;
+  // Standalone documents are outside the desk router.
+  if (!href?.startsWith("/") || link.dataset.tool === "tape" || href === "/methodology") return;
   event.preventDefault();
   const before = routePlaceNow();
   navigateTool(href);
@@ -8258,7 +8258,9 @@ function syncDocumentMeta() {
   const place = routePlaceNow();
   // /player/<id> for an id we have no price for: say so, not "Trade Calculator".
   const missingPlayer = Boolean(activePlayerRouteId()) && !place.playerName && cachedRankRows().length > 0;
-  applyNoIndex(document, missingPlayer);
+  const pickPage = activePlayerRouteId().startsWith("pick:");
+  const leaguePage = /^\/(?:connect|leagues|l)(?:\/|$)/.test(window.location.pathname);
+  applyNoIndex(document, missingPlayer || pickPage || leaguePage);
   if (missingPlayer) {
     applyDocumentMeta(document, {
       title: "Player not found · Dynasty Ticker",

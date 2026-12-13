@@ -8,6 +8,7 @@ import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
+import { MarketNote } from "./MarketNote";
 import styles from "./Rankings.module.css";
 import "../../rankings-watchlist.css";
 import type { RankView, RankRow, RankingActions } from "./types";
@@ -328,6 +329,7 @@ function PlayerOwnership() {
 }
 
 function RankingsScreen({ view, actions }: ScreenProps) {
+  const showAnalysis = !view.card && !view.missing && view.position === "ALL" && !view.query.trim();
   if (view.failed)
     return (
       <div className="ranks" data-ranks-root="">
@@ -354,6 +356,19 @@ function RankingsScreen({ view, actions }: ScreenProps) {
         <>
           <h2 className="sr-only" id="rankings-heading">Player rankings</h2>
           <RankToolbar view={view} actions={actions} />
+          {showAnalysis && (
+            <button
+              type="button"
+              className={styles.analysisLink}
+              onClick={() => {
+                const note = document.getElementById("market-note");
+                note?.focus({ preventScroll: true });
+                note?.scrollIntoView();
+              }}
+            >
+              What moved and why ↓
+            </button>
+          )}
           <details className="rank-options">
             <summary>How values work</summary>
             <p className="ranks-note muted">{view.note}</p>
@@ -361,6 +376,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
               Arrows show the change between available player prices in the last {TREND_WINDOW_DAYS} days.
             </p>}
             <ValuesFreshness status={view.updated} />
+            <a href="/methodology">Read our valuation methodology</a>
           </details>
         </>
       )}
@@ -380,6 +396,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
         )}
       </div>
       {view.card && !view.leagueOpen && <PlayerOwnership />}
+      {showAnalysis && <MarketNote />}
     </div>
   );
 }

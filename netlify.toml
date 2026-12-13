@@ -18,7 +18,7 @@
   node_bundler = "esbuild"
   # Shared-trade cards read the deploy's own prices, fonts, and the resvg wasm.
   included_files = [
-    "dist/index.html",
+    "dist/shell.html",
     "docs/data/player_values.json",
     "docs/data/nfl_players_slim.json",
     "docs/data/trade-receipts.json",
@@ -98,7 +98,14 @@
   status = 200
   force = true
 
-# Shared trades. /t/:code returns index.html with that trade's og: and
+# A daily price refresh can change the set of public profiles between releases.
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/sitemap"
+  status = 200
+  force = true
+
+# Shared trades. /t/:code returns shell.html with that trade's og: and
 # twitter: tags so bots read them without JS. /og/t/:file is the card image.
 [[redirects]]
   from = "/t/:code"
@@ -134,7 +141,7 @@
     Cache-Control = "public, max-age=0, must-revalidate"
 
 # /player/<id>[/<slug>] go to the player-page function, which returns
-# index.html with that player's title, canonical and og: tags (link previews).
+# shell.html with that player's title, canonical and og: tags (link previews).
 # Documented rewrites only: a fixed path or one :placeholder per segment.
 # Not forced, so a real file still wins. /* is the only splat, and it is
 # the 404 catch-all, so /api, functions, and static files stay put.
@@ -152,62 +159,62 @@
 
 [[redirects]]
   from = "/l/:id"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
   from = "/l/:id/:view"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
   from = "/players"
-  to = "/index.html"
+  to = "/players.html"
   status = 200
 
 [[redirects]]
   from = "/trade"
-  to = "/index.html"
+  to = "/trade.html"
   status = 200
 
 [[redirects]]
   from = "/tape"
-  to = "/index.html"
+  to = "/tape.html"
   status = 200
 
 [[redirects]]
   from = "/connect"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
   from = "/players/"
-  to = "/index.html"
+  to = "/players.html"
   status = 200
 
 [[redirects]]
   from = "/trade/"
-  to = "/index.html"
+  to = "/trade.html"
   status = 200
 
 [[redirects]]
   from = "/tape/"
-  to = "/index.html"
+  to = "/tape.html"
   status = 200
 
 [[redirects]]
   from = "/connect/"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
   from = "/l/:id/"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
   from = "/l/:id/:view/"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
@@ -222,23 +229,23 @@
 
 [[redirects]]
   from = "/l"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
   from = "/l/"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 
 [[redirects]]
   from = "/leagues"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]
   from = "/leagues/"
-  to = "/index.html"
+  to = "/leagues.html"
   status = 200
 
 [[redirects]]

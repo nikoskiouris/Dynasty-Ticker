@@ -48,4 +48,7 @@ for (const type of ["submit", "keydown", "click"]) document.addEventListener(typ
 watchUsernameFields(document);
 const host = document.getElementById("app-shell");
 if (!host) throw new Error("Missing Dynasty Ticker shell");
+// Only this slot differs by request. The interactive screens render the same
+// analysis alongside live prices once their tools open.
+host.querySelector("#public-preview")?.replaceChildren();
 hydrateRoot(host, <AppShell start={start} />);
