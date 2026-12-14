@@ -52,3 +52,73 @@
   font-weight: 600;
 }
 #league-page .league-offer-actions a:hover { background: var(--accent-hover); }
+
+#league-page .team-move-card {
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: var(--r-lg);
+  padding: var(--card-pad);
+}
+#league-page .team-move-card p { margin: 0; }
+#league-page .team-move-card .eyebrow {
+  margin-bottom: var(--sp-2);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+#league-page .league-offer-mode { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+#league-page .league-offer-mode button {
+  min-height: var(--tap-min);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+}
+#league-page .league-offer-mode button[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#league-page .team-jumps {
+  display: flex;
+  gap: var(--sp-1);
+  max-width: 100%;
+  overflow-x: auto;
+  background: var(--bg);
+  padding: var(--sp-1) 0;
+}
+#league-page .team-jumps a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+#league-page .team-jumps:not(:has(~ #team-move .team-move-card)) a[href="#team-move"],
+#league-page .team-jumps:has(~ #team-start-sit.hidden) a[href="#team-start-sit"],
+#league-page .team-jumps:has(~ #roster-sheet-section.hidden),
+#league-page .team-jumps:not(:has(~ #roster-sheet-section #team-value)) a[href="#team-value"],
+#league-page .team-jumps:has(~ #team-superlatives-section.hidden) a[href="#team-superlatives-heading"],
+#team-move:empty { display: none; }
+#league-page summary.position-meter { min-height: var(--tap-min); color: var(--text); }
+#league-page details[open] > .position-meter .position-meter-top span span { display: inline-block; transform: rotate(180deg); }
+#league-page #team-value { margin-top: var(--section-gap); }
+#league-page .sheet-column .sheet-row { min-height: 56px; }
+#league-page :is([data-room-panel="team"] [tabindex="-1"], #league-offers-heading) {
+  scroll-margin-top: calc(var(--header-h) + var(--league-subnav-h) + var(--sp-2));
+}
+@media (width < 620px) {
+  #league-page .team-jumps {
+    position: sticky;
+    z-index: var(--z-sticky);
+    top: calc(var(--league-subnav-h) + env(safe-area-inset-top));
+  }
+}

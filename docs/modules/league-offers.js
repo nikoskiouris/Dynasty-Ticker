@@ -15,7 +15,8 @@ export function offerAssets(roster, { values, players, allowPicks, leagueSeason 
     if (!pick && (!POSITIONS.has(position) || isInactivePlayerAsset(asset))) return [];
     const value = values?.[priceId];
     if (!(value > 0)) return [];
-    return [{ id: asset.assetId, priceId, name: asset.name, value, position: pick ? "" : position }];
+    const age = Number(players?.[asset.assetId]?.age ?? asset.raw?.age);
+    return [{ id: asset.assetId, priceId, name: asset.name, value, age, position: pick ? "" : position }];
   }).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
 }
 
@@ -33,25 +34,29 @@ const MAX_OFFERS = 4;
 // Pick the closest prices first. Prefer a starter upgrade over picks on ties.
 const fairestFirst = (a, b) => a.more - b.more || Number(b.upgrade) - Number(a.upgrade) || b.need.rank - a.need.rank;
 
-function partnerOffers({ target, mine, theirs, partner, profile, context }) {
+// Same search in either direction. Check starter fit from the buyer's
+// perspective, but always calculate the totals and bonus in user order.
+function partnerOffers({ target, seller, buyer, buying, partner, profile, context }) {
   const need = profile.positionSummaries.find(row => row.position === target.position);
-  if (!need || (need.covered && need.rank <= context.totalTeams / 2)) return [];
+  if (!need || (!buying && need.covered && need.rank <= context.totalTeams / 2)) return [];
   const demand = position => context.positionPools.get(position)?.demand || 0;
-  const partnerGain = starterChange(theirs, target.position, demand(target.position), [target], []);
-  if (partnerGain <= 0) return [];
-  const candidates = theirs.filter(asset => asset.position !== target.position &&
+  const gain = starterChange(buyer, target.position, demand(target.position), [target], []);
+  if (gain <= 0) return [];
+  const candidates = buyer.filter(asset => asset.position !== target.position &&
     asset.value >= target.value * 0.1 && asset.value <= target.value * (1 + TIER_BANDS.edge / 100) &&
-    (!asset.position || starterChange(mine, asset.position, demand(asset.position), [asset], []) > 0));
+    (!asset.position || starterChange(seller, asset.position, demand(asset.position), [asset], []) > 0));
   const best = [];
   function consider(items) {
-    const { give, get, verdict, adjustment } = draftVerdictModel([target.value], items.map(a => a.value));
+    const send = buying ? items : [target];
+    const receive = buying ? [target] : items;
+    const { give, get, verdict, adjustment } = draftVerdictModel(send.map(a => a.value), receive.map(a => a.value));
     if (verdict.more == null || verdict.more > TIER_BANDS.edge) return;
     const positions = items.map(a => a.position).filter(Boolean);
-    const partnerLoss = -positions.reduce((sum, pos) => sum + starterChange(theirs, pos, demand(pos), [], items), 0);
-    if (partnerLoss > partnerGain) return;
+    const loss = -positions.reduce((sum, pos) => sum + starterChange(buyer, pos, demand(pos), [], items), 0);
+    if (loss > gain) return;
     best.push({
       partner: partner.manager.teamName || partner.manager.displayName,
-      send: [target], receive: items, give, get, adjustment, more: verdict.more,
+      send, receive, give, get, adjustment, more: verdict.more, buying,
       youGetMore: verdict.right > verdict.left, need, upgrade: positions.length > 0,
     });
     best.sort(fairestFirst);
@@ -67,16 +72,47 @@ function partnerOffers({ target, mine, theirs, partner, profile, context }) {
   return best;
 }
 
-export function findLeagueOffers({ roster, target, rosters, board, prices }) {
+// A spare player is above zero value, but outside the number of starters
+// counted by the position rank. Never suggest shopping a team's only starter.
+function depth(assets, position, context) {
+  const demand = context.positionPools.get(position)?.demand;
+  return demand ? assets.filter(asset => asset.position === position).slice(demand) : [];
+}
+
+export function findLeagueOffers({ roster, target, position, rosters, board, prices }) {
   const mine = offerAssets(roster, prices);
   const found = [];
+  const buying = Boolean(position);
+  const { context, profiles } = board;
   for (const partner of rosters) {
     if (partner.rosterId === roster.rosterId || partner.manager.userId === "unknown") continue;
-    const profile = board.profiles.find(entry => entry.rosterId === partner.rosterId);
+    const profile = profiles.find(entry => entry.rosterId === (buying ? roster : partner).rosterId);
     if (!profile) continue;
-    found.push(...partnerOffers({
-      target, mine, theirs: offerAssets(partner, prices), partner, profile, context: board.context,
-    }));
+    const theirs = offerAssets(partner, prices);
+    const seller = buying ? theirs : mine;
+    const buyer = buying ? mine : theirs;
+    const targets = buying ? depth(theirs, position, context) : [target];
+    for (const player of targets) {
+      found.push(...partnerOffers({ target: player, seller, buyer, buying, partner, profile, context }));
+    }
   }
   return found.sort(fairestFirst).slice(0, MAX_OFFERS);
+}
+
+export function nextRosterMove({ roster, players, board, starters }) {
+  const profile = board.profiles.find(entry => entry.rosterId === roster.rosterId);
+  if (!profile?.positionSummaries.length || board.context.totalTeams < 2) return null;
+  const ranks = [...profile.positionSummaries].sort((a, b) => a.rank - b.rank);
+  const weakest = ranks.at(-1);
+  if (weakest.rank >= 8) {
+    const strength = ranks.find(row => row.rank <= 3 && depth(players, row.position, board.context).length);
+    const shop = strength && depth(players, strength.position, board.context)[0];
+    return { weakest, strength, shop };
+  }
+  // Don't imply a complete lineup if there aren't enough starters to value,
+  // or call someone the oldest when another starter's age is unavailable.
+  if (ranks.some(row => !row.value)) return null;
+  const lineup = starters.filter(id => id && id !== "0").map(id => players.find(p => p.id === `player:${id}`));
+  const shop = lineup.every(p => p?.age > 0) ? lineup.sort((a, b) => b.age - a.age)[0] : null;
+  return { shop };
 }

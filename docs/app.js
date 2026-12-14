@@ -15,7 +15,7 @@ import { syncSiteNavigation } from "./react/shell/navigation.ts";
 import { mountMarketTicker } from "./react/MarketTicker.tsx";
 import { renderLeagueRecent } from "./react/shell/RecentLeague.tsx";
 import { recentChampion, leagueHubSummary } from "./modules/league-hub.js";
-import { findLeagueOffers, offerAssets } from "./modules/league-offers.js";
+import { findLeagueOffers, nextRosterMove, offerAssets } from "./modules/league-offers.js";
 import { leagueArchive, readDeskSnapshot, saveDeskSnapshot } from "./modules/league-archive.js";
 import { buildTradeAdvice } from "./modules/trade-advice.js";
 import { closeTradeAdvice, onTradeAdviceBack, openTradeAdvice, tradeAdviceOpen } from "./react/trade/Advice";
@@ -528,13 +528,15 @@ el.meSelect?.addEventListener("change", () => {
 });
 let offerPlayerId = "";
 let offerRosterKey = "";
+let offerPosition = "";
 let offerCache = null;
 
-function leagueOfferPanel() {
+function leagueOfferPanel(moveOnly = false) {
   const mine = findNormalizedRoster(connectedRosterId());
   const key = `${state.leagueId}/${mine?.rosterId || ""}`;
   if (key !== offerRosterKey) {
     offerPlayerId = "";
+    offerPosition = "";
     offerRosterKey = key;
   }
   const prices = {
@@ -545,30 +547,47 @@ function leagueOfferPanel() {
   };
   const players = offerAssets(mine, prices).filter(asset => asset.position);
   const selected = players.find(asset => asset.id === offerPlayerId);
+  const priced = pricesReady();
+  const graded = rosterGradeReady(mine);
+  const status = !mine ? "Tell us which team is yours to see offers."
+    : rosterHasNoPlayers(mine) ? emptyRosterLine()
+    : !priced && valuesLoadFailed ? "Player prices unavailable."
+    : !graded && state.playerMetadataFailed ? "Player details unavailable."
+    : graded && priced && !players.length ? "No priced players on this roster." : "";
+  const ranking = !status && (!graded || !priced);
+  const board = !status && !ranking ? getLeaguePowerBoard() : null;
+  const starters = state.rosters?.find(row => String(row.roster_id) === String(mine?.rosterId))?.starters || [];
+  const move = board && nextRosterMove({ roster: mine, players, board, starters: starters.map(String) });
   let offers = [];
-  if (selected) {
+  if (board && !moveOnly && (selected || offerPosition)) {
     // Profiles are replaced on roster, player metadata or valuationCacheVersion changes.
-    const board = getLeaguePowerBoard();
-    const cacheKey = `${key}/${selected.id}/${prices.allowPicks}`;
+    const cacheKey = `${key}/${offerPosition || selected.id}/${prices.allowPicks}`;
     if (offerCache?.key !== cacheKey || offerCache.profiles !== board.profiles) {
-      const matches = findLeagueOffers({ roster: mine, target: selected, rosters: state.normalizedRosters, board, prices });
+      const matches = findLeagueOffers({
+        roster: mine, target: selected, position: offerPosition, rosters: state.normalizedRosters, board, prices,
+      });
       offerCache = { key: cacheKey, profiles: board.profiles, matches };
     }
     offers = offerCache.matches;
   }
-  const status = !mine ? "Tell us which team is yours to see offers."
-    : !pricesReady() ? (valuesLoadFailed ? "Player prices unavailable." : "Loading player prices…")
-    : !players.length ? "No priced players on this roster." : "";
   return createElement(LeagueOffers, {
+    moveOnly, move, ranking, position: offerPosition,
     players, selected, offers, totalTeams: state.normalizedRosters.length, status,
     chooseTeam: mine ? undefined : () => {
       const switcher = document.getElementById("league-switcher");
       if (switcher) switcher.click();
       else document.getElementById("hub-team-select")?.focus();
     },
-    onSelect(id) {
+    onSelect(id, position, reveal) {
       offerPlayerId = id;
-      renderActivePage();
+      offerPosition = position;
+      if (moveOnly) openRoom("league", "hub");
+      else renderActivePage();
+      if (reveal) requestAnimationFrame(() => {
+        const heading = document.getElementById("league-offers-heading");
+        heading?.scrollIntoView({ behavior: smoothScroll(), block: "start" });
+        heading?.focus({ preventScroll: true });
+      });
     },
   });
 }
@@ -4398,6 +4417,9 @@ function renderTeamExtras() {
   // Same rule as the roster card: a team the user chose (or is), never the
   // team select's default. Unpicked, the page asks instead of showing Team 1.
   const roster = myTeamPageRoster();
+  const move = document.getElementById("team-move");
+  const mine = roster && String(roster.rosterId) === String(connectedRosterId());
+  if (move) renderInto(move, mine ? leagueOfferPanel(true) : null);
   if (!roster) {
     if (header) renderInto(header, state.leagueId ? createElement(LeagueBack, { leagueId: state.leagueId }) : null);
     section?.classList.add("hidden");
@@ -4440,7 +4462,7 @@ function renderTeamExtras() {
     ownerLabel: String(roster.rosterId) === String(connectedRosterId() ?? "") ? "" : (manager.teamName || manager.displayName || "this team"),
   });
   section.classList.toggle("hidden", cards.length === 0);
-  renderInto(host, createElement(TeamHighlights, { cards }));
+  renderInto(host, createElement(TeamHighlights, { cards, key: roster.rosterId }));
 }
 
 function teamsRosterVisible() {
@@ -4521,9 +4543,7 @@ function renderRosterSheet() {
       );
     });
   const showPicks = leagueUsesFuturePicks(state.league) || picks.length > 0;
-  if (el.rosterSheetHeading) {
-    el.rosterSheetHeading.textContent = roster.manager.displayName;
-  }
+  if (el.rosterSheetHeading) el.rosterSheetHeading.textContent = "Lineup";
   const summary = summarizeRosterAssets(roster, values);
   // Whole roster by position (ticket 037). The slot is where Sleeper has him
   // now (Start, Bench, IR, Taxi), not a lineup we chose by value.

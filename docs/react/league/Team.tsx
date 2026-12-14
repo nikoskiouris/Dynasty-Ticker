@@ -1,5 +1,5 @@
 import { LeagueSelect } from "./LeagueSelect";
-import { Fragment, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { LeagueBack, TeamPicker, type TeamChoice } from "./LeaguePicker";
 import { ManagerAvatar, type Manager } from "./ManagerAvatar";
 import { PlayerFace } from "../PlayerFace";
@@ -14,7 +14,7 @@ export function PowerDashboard({
   teams?: TeamChoice[];
   status?: string;
   loading?: boolean;
-  positions?: { position: string; percentile: number; rankLabel: string }[];
+  positions?: { position: string; percentile: number; rankLabel: string; label: string }[];
 }) {
   if (teams?.length) return <TeamPicker teams={teams} controlId="team-page-select" />;
   if (status)
@@ -36,15 +36,18 @@ export function PowerDashboard({
     <section className="power-lane">
       <div className="position-meter-list">
         {positions?.map((p) => (
-          <div className="position-meter" key={p.position}>
-            <div className="position-meter-top">
-              <strong>{p.position}</strong>
-              <span>{p.rankLabel}</span>
-            </div>
-            <div className="meter-track" aria-hidden="true">
-              <span style={{ width: `${Math.max(0, Math.min(100, Math.round(p.percentile * 100) || 0))}%` }} />
-            </div>
-          </div>
+          <details key={p.position}>
+            <summary className="position-meter">
+              <span className="position-meter-top">
+                <strong>{p.position}</strong>
+                <span>{p.rankLabel} <span aria-hidden="true">⌄</span></span>
+              </span>
+              <span className="meter-track" aria-hidden="true">
+                <span style={{ width: `${Math.max(0, Math.min(100, Math.round(p.percentile * 100) || 0))}%` }} />
+              </span>
+            </summary>
+            <p className="muted">{p.label}</p>
+          </details>
         ))}
       </div>
     </section>
@@ -116,20 +119,31 @@ function PlayerLink({ id, name }: { id: string; name: string }) {
   );
 }
 export function TeamHighlights({ cards }: { cards: { playerId: string; name: string; title: string; why: string }[] }) {
-  return cards.map((card) => (
-    <article className="team-superlative" key={card.title}>
-      <span className="face-link" data-action="open-player" data-asset-id={`player:${card.playerId}`}>
-        <PlayerFace playerId={card.playerId} name={card.name} size="md" />
-      </span>
-      <div>
-        <p className="eyebrow">{card.title}</p>
-        <h3>
-          <PlayerLink id={`player:${card.playerId}`} name={card.name} />
-        </h3>
-        <p className="muted small">{card.why}</p>
-      </div>
-    </article>
-  ));
+  const [all, setAll] = useState(false);
+  const visible = all ? cards : cards.slice(0, 4);
+  return (
+    <>
+      {visible.map((card) => (
+        <article className="team-superlative" key={card.title}>
+          <span className="face-link" data-action="open-player" data-asset-id={`player:${card.playerId}`}>
+            <PlayerFace playerId={card.playerId} name={card.name} size="md" />
+          </span>
+          <div>
+            <p className="eyebrow">{card.title}</p>
+            <h3>
+              <PlayerLink id={`player:${card.playerId}`} name={card.name} />
+            </h3>
+            <p className="muted small">{card.why}</p>
+          </div>
+        </article>
+      ))}
+      {cards.length > 4 && (
+        <button type="button" className="ghost-btn" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${cards.length}`}
+        </button>
+      )}
+    </>
+  );
 }
 
 interface Pick {
@@ -309,8 +323,26 @@ export function RosterSheet({
   groups: { position: string; players: Player[] }[];
   picks: Pick[] | null;
 }) {
+  const players = groups.flatMap(group => group.players);
+  const starters = players.filter(player => player.slot === "Start");
+  const bench = players.filter(player => player.slot !== "Start");
+  const reserves = bench.some(player => player.slot !== "Bench");
   return (
     <>
+      <p className="muted small">Badges show the lineup set in Sleeper.</p>
+      <div className="sheet-grid">
+        <section className="sheet-column">
+          <h3 className="sheet-heading">Starters · {starters.length}</h3>
+          {starters.map(player => <RosterRow key={player.id} player={player} />)}
+          {!starters.length && <p className="muted">No starters set in Sleeper.</p>}
+        </section>
+        <section className="sheet-column">
+          <h3 className="sheet-heading">{reserves ? "Bench and reserves" : "Bench"} · {bench.length}</h3>
+          {bench.map(player => <RosterRow key={player.id} player={player} />)}
+          {picks && <PickRows picks={picks} />}
+        </section>
+      </div>
+      <h3 id="team-value" tabIndex={-1}>Roster value</h3>
       <div className="sheet-summary">
         {stats.map((s) => (
           <section className="power-stat" key={s.label}>
@@ -322,26 +354,6 @@ export function RosterSheet({
       </div>
       <ValuesFreshness status={freshness} />
       {caveat && <p className="muted small calc-market-caveat">{caveat}</p>}
-      <p className="muted small">Badges show the lineup set in Sleeper.</p>
-      <div className="sheet-grid">
-        <section className="sheet-column">
-          {groups.length ? (
-            groups.map((g) => (
-              <Fragment key={g.position}>
-                <h3 className="sheet-heading">
-                  {g.position} · {g.players.length}
-                </h3>
-                {g.players.map((p) => (
-                  <RosterRow key={p.id} player={p} />
-                ))}
-              </Fragment>
-            ))
-          ) : (
-            <p className="muted small">No players on this roster.</p>
-          )}
-          {picks && <PickRows picks={picks} />}
-        </section>
-      </div>
     </>
   );
 }

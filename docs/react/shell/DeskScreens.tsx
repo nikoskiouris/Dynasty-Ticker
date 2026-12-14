@@ -116,17 +116,15 @@ function LeagueRooms() {
           My Team
         </h1>
         <div id="team-header" className="team-header"></div>
-        <section
-          id="team-start-sit"
-          className="workspace-panel hidden"
-          aria-labelledby="team-start-sit-heading"
-        >
-          <div className="panel-heading">
-            <h2 id="team-start-sit-heading">Start/Sit</h2>
-          </div>
-          <div id="team-start-sit-content"></div>
-        </section>
-        <div id="start-dashboard" className="dashboard start-dashboard hidden"></div>
+        <nav className="team-jumps" aria-label="Team sections">
+          <a href="#team-move">Next move</a>
+          <a href="#power-heading">Ranks</a>
+          <a href="#team-start-sit">Start/Sit</a>
+          <a href="#roster-sheet-heading">Lineup</a>
+          <a href="#team-value">Value</a>
+          <a href="#team-superlatives-heading">Superlatives</a>
+        </nav>
+        <div id="team-move" tabIndex={-1}></div>
         <section className="workspace-panel" id="power-section">
           <div className="panel-heading">
             <h2 id="power-heading" tabIndex={-1}>
@@ -149,20 +147,31 @@ function LeagueRooms() {
           </div>
         </section>
         <section
+          id="team-start-sit" tabIndex={-1}
+          className="workspace-panel hidden"
+          aria-labelledby="team-start-sit-heading"
+        >
+          <div className="panel-heading">
+            <h2 id="team-start-sit-heading">Start/Sit</h2>
+          </div>
+          <div id="team-start-sit-content"></div>
+        </section>
+        <div id="start-dashboard" className="dashboard start-dashboard hidden"></div>
+        <section className="workspace-panel hidden" id="roster-sheet-section">
+          <div className="panel-heading">
+            <h2 id="roster-sheet-heading" tabIndex={-1}>Roster</h2>
+          </div>
+          <div id="roster-sheet" className="roster-sheet"></div>
+        </section>
+        <section
           className="workspace-panel hidden"
           id="team-superlatives-section"
           aria-labelledby="team-superlatives-heading"
         >
           <div className="panel-heading">
-            <h2 id="team-superlatives-heading">Superlatives</h2>
+            <h2 id="team-superlatives-heading" tabIndex={-1}>Superlatives</h2>
           </div>
           <div id="team-superlatives" className="team-superlatives"></div>
-        </section>
-        <section className="workspace-panel hidden" id="roster-sheet-section">
-          <div className="panel-heading">
-            <h2 id="roster-sheet-heading">Roster</h2>
-          </div>
-          <div id="roster-sheet" className="roster-sheet"></div>
         </section>
         <div id="standings-dashboard" className="dashboard"></div>
       </div>

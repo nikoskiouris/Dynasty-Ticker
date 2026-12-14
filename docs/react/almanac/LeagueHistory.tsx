@@ -61,6 +61,7 @@ function LeagueHistory(props: Props) {
   const games = !unavailable.has("nflState") && !unavailable.has("matchups");
   const moves = !unavailable.has("nflState") && !unavailable.has("transactions");
   const priced = Object.keys(props.values).length > 0;
+  const peakData = Boolean(props.peaks?.since && Object.keys(props.peaks.peaks || {}).length);
   const drafts = priced && !unavailable.has("draft") && !unavailable.has("drafts");
   const shelves: Shelf[] = [
     [
@@ -89,7 +90,7 @@ function LeagueHistory(props: Props) {
     [
       "Roster moves",
       [
-        ["traded", "Most traded players", moves && priced && props.peaks && <MostTraded {...props} />],
+        ["traded", "Most traded players", moves && priced && peakData && <MostTraded {...props} />],
         ["traders", "Trade awards", moves && drafts && <TradeAwards {...props} />],
         ["draft", "Draft awards", drafts && <DraftAwards {...props} />],
         ["operations", "Lineup and waiver awards", games && moves && priced && <OperationsAwards {...props} />],
@@ -138,6 +139,9 @@ function LeagueHistory(props: Props) {
         <div className="almanac-library-header">
           <h2 id="almanac-library-title">Inside the archive</h2>
           {!priced && <p role="status">Price-based chapters need player values.</p>}
+          {moves && priced && !peakData && (
+            <p role="status">{props.peaks ? "Historical values are unavailable for the most traded players. Reload to try again." : "Reading historical values…"}</p>
+          )}
         </div>
         {chapters.map(([group, rows]) => (
           <section className="almanac-shelf" key={group}>
