@@ -11,7 +11,7 @@ export function subscribeToNavigation(listener: () => void) {
   };
 }
 
-export function syncSiteNavigation({ tool }: { tool: Tool }) {
+export function syncSiteNavigation({ tool }: { tool: Tool | null }) {
   if (currentTool === tool) return;
   currentTool = tool;
   listeners.forEach((listener) => listener());

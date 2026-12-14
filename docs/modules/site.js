@@ -12,9 +12,9 @@ export const CONTACT_URL = `${REPO_URL}/issues`;
 export const OG_IMAGE_URL = `${SITE_URL}og-image.jpg`;
 export const STORAGE_NOTICE_KEY = "dynasty_ticker_storage_notice";
 
-export const DEFAULT_TITLE = "Dynasty Ticker — Trade Calculator, Player Rankings & My Leagues";
+export const DEFAULT_TITLE = "Trade Calculator, Player Rankings & My Leagues · Dynasty Ticker";
 export const DEFAULT_DESCRIPTION =
-  "Trade Calculator, Player Rankings and tools for your Sleeper league. Values optimized for 12-team Superflex PPR dynasty.";
+  "Trade Calculator, Player Rankings and tools for your Sleeper league. Values optimized for 12-team Superflex dynasty with 1 point per catch.";
 
 export const PAGE_META = {
   leagues: {
@@ -27,7 +27,7 @@ export const PAGE_META = {
   },
   trades: {
     title: PAGE_LABELS.trades,
-    description: "Is this trade fair? Build both sides and get one verdict on 12-team Superflex PPR dynasty values.",
+    description: "Is this trade fair? Build both sides and get one verdict for 12-team Superflex dynasty with 1 point per catch.",
   },
 };
 
@@ -63,9 +63,9 @@ function pageMetaFor({ page = "", room = "", league = null } = {}) {
 export function buildDocumentTitle({ page = "", leagueName = "", loaded = false, room = "", league = null } = {}) {
   const pageLabel = pageMetaFor({ page, room, league })?.title || "";
   const name = String(leagueName || "").trim();
-  if (loaded && name && pageLabel) return `${pageLabel} · ${name} — ${SITE_NAME}`;
-  if (loaded && name) return `${name} — ${SITE_NAME}`;
-  if (loaded && pageLabel) return `${pageLabel} — ${SITE_NAME}`;
+  if (loaded && name && pageLabel) return `${pageLabel} · ${name} · ${SITE_NAME}`;
+  if (loaded && name) return `${name} · ${SITE_NAME}`;
+  if (loaded && pageLabel) return `${pageLabel} · ${SITE_NAME}`;
   return DEFAULT_TITLE;
 }
 
@@ -138,7 +138,7 @@ export function applyDocumentMeta(doc, { title, description } = {}) {
 // Query strings and trailing slashes do not identify separate pages.
 export function applyCanonical(doc, pathname = "/") {
   if (!doc?.head) return;
-  const path = String(pathname || "/").split(/[?#]/)[0].replace(/\/+$/, "") || "/players";
+  const path = String(pathname || "/").split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   const href = `${SITE_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
   let link = doc.head.querySelector('link[rel="canonical"]');
   if (!link) {

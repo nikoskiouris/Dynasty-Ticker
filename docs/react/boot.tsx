@@ -1,3 +1,4 @@
+import "./shell/landing.css";
 import { hydrateRoot } from "react-dom/client";
 import { AppShell, type Provider } from "./shell/AppShell";
 import { syncSiteNavigation } from "./shell/navigation";

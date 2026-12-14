@@ -1,0 +1,139 @@
+.dt-home,
+.dt-intro,
+.dt-intro form,
+.dt-features {
+  display: grid;
+  min-width: 0;
+  gap: var(--section-gap);
+}
+.dt-home { color: var(--text); font: 400 var(--fs-body)/var(--lh-body) var(--font-ui); }
+.dt-home :is(h1, h2, p) { margin: 0; }
+.dt-home a { text-decoration: none; }
+.dt-home .dt-return {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  border-radius: var(--r-md);
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: var(--fw-semi);
+  overflow-wrap: anywhere;
+}
+.dt-eyebrow {
+  color: var(--accent);
+  font: 700 var(--fs-xs)/1.3 var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: var(--ls-label);
+}
+.dt-intro { align-items: center; padding-block: var(--sp-3); }
+.dt-intro h1 {
+  margin-block: var(--sp-3);
+  max-width: 22ch;
+  font: 700 var(--fs-display)/var(--lh-display) var(--font-ui);
+  text-wrap: balance;
+  letter-spacing: -.035em;
+}
+.dt-intro h1 + p { max-width: 46ch; color: var(--muted); }
+.dt-doors, .dt-tries { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.dt-doors { margin-top: var(--sp-5); }
+.dt-home .dt-doors a,
+.dt-intro button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--panel);
+  padding: var(--sp-2) var(--sp-4);
+  font-weight: var(--fw-semi);
+}
+.dt-home .dt-doors a:hover, .dt-intro button[type="submit"]:hover { background: var(--accent-hover); }
+.dt-home .dt-doors a + a { background: var(--panel); color: var(--text); border-color: var(--line-strong); }
+.dt-intro form, .dt-home .dt-features a {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--card-pad);
+  box-shadow: var(--sh-1);
+  color: var(--text);
+  min-width: 0;
+}
+.dt-intro form { gap: var(--sp-3); }
+.dt-intro label, .dt-home h2 {
+  font: 700 var(--fs-h2)/var(--lh-tight) var(--font-ui);
+  color: var(--text);
+  letter-spacing: -.02em;
+  text-transform: none;
+}
+.dt-intro input { min-width: 0; }
+.dt-tries button {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  background: var(--panel);
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-sm);
+  min-height: var(--btn-h);
+  text-align: left;
+}
+.dt-features { gap: var(--sp-3); }
+.dt-features h2 { font-size: var(--fs-h3); }
+.dt-features span { color: var(--accent); }
+.dt-features p { margin-top: var(--sp-2); color: var(--muted); font-size: var(--fs-row); }
+.dt-home .dt-features a:hover, .dt-home .dt-doors a + a:hover, .dt-tries button:hover { background: var(--accent-soft); }
+.dt-top > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.dt-top > div:first-child a {
+  display: inline-flex;
+  min-height: var(--tap-min);
+  align-items: center;
+  color: var(--accent);
+  font-weight: var(--fw-semi);
+  white-space: nowrap;
+}
+.dt-top a:hover, .dt-preview a:hover, .dt-return:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dt-preview {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font: 500 var(--fs-row)/1.3 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--sp-3);
+}
+.dt-preview caption { caption-side: bottom; text-align: left; margin-top: var(--sp-2); }
+.dt-preview :is(th, td) { padding: 0 var(--sp-2); text-align: right; border-bottom: 1px solid var(--line); }
+.dt-preview :is(th, td):first-child { padding-left: 0; text-align: left; width: 9%; }
+.dt-preview :is(th, td):last-child { padding-right: 0; white-space: nowrap; }
+.dt-preview th:nth-child(2), .dt-preview tbody th { text-align: left; }
+.dt-preview thead th, .dt-preview small, .dt-preview caption { color: var(--muted); font-size: var(--fs-sm); }
+.dt-preview thead th { height: var(--row-h-dense); }
+.dt-preview tbody a {
+  display: flex;
+  min-height: var(--row-h);
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  text-decoration: none;
+  color: var(--text);
+}
+.dt-preview small { font-weight: var(--fw-med); }
+.dt-preview .dt-up { color: var(--accent); }
+.dt-preview .dt-down { color: var(--red); }
+@media (width >= 620px) {
+  .dt-features { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dt-preview tbody a { align-items: center; flex-direction: row; justify-content: start; gap: var(--sp-3); }
+}
+@media (width >= 760px) {
+  .dt-intro { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--sp-8); }
+}
+@media (width < 620px) {
+  .dt-home .dt-doors a { flex: 1 0 auto; padding-inline: var(--sp-2); font-size: var(--fs-row); }
+  .dt-preview :is(th, td) { padding-inline: var(--sp-1); }
+}
+/* The generic link color for static previews must not override buttons. */
+#public-preview .dt-doors a:first-child { color: var(--panel); }
+#public-preview .dt-doors a + a,
+#public-preview .dt-features a,
+#public-preview .dt-preview a { color: var(--text); }

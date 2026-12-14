@@ -1,5 +1,6 @@
 import { createElement, Fragment } from "react";
 import { renderInto, unmountFrom } from "./react/render";
+import { Landing } from "./react/shell/Landing";
 import { TeamHeader, PowerDashboard, TeamHighlights, RosterDirectory, RosterSheet } from "./react/league/Team";
 import { LeagueBack, LeaguePicker, ManagerOptions } from "./react/league/LeaguePicker";
 import { LeagueHub } from "./react/league/LeagueHub";
@@ -692,7 +693,7 @@ document.addEventListener("click", (event) => {
   focusable?.focus?.({ preventScroll: true });
 });
 document.addEventListener("click", event => {
-  const link = event.target.closest(".site-masthead a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
+  const link = event.target.closest(".site-masthead a, #home-page a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
   if (!link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const href = link.getAttribute("href");
   // Standalone documents are outside the desk router.
@@ -700,7 +701,7 @@ document.addEventListener("click", event => {
   event.preventDefault();
   const before = routePlaceNow();
   navigateTool(href);
-  if (link.closest(".site-masthead")) requestAnimationFrame(() => focusClickedRoute(before));
+  if (link.closest(".site-masthead, #home-page")) requestAnimationFrame(() => focusClickedRoute(before));
 });
 if (typeof history.scrollRestoration === "string") history.scrollRestoration = "manual";
 ensureRouteLive(document);
@@ -776,7 +777,8 @@ function navigateTool(href) {
   hideLeagueNotFound();
   const playerId = playerIdFromPathname(url.pathname);
   if (playerId) { openPlayerPage(`player:${playerId}`); return; }
-  if (url.pathname === "/" || url.pathname === "/players") { openPlayerBoard({ history: "push" }); return; }
+  if (url.pathname === "/") { goSiteHome(); return; }
+  if (url.pathname === "/players") { openPlayerBoard({ history: "push" }); return; }
   if (url.pathname === "/trade") {
     applyTradeRoute(resolveLocation(url.pathname, url.search));
     playersBoardOpen = false; state.ranks.selectedId = "";
@@ -890,15 +892,12 @@ function hideAppPages() {
 }
 
 function setActivePage(page, { history = "replace", scroll = "preserve", prepared = false } = {}) {
-  // Old home links and the site root use the same board as /players.
-  const requestedPage = PAGE_IDS.includes(page) ? page : DEFAULT_PAGE;
-  const nextPage = requestedPage === "home" ? "trades" : requestedPage;
-  if (requestedPage === "home") {
-    playersBoardOpen = true;
-    state.ranks.selectedId = "";
-    setRoom("trades", "calculator");
-  }
+  const nextPage = PAGE_IDS.includes(page) ? page : DEFAULT_PAGE;
   if (history === "push" && !prepared) prepareDeskPush();
+  if (nextPage === "home") {
+    playersBoardOpen = false;
+    state.ranks.selectedId = "";
+  }
   state.activePage = nextPage;
 
   PAGE_IDS.forEach((pageId) => {
@@ -941,7 +940,7 @@ function syncPlayersBoardFlag() {
   const leagueTool = state.activePage === "leagues" || state.activePage === "league" || leagueMissing || sleeperUnreachable;
   const rankingsTool = playersBoardOpen || Boolean(state.ranks?.selectedId);
   syncSiteNavigation({
-    tool: leagueTool ? "leagues" : rankingsTool ? "rankings" : "trade",
+    tool: state.activePage === "home" ? null : leagueTool ? "leagues" : rankingsTool ? "rankings" : "trade",
   });
   document.documentElement.toggleAttribute("data-players-board", playersBoardOpen || /^\/players\/?$/.test(window.location.pathname));
   // /player/<id> is the player page: the card alone, no calculator or board list.
@@ -1233,6 +1232,15 @@ function renderActivePage() {
   // is visible. Room data and archive requests need the loaded league.
   if (page === "league" && !state.league && leagueLoader.busy()) return;
   if (livePoller && !(page === "league" && room === "standings")) stopLivePolling();
+  if (page === "home") {
+    const ready = rankValuesReady();
+    renderInto(el.pages.home, createElement(Landing, {
+      rows: ready ? cachedRankRows().filter(row => row.kind === "player" && row.value > 0).slice(0, 5) : [],
+      asOf: state.valueBundles?.asOf || "", navigate: navigateTool, failed: valuesLoadFailed,
+    }));
+    if (!ready && !valuesLoadFailed) void ensureCalcPrices();
+    return;
+  }
   if (page === "leagues") { renderLeagueRecent(document.querySelector("#leagues-page-content")); return; }
   if (page === "league" && room === "hub") {
     const archive = leagueArchive.snapshot;
@@ -1623,6 +1631,7 @@ async function ensureCalcPrices() {
   }
   await calcPricesPromise;
   rankBoardCache = { key: "", rows: [] };
+  if (state.activePage === "home" && valuesLoadFailed) requestActivePageRender();
   if (state.activePage === "trades" && getRoom("trades") === "calculator") renderTradeDraft();
 }
 
@@ -2169,7 +2178,7 @@ function updateUrlStateInner({ mode = "replace", force = false } = {}) {
   // Similar values links. A cold profile has no board entry to return to.
   if (snapshot.playerId) {
     const depth = history.state?.rankingsDepth || 0;
-    if (write === "push" && (/^\/players\/?$/.test(here) || here === "/")) entry.rankingsDepth = 1;
+    if (write === "push" && /^\/players\/?$/.test(here)) entry.rankingsDepth = 1;
     else if (depth && /^\/player\//.test(here)) entry.rankingsDepth = depth + (write === "push" ? 1 : 0);
   }
   // The history entry keeps whatever document.title is right now. Set the
@@ -2661,7 +2670,7 @@ function connectedRosterId() {
 }
 
 function goSiteHome({ history = "push" } = {}) {
-  openPlayerBoard({ history });
+  setActivePage("home", { history, scroll: "top" });
 }
 
 
@@ -2710,7 +2719,7 @@ function renderSessionSnapshot() {
 function renderLeagueHero() {
   const host = document.getElementById("workspace-header");
   if (!host) return;
-  if (state.leagueSwitching || !state.leagueId || !state.league) {
+  if (state.activePage === "home" || state.leagueSwitching || !state.leagueId || !state.league) {
     paintLeagueHero(host, { loading: state.leagueSwitching });
     return;
   }

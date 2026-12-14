@@ -1,4 +1,6 @@
-import { basename } from "node:path";
+import { readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { isCurrentValueBoard } from "../docs/modules/values.js";
 import { injectPlayerMeta as injectPageMeta } from "../netlify/lib/player-share.js";
 import { markNoindex } from "../netlify/lib/trade-share.js";
 import { createServer } from "vite";
@@ -42,20 +44,31 @@ export function prerenderShell() {
         const shell = index.source;
         const slot = '<div id="public-preview"></div>';
         if (!shell.includes(slot)) throw new Error("Missing public page slot");
-        const { publicPages } = await (await renderer).ssrLoadModule("/react/shell/publicPages.tsx");
+        const { publicPages, twoWeeksBefore } = await (await renderer).ssrLoadModule("/react/shell/publicPages.tsx");
         this.emitFile({ type: "asset", fileName: "shell.html", source: shell });
         const leagues = injectPageMeta(shell, {
           path: "/leagues",
-          title: "My Leagues | Dynasty Ticker",
+          title: "My Leagues · Dynasty Ticker",
           description: "Open your Sleeper or ESPN fantasy league to explore rosters and weekly matchups.",
         });
-        this.emitFile({ type: "asset", fileName: "leagues.html", source: markNoindex(leagues) });
-        for (const page of publicPages()) {
-          const source = injectPageMeta(shell, page).replace(slot, () => `<div id="public-preview">${page.html}</div>`);
-          // Home opens /players via replaceState. Use that same canonical
-          // and article on both URLs, including before JavaScript runs.
-          if (page.path === "/players") index.source = source;
-          this.emitFile({ type: "asset", fileName: page.path.slice(1) + ".html", source });
+        const cover = Object.keys(bundle).find((file) => file.startsWith("assets/almanac-cover-") && file.endsWith(".webp"));
+        const leaguePage = cover ? leagues.replace(
+          "</head>",
+          () => `<link rel="preload" as="image" media="(min-width: 620px)" fetchpriority="high" href="/${cover}"></head>`
+        ) : leagues;
+        this.emitFile({ type: "asset", fileName: "leagues.html", source: markNoindex(leaguePage) });
+        const readBoard = async path => JSON.parse(await readFile(join(root, "data", path), "utf8"));
+        const board = await readBoard("player_values.json");
+        if (!isCurrentValueBoard(board)) throw new Error("Cannot prerender unsupported values");
+        const { snapshots } = await readBoard("price-history/index.json");
+        const row = twoWeeksBefore(board.asOf, snapshots.filter(entry => isCurrentValueBoard(entry) && /^20\d{10}$/.test(entry.stamp)));
+        const old = row && await readBoard(`price-history/${row.stamp}.json`);
+        const previous = isCurrentValueBoard(old) && old.asOf === row.asOf ? old.sf : undefined;
+        for (const page of publicPages(board, previous)) {
+          const template = page.path === "/players" ? shell.replace("<html ", "<html data-ticker ") : shell;
+          const source = injectPageMeta(template, page).replace(slot, () => `<div id="public-preview">${page.html}</div>`);
+          if (page.path === "/") index.source = source;
+          else this.emitFile({ type: "asset", fileName: page.path.slice(1) + ".html", source });
         }
       },
     },

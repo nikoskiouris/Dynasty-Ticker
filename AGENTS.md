@@ -6,9 +6,9 @@ Dynasty Ticker helps a dynasty manager answer three connected questions:
 
 1. **What is this player worth?** Player Rankings (`/players`) and the player page (`/player/<id>`).
 2. **Is this offer fair, and what is the tradeoff?** Trade Calculator (`/trade`), including the talk box that reads a typed trade, and shared trade links (`/t/<code>`).
-3. **Does this move help my team and my window?** My Leagues opens a connected Sleeper league (`/l/<id>`) with Lineup, Standings, Trades and History above the League Almanac. Trade Calculator is never team-specific (owner rule, Nov 19, 2026): with or without a league it shows Team 1 / Team 2, no league header, team browse, ownership or Team impact.
+3. **Does this move help my team and my window?** My Leagues opens a connected Sleeper league (`/l/<id>`) with My Team, Standings, Trades and History above the League Almanac. Trade Calculator is never team-specific (owner rule, Nov 19, 2026): with or without a league it shows Team 1 / Team 2, no league header, team browse, ownership or Team impact.
 
-Home opens Player Rankings. The shared header links to Player Rankings, Trade Calculator and My Leagues. Player Rankings and Trade Calculator must work without a league. Connecting Sleeper adds league context to My Leagues and Player Rankings. It must never reset that task. A good visit ends with: "I understand the answer, why I should trust it, and what I can do next."
+Home introduces the site with Sleeper and trade entry points. Player Rankings lives at /players. The shared navigation links to My League, Trade calculator, Rankings and Trade Tape. Player Rankings and Trade Calculator must work without a league. Connecting Sleeper adds league context to My Leagues and Player Rankings. It must never reset that task. A good visit ends with: "I understand the answer, why I should trust it, and what I can do next."
 
 Trustworthy numbers and useful league context are the product. More features or more elaborate formulas do not prove it.
 
@@ -28,7 +28,7 @@ What follows from that:
 
 - **One value system (owner rule, Nov 13, 2026).** The site is optimized for 12-team Superflex PPR dynasty, and that is the only value system. No 1QB, other league sizes, TE premium or other scoring toggles, or alternate value modes (done in `tickets/done/044-*`). A connected league of any other shape still loads; its pages say once that values are built for 12-team Superflex PPR. Old 1QB share links open on today's Superflex prices with a note.
 - **One price.** Publish one versioned 12-team Superflex full-PPR dynasty value per supported asset in `docs/data/player_values.json`. Dynasty Ticker derives player prices from football production and projected points above replacement, and rookie pick prices from historical football outcomes. Keep other platforms’ valuations, rankings and proprietary pricing formulas out of the data and model. Rankings, player pages, the calculator, My Leagues and share cards use that snapshot. Retain independent snapshots for dated links. Use verified historical prices only for dated links or trade-date grades. Show current values with a notice where an earlier board is unavailable.
-- **Source names.** Name Sleeper for projections and league data. Document sources of football observations and the assumptions used to convert them into values. The calculator’s roster-space adjustment can change a trade verdict while keeping each listed value the same.
+- **Source names.** Name Sleeper for projections and league data. Document sources of football observations and the assumptions used to convert them into values. The calculator’s best-player bonus can change a trade verdict while keeping each listed value the same.
 - **Three questions stay separate:** the model estimate, whether it fits my team, and why the other manager would say yes.
 - **Never erase work.** League loads, team switches, a typed new trade, and Clear keep or restore the trade draft (`state.valueCalc`): Restore draft brings back what was replaced, and the talk box's "undo" steps back through its own changes but never past a manual edit. "Open in Trade Calculator" from Recent Trades opens a new tab so the draft stays. An ownership mismatch is explained, not "fixed" by swapping players.
 - **Label uncertainty.** Estimates, stale data, and heuristic scores say what they are. A score is not a probability. An honest empty state beats a filler deal.
@@ -40,7 +40,7 @@ What follows from that:
 
 - Do not write unit tests or add any automated test suite, snapshots, mocks, fixtures, test-only dependencies, or test CI jobs unless the owner explicitly asks to reverse this policy.
 - Do not recreate the removed Node, Python, or browser tests. Read `.cursor/skills/no-unit-tests/SKILL.md` before coding.
-- Verify changes manually in a browser or CLI as appropriate. Syntax checks, build checks, data-integrity validation, and deployment safeguards remain allowed; never claim automated tests passed.
+- Verify changes manually in a browser or CLI as appropriate. Read-only PR and develop build checks, syntax checks, data-integrity validation, and deployment safeguards remain allowed; never claim automated tests passed.
 - Describe what was and was not manually checked in each PR.
 
 ## Proving a change
@@ -57,7 +57,7 @@ These apply to every agent (Cursor, Claude Code, or any other). How to record: `
 - Manually verify changes yourself without creating or running automated test suites.
 - Every change ships with a demo video that shows what changed and how it works, including changes with nothing on screen (docs, tests, scripts, data jobs): show the diff, the terminal, or the page that proves the result. After you put up or update a PR, show the owner the video. Embed it in the PR when your tools can upload it; otherwise send it in the final reply.
 - A demo video is not usability evidence (see Proving a change).
-- Claude Code sessions save demos under `pr-artifacts/`; Cursor uses `/opt/cursor/artifacts/`. Name the file in the PR either way.
+- Record outside the repository. Never commit media, including under `pr-artifacts/`. Link the demo and screenshots from the PR and identify where they live.
 - A launch video, only when the owner asks for one, follows `.cursor/skills/brag/SKILL.md`.
 - After manual verification and the demo are recorded, commit, push, and update the PR.
 
@@ -92,4 +92,4 @@ If an old ticket's product guidance conflicts with Product purpose, add a `Super
 - GitHub runs scheduled workflows only from the repository default branch. That branch must be `develop`, or the daily player-value refresh never starts.
 - `scripts/stage_pages_preview.sh` refuses. An old Pages workflow must not publish the desk.
 - Local check: `npm run serve` plus focused manual verification. No automated test suite. Do not burn Netlify credits for preview deploys.
-- Netlify functions (`netlify/functions/`: trade-page, trade-card, market, collect, searched-user, analytics-stats) need site environment variable `VISIT_SALT` (Functions and Runtime scope). The daily values publish and the deploy workflows need the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository secrets. `scripts/deploy_live_site.sh` runs `scripts/ensure_netlify_salts.py` and will not publish until it is a real secret. Do not commit the values. The old public default `dynasty-ticker-traffic-v1` is rejected.
+- Netlify functions (`netlify/functions/`) that record traffic or searched users need the site environment variable `VISIT_SALT` (Functions and Runtime scope). The daily values publish and the deploy workflows need the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository secrets. `scripts/deploy_live_site.sh` runs `scripts/ensure_netlify_salts.py` and will not publish until it is a real secret. Do not commit the values. The old public default `dynasty-ticker-traffic-v1` is rejected.
