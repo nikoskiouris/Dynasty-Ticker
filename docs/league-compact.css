@@ -34,7 +34,7 @@
 #league-page :is(input,select), #league-entry-controls :is(input,select) {
   min-width: 0; min-height: 37px; width: 100%; margin: 0;
   padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 5px;
-  background-color: #fff; color: var(--text); font-family: inherit;
+  background-color: var(--panel); color: var(--text); font-family: inherit;
 }
 #league-page select, #league-entry-controls select { padding-inline-end: 2.4rem; }
 #league-entry-controls .league-module { background: none; box-shadow: none; margin: 14px 0; }
@@ -60,7 +60,7 @@
   min-height: 52px; padding: 7px 3px; border: 0; border-block-end: 1px solid var(--line);
   background: none; box-shadow: none; border-radius: 0;
 }
-#league-entry-controls .league-pick:hover, #league-entry-controls .league-pick.selected { background: #e9f1ea; }
+#league-entry-controls .league-pick:hover, #league-entry-controls .league-pick.selected { background: var(--brand-tint); }
 #league-entry-controls .league-pick-copy :is(small,strong) { white-space: normal; overflow-wrap: anywhere; }
 #league-entry-controls .league-pick-avatar { width: 32px; height: 32px; }
 #league-page .league-hub-header, .league-winner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -89,9 +89,9 @@
 }
 #league-page :is(.standings-row,.odds-row,.sheet-row) { min-height: 40px; }
 #league-page :is(.standings-row,.odds-row,.sheet-row):hover,
-#league-page :is(.standings-row,.odds-row).you { background: #ebf2ec; }
+#league-page :is(.standings-row,.odds-row).you { background: var(--brand-tint); }
 #league-page :is(.standings-head,.odds-head,.sheet-head,.league-history-table thead) {
-  background: #eef0e9; text-transform: none; color: #536259; letter-spacing: 0;
+  background: var(--panel-soft); text-transform: none; color: #536259; letter-spacing: 0;
 }
 #league-page :is(.standings-head,.odds-head) { min-height: 30px; }
 #league-page .my-playoff-standing p { margin: 3px 0; }
@@ -152,7 +152,7 @@
 #league-page .league-history-table th:first-child {
   position: sticky; left: 0; background: var(--bg); box-shadow: 1px 0 var(--line);
 }
-#league-page .league-history-table thead th:first-child { background: #eef0e9; }
+#league-page .league-history-table thead th:first-child { background: var(--panel-soft); }
 #league-page .league-most-traded li { align-items: center; padding: 5px 0; min-height: 40px; }
 #league-page .league-most-traded a { color: var(--green); }
 #league-page :is(.league-most-traded-name,.received-asset,.league-trophy-card dd) .player-name {
@@ -208,9 +208,8 @@ body.league-loading:not(.league-loaded) #league-page [data-room-panel] > :not(h1
 body.league-loading:not(.league-loaded) #workspace-header { display: none; }
 
 /* The League Almanac's cover and lookup, confined to the league entrance. */
-body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; }
 #leagues-page {
-  --almanac-ink: #153d31;
+  --almanac-ink: var(--brand);
   --almanac-rule: #c9c8b9;
   --almanac-display: var(--font-editorial);
   max-width: none;
@@ -225,7 +224,7 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
   align-items: center;
   min-height: 305px;
   padding: clamp(24px, 4vw, 44px);
-  background: #0e3d28;
+  background: var(--brand);
   color: #fff9e6;
 }
 .almanac-cover::before {
@@ -270,9 +269,9 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
 #league-entry-controls .league-load-form label { color: #33483e; }
 #league-entry-controls .league-load-form input,
 #league-entry-controls .league-load-form button { min-height: 44px; border-radius: 3px; }
-#league-entry-controls .league-load-form input { background: #fffdf6; border-color: #8c9b8f; }
+#league-entry-controls .league-load-form input { background: var(--surface); border-color: #8c9b8f; }
 #league-entry-controls .league-load-form button { background: var(--almanac-ink); padding-inline: clamp(12px, 2vw, 24px); }
-#league-entry-controls .league-load-form button:hover { background: #235842; }
+#league-entry-controls .league-load-form button:hover { background: var(--accent-hover); }
 #league-entry-controls .league-id-fallback { margin: 15px 0 0; padding: 0; border-block-color: var(--almanac-rule); }
 #league-entry-controls .league-id-fallback summary { min-height: 44px; font-size: 14px; color: var(--almanac-ink); }
 #league-entry-controls .league-id-fallback .league-load-form { margin: 0 0 14px; }
@@ -336,7 +335,7 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
   border-inline-start: 4px solid var(--green);
   background: var(--green-soft);
 }
-.ss-summary[data-tone="review"] { background: #f6f1e3; border-color: var(--amber); }
+.ss-summary[data-tone="review"] { background: var(--surface-cream); border-color: var(--amber); }
 .ss-summary[data-tone="lean"], .ss-summary[data-tone="locked"] { background: var(--panel-soft); border-color: var(--line-strong); }
 #league-page .ss-summary h3 { margin: 0; font-size: clamp(19px, 2.2vw, 25px); line-height: 1.2; }
 .ss-summary p { margin: 4px 0 0; color: var(--muted-strong); }
@@ -414,7 +413,7 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
 #league-page .ss-field select { min-height: 44px; color: var(--text); }
 .ss-selectors { margin-bottom: 12px; }
 .ss-comparison { padding: 12px; }
-.ss-alert { margin-block: 10px; padding: 10px 12px; border-inline-start: 3px solid var(--amber); background: #f6f1e3; }
+.ss-alert { margin-block: 10px; padding: 10px 12px; border-inline-start: 3px solid var(--amber); background: var(--surface-cream); }
 .ss-empty { color: var(--muted-strong); }
 .ss-lineup > li {
   display: grid;

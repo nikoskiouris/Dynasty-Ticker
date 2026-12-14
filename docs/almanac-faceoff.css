@@ -1,8 +1,8 @@
 #league-page .faceoff {
-  --faceoff-ink: #173f31;
+  --faceoff-ink: var(--brand);
   --faceoff-line: #bcb7a6;
   padding: clamp(16px, 3.2vw, 35px);
-  background: #f7f3e7;
+  background: var(--surface-cream);
   border: 1px solid var(--faceoff-line);
   color: var(--faceoff-ink);
 }

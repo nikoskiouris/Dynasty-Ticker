@@ -1,7 +1,7 @@
 /* Chapter navigation stays available throughout the record book. */
 #league-page .league-history-page {
-  --archive-ink: #153d31;
-  --archive-paper: #f6f3e9;
+  --archive-ink: var(--brand);
+  --archive-paper: var(--surface-cream);
   --archive-rule: #c7cbb8;
 }
 #league-page .almanac-back {

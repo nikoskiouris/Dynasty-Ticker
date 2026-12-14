@@ -149,7 +149,7 @@
 .market-player { display: grid; }
 .market-player strong { overflow-wrap: anywhere; }
 .market-prices { font-size: .93rem; }
-.market-gain { color: #146248; text-align: right; font-weight: 700; }
+.market-gain { color: var(--accent); text-align: right; font-weight: 700; }
 @media (pointer: coarse) {
   .market-ticker-actions button { min-width: 44px; min-height: 44px; }
 }

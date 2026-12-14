@@ -13,9 +13,9 @@
   --rail-line: var(--line);
   --rail-text: var(--text);
   --rail-muted: var(--muted);
-  --rail-input: #ffffff;
+  --rail-input: var(--panel);
   --rail-placeholder: var(--muted);
-  --backdrop: rgba(20, 18, 16, 0.4);
+  --backdrop: var(--scrim);
 
   --panel-solid: var(--panel);
   --hover-fill: rgba(20, 18, 16, 0.05);
@@ -35,7 +35,7 @@
   --team-a: #141210;
   --team-a-soft: rgba(20, 18, 16, 0.06);
   --team-a-border: rgba(20, 18, 16, 0.35);
-  --team-b: #2f5bb8;
+  --team-b: var(--violet);
   --team-b-soft: rgba(47, 91, 184, 0.1);
   --team-b-border: rgba(47, 91, 184, 0.45);
 
@@ -769,9 +769,9 @@ select.is-invalid {
   width: 4.4rem;
   height: 4.4rem;
   overflow: hidden;
-  border: 2px solid #f6f1e8;
+  border: 2px solid var(--surface-cream);
   border-radius: var(--radius);
-  background: #f6f1e8;
+  background: var(--surface-cream);
   color: var(--text);
   font-family: var(--font-display);
   font-synthesis: none;
@@ -1186,7 +1186,7 @@ body:not(.league-loaded) .workspace-header {
   overflow: hidden;
   border-radius: var(--r-pill);
   background: hsl(var(--hue, 200) 60% 40%);
-  color: #fff;
+  color: var(--panel);
   font-family: var(--font-display);
   font-synthesis: none;
   font-weight: 700;
@@ -2292,7 +2292,7 @@ a.inline-link:hover {
 /* Chip price on the Get pane: full-opacity tint at >= 4.5:1 on the chip (WCAG AA). */
 .calc-pane.team-b .selected-token-price {
   opacity: 1;
-  color: #2f5bb8;
+  color: var(--violet);
 }
 
 .calc-pane.team-b .selected-token-remove {
@@ -6209,7 +6209,7 @@ body.launch-open .workspace { display:block; }
 @media (max-width:600px) { .calc-grid { grid-template-columns:1fr; gap:16px; } }
 .trade-fairness { grid-column:1 / -1; width:100%; padding:24px 6px 12px; }
 .trade-fairness-track { position:relative; display:flex; justify-content:space-between; border-top:4px solid var(--border,#65758b); padding-top:14px; margin:0 20px; }
-.trade-fairness-marker { position:absolute; top:-11px; width:18px; height:18px; transform:translateX(-50%); border:3px solid var(--panel,#fff); border-radius:50%; background:var(--accent,#5b78ff); transition:left .22s ease; }
+.trade-fairness-marker { position:absolute; top:-11px; width:18px; height:18px; transform:translateX(-50%); border:3px solid var(--panel); border-radius:50%; background:var(--accent,#5b78ff); transition:left .22s ease; }
 .trade-fairness-stop { position:relative; width:0; display:flex; justify-content:center; font-size:clamp(.58rem,1.5vw,.85rem); color:var(--muted,#7c8898); }
 .trade-fairness-stop.is-current { font-weight:800; color:var(--text,#e5ecf5); }
 .trade-fairness-sentence { text-align:center; margin-top:18px; }
