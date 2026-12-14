@@ -38,8 +38,15 @@ if [[ "${CUT_RELEASE_DRY_RUN:-}" == "1" ]]; then
   exit 0
 fi
 
+write_tag() {
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    printf 'tag=%s\n' "$1" >> "$GITHUB_OUTPUT"
+  fi
+}
+
 if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   echo "Release $tag already exists."
+  write_tag "$tag"
   exit 0
 fi
 
@@ -50,6 +57,7 @@ existing="$(gh api "repos/${repo}/releases?per_page=100" \
 if [[ -n "$existing" ]]; then
   echo "Release already points at $sha:"
   printf '%s\n' "$existing"
+  write_tag "${existing%%$'\n'*}"
   exit 0
 fi
 
@@ -60,3 +68,4 @@ gh release create "$tag" \
   --notes "$notes"
 
 echo "Created release $tag"
+write_tag "$tag"

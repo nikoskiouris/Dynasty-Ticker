@@ -37,6 +37,7 @@ python3 scripts/check_market_files.py --fail-on-age
 python3 scripts/archive_price_snapshot.py
 
 # Compile the exact board, archive and sitemap selected for this release.
+npm run debug
 npm run build
 node scripts/deploy_bundle_expect.mjs "$root"
 

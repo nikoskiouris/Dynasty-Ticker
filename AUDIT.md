@@ -1,4 +1,8 @@
-# Dynasty Ticker engineering audit
+# Dynasty Ticker engineering audit (historical)
+
+> This report describes October 2026. The 16,000-line app, voting feature,
+> Pages preview and test workflow described below have since changed or been
+> retired. See the [README](README.md) for current build and release instructions.
 
 Date: 2026-10-06. Scope: `develop` at `6b76713` (“Rebuild the desk as a product page”). No product changes in this branch. Findings are from the tree, the test suite shape, and live responses from the two public hosts.
 

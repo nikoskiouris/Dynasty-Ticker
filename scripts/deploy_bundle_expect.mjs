@@ -1,7 +1,6 @@
 // What a live deploy must ship, and a static check that the repo can ship it.
-// Used by scripts/deploy_live_site.sh (before anything touches Netlify) and
-// tests/deploy-bundle.test.js. scripts/verify_deploy_bundle.mjs runs the real
-// Netlify bundlers against the same list.
+// scripts/deploy_live_site.sh checks this list before upload.
+// scripts/verify_deploy_bundle.mjs checks the real bundlers against the same list.
 //
 // Order tolerance: each optional entry is required only once the PR that adds
 // it has landed, detected by a file that PR adds. #164 (shared trades) adds

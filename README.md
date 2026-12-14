@@ -11,14 +11,16 @@ Dynasty Ticker helps a Sleeper dynasty manager answer three questions: what is t
 
 ## Web app
 
-Install dependencies with `npm ci`, then run `npm run serve`. This type-checks the frontend, creates a production build, and serves it at http://127.0.0.1:4173 with the local market, ESPN, player-page, and trade-share handlers. Run `npm run build` after editing to rebuild while the server is running.
+Use Node 22.12.0 and Python 3.12. Install dependencies with `npm ci`, then run `npm run serve`. This type-checks the frontend, creates a production build, and serves it at http://127.0.0.1:4173 with the local market, ESPN, player-page, and trade-share handlers. The local server returns 404 for `/api/*`. Run `npm run build` after editing to rebuild while the server is running, or use `npm run dev` for Vite development.
 
-Home opens Player Rankings. The header links to Rankings, Trade calculator, Trade Tape and My Leagues on phones and larger screens. Rankings and the calculator work before a league is connected.
+[Build checks](.github/workflows/build-checks.yml) run on pull requests and pushes to `develop`. The read-only job installs locked dependencies with lifecycle scripts disabled, builds the site, checks debug invariants, validates the bundled data and archives offline, and checks JavaScript syntax and CSP consistency. No site credentials are required.
+
+Rankings and the calculator work before a league is connected.
 
 1. **Trade Calculator** (`/trade?give=…&get=…`) — two columns (Team 1 receives / Team 2 receives) and one trade draft. Type a whole trade in plain words in the talk box ("Gibbs and a 1st for Nabers", "is Gibbs for Bijan fair?", "undo") or add pieces by search. One verdict on a fairness scale (Even, Close, Unfair, Lopsided), an "Even it up" suggestion, and **Get trade advice** (rules, no AI). The calculator is never team-specific: with or without a league it shows Team 1 / Team 2 and no ownership or Team impact. Connecting Sleeper keeps the trade. **Share trade** makes a `/t/<code>` link with its own preview card.
 2. **Player Rankings** (`/players`) — every priced player and pick, sortable, with search (nicknames like JSN work). Player pages (`/player/<sleeper id>`) show the price, the factors behind it, its trend, production, and similar values.
-3. **Trade Tape** (`/tape`) — search for a player or pick, browse the most traded assets, or open your Rankings watchlist. Each bar represents a completed Sleeper trade where the asset went alone. Select a bar to see both packages, inspect the original league trade or open the deal in a new calculator tab. **Compare an offer** plots a hypothetical return in gold and keeps the assets in the URL. The calculator also links eligible offers from **Comparable trades**. Totals use current listed DT values before roster-space credit. The sample through date and the valuation date can differ. Picks have no reported slot. Trades with unavailable prices stay in the list and are excluded from the chart.
-4. **My Leagues** (`/leagues`, then `/l/<league>`) — enter a Sleeper username or league ID. Open **Lineup** for weekly Start/Sit and your roster, **Standings** for records and playoff odds, **Trades** for past deals and grades, or **History** for champions, records and rivalries. Leagues without weekly lineup decisions show **My Team** for roster value, picks and position ranks.
+3. **Trade Tape** (`/tape`) — search for a player or pick, browse the most traded assets, or open your Rankings watchlist. Each bar represents a completed Sleeper trade where the asset went alone. Select a bar to see both packages, inspect the original league trade or open the deal in a new calculator tab. **Compare an offer** plots a hypothetical return in gold and keeps the assets in the URL. The calculator also links eligible offers from **Comparable trades**. Totals use current listed values before the best-player bonus. Trade and valuation dates can differ. Picks have no reported slot. Trades with unavailable prices stay in the list with a subtotal for the priced assets.
+4. **My Leagues** (`/leagues`, then `/l/<league>`) — enter a Sleeper username or league ID. Open your roster for weekly Start/Sit, **Standings** for records and playoff odds, **Trades** for past deals and grades, or **History** for champions, records and rivalries. Leagues without weekly lineup decisions show **My Team** for roster value, picks and position ranks.
 
 The ESPN field under **My Leagues** accepts a football league ID or a fantasy.espn.com league or team link. It shows team rosters with current Dynasty Ticker values, weekly matchups, and standings. ESPN team links carry the selected team and season. For a private league, choose **Open my league on ESPN**, sign in, then return to Dynasty Ticker. If an iPhone opens the ESPN Fantasy app, the private-league screen lets you copy the ESPN address and paste it into a new browser tab. If the browser cannot connect, check whether ESPN’s data page shows your league. A member can paste a roster response or choose a saved copy. An ESPN authorization error contains no roster to import. The imported snapshot stays in the current tab and clears on reload. Future pick ownership and trade history are available through the Sleeper integration.
 
@@ -29,11 +31,11 @@ Product purpose and how to choose between competing asks live in `AGENTS.md`. Fi
 ### Value source
 Rankings, player pages, Trade Calculator, My Leagues and share cards read one **12-team Superflex full-PPR dynasty** board at `docs/data/player_values.json`. Dynasty Ticker estimates a player's discounted PPR production above a replacement starter for the remaining season and the next two. Rookie pick estimates use realized outcomes from historical NFL draft cohorts, with NFL selection order as a proxy for rookie draft order. Future picks are discounted for the wait. Players and picks use one 0–100 scale.
 
-The calculator compares listed values and can give a small roster-space credit to the side receiving the best asset. When the other side receives more value in supporting pieces, the credit is 10% of the smaller of the best-asset gap and the supporting-pieces gap. For example, 80 versus 50 + 30 gets a 3-point credit on the 80 side. This is a trade comparison heuristic. Each asset retains its listed value.
+The calculator compares listed values and can give a small best-player bonus to the side receiving the best asset. When the other side receives more value in supporting pieces, the credit is 10% of the smaller of the best-asset gap and the supporting-pieces gap. For example, 80 versus 50 + 30 gets a 3-point credit on the 80 side. This is a trade comparison heuristic. Each asset retains its listed value.
 
-**Comparable trades** under the verdict come from a separate daily sample of completed two-team Sleeper deals in the past 60 days. The collector checks league format, both packages and reciprocal transfers. It excludes trades involving FAAB. Picks are recorded by year and round. The calculator matches assets across both sides and uses current DT prices to screen substitutions. These trades never set player prices. Rebuild the sample with `python3 scripts/refresh_trade_receipts.py`. [Collection](scripts/refresh_trade_receipts.py) · [Matching](docs/modules/trade-receipts.js)
+**Comparable trades** under the verdict come from a separate daily sample of completed two-team Sleeper deals in the past 60 days. The collector checks league format, both packages and reciprocal transfers. It excludes trades involving FAAB. Picks are recorded by year and round. The calculator matches assets across both sides and uses current listed prices to screen substitutions. These trades never set player prices. Rebuild the sample with `python3 scripts/refresh_trade_receipts.py`. [Collection](scripts/refresh_trade_receipts.py) · [Matching](docs/modules/trade-receipts.js)
 
-On a connected league's home screen, **Find offers for** checks a selected player's potential partners against positional need and owned assets. Each suggested package opens in a new calculator tab.
+On a connected league's home screen, **Find offers for** checks a selected player's potential partners against positional need and owned assets. Each suggested package can open in the calculator.
 
 Run `python3 player-values/build_trade_values.py` to refresh the board and `python3 scripts/check_market_files.py --fail-on-age` to check the generated file. The [model notes](player-values/README.md) document the inputs, weights, assumptions and historical checks.
 
@@ -43,37 +45,27 @@ A release ships its tagged prices after freshness and integrity checks. New date
 
 ## Live site (dynastyticker.com)
 
-The live app is a static site on **Netlify**. Public URL: `https://dynastyticker.com/`. That is the product. `develop` is the integration branch. Unreleased work stays on `develop` until a release.
+[dynastyticker.com](https://dynastyticker.com/) runs on Netlify. Open pull requests against `develop`. Use `npm run serve` for previews. Keep GitHub Pages off and Netlify’s Git build status set to **Stopped builds**. The [build settings workflow](.github/workflows/stop-netlify-git-builds.yml) maintains that setting.
 
-**Work on `develop`. Site code updates only when `develop` is merged into `prod`.** That merge cuts a GitHub Release, and GitHub Actions uploads it with the Netlify CLI. Merges to `develop` (or leftover `main`) do not publish the live site. Player values are the exception: they reach the live site daily (see Value source).
+- **Site code** ships only on release. An owner-approved promotion from `develop` into `prod` runs [Cut release](.github/workflows/cut-release.yml), which publishes a GitHub Release and deploys its tagged checkout in a separate job. A [manually published release](.github/workflows/deploy-release.yml) has its own deployment path. The [manual refresh](.github/workflows/deploy-site.yml) redeploys the latest published release with refreshed market files.
+- **Market data** updates independently every day. Keep `develop` as the default branch so the [daily workflow](.github/workflows/refresh-player-values.yml) runs. It uses the model on `develop`, including unreleased model changes. The repository variable `MARKET_PUBLISH=off` disables daily publishing of values and trade receipts.
+- **Release safeguards** in [deploy_live_site.sh](scripts/deploy_live_site.sh) validate the board, run debug checks, build `dist/` and check function bundles. After upload, the script checks the live board, its dated archive and a shared trade card.
 
-**github.io is not the app.** Do not treat `nikoskiouris.github.io` as Dynasty Ticker or as a preview of `develop`. After dynastyticker.com is serving this desk, turn GitHub Pages off in the repo settings, or replace the leftover Pages site with a 301 to `https://dynastyticker.com/`. Do not add a Pages custom domain. This repo no longer publishes `docs/` to Pages.
+### Environment
 
-Netlify emails on a GitHub merge do **not** mean credits were spent. On credit plans, a **successful production deploy** costs 15 credits. Skipped, canceled, and failed git deploys cost 0, but they still start a job and still email you. **Stop builds** (not “stop auto publishing”) is the switch that prevents the job from existing. This repo turns that on through the Netlify API. Bandwidth, web requests, and functions still use credits when people visit the site.
+Store credentials privately. Local builds and offline validation require none of these settings.
 
-1. GitHub → **Settings → General → Default branch:** `develop`. Scheduled jobs run only from the default branch. While that setting stays on `main`, the daily player-value refresh never starts, and `docs/data` goes stale.
-2. Open [Netlify](https://app.netlify.com/), sign up with GitHub, **Add new site → Import an existing project**, pick this repo.
-3. Netlify reads `netlify.toml` (`publish = dist`). First deploy gives a `*.netlify.app` URL.
-4. **Domain management → Add custom domain:** `dynastyticker.com` and `www.dynastyticker.com`.
-5. In **Namecheap** (you just bought this name there), paste the DNS records Netlify shows. Apex `A` / `www` `CNAME`. Wait for SSL.
-6. Repo **Settings → Secrets and variables → Actions**, add:
-   - `NETLIFY_AUTH_TOKEN` — Netlify user access token (User settings → Applications → New access token).
-   - `NETLIFY_SITE_ID` — Site API ID (Site configuration → Site details).
-7. On the Netlify site, set **Environment variables** (Site configuration → Environment variables), scoped to **Functions** and **Runtime**:
-   - `VISIT_SALT` — secret salt for the first-party page-view hash.
-   Do not commit it. Do not reuse `dynasty-ticker-traffic-v1` (that string shipped in source and is rejected). `scripts/deploy_live_site.sh` checks before upload. If the salt is missing or still that old default, `scripts/ensure_netlify_salts.py` writes a new random secret to the site and does not print it. A salt that is already a real secret is left alone. You can also set `VISIT_SALT` in the deploy environment; the script copies that value instead of generating a new one.
-8. GitHub Actions runs `.github/workflows/stop-netlify-git-builds.yml` so Netlify **Build status = Stopped builds**. Confirm in Netlify: **Project configuration → Build & deploy → Continuous deployment → Build settings → Stopped builds**. Do **not** use “Stop auto publishing”; that still starts a canceled production job. `netlify.toml` skip/refuse scripts are only a backup.
-9. Repo **Settings → Pages**: turn the source **off** once dynastyticker.com matches this desk. If a github.io URL is still up, replace it with a redirect to `https://dynastyticker.com/`. Do **not** add a custom domain there. Visit counts stay on dynastyticker.com only. An old Pages workflow left on `main` checks out `develop` and runs `scripts/stage_pages_preview.sh`. That script refuses, so the dispatch cannot publish a second desk.
-
-To release, merge the promotion PR from `develop` into `prod`. The cut-release workflow tags that commit, publishes a GitHub Release and deploys the tagged checkout with the Netlify CLI. The deploy-release workflow handles manually published releases. After upload the deploy verifies the live board, its exact dated prices, and a shared trade card. Use the manual refresh workflow to rebuild the latest release's market data. Run `npm run serve` for a local preview. [Production release](.github/workflows/cut-release.yml) · [Manual refresh](.github/workflows/deploy-site.yml)
+| Where | Variable | Purpose |
+| --- | --- | --- |
+| GitHub Actions secrets | `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID` | Authorize deployments, build settings and daily data publishing. |
+| Netlify Functions and Runtime | `VISIT_SALT` | The existing release preflight provisions this legacy salt if missing or invalid. |
+| Netlify Functions | `ANALYTICS_SALT` | Enable daily unique counts and weekly engagement. Keep it stable across releases. |
+| Netlify Functions | `ANALYTICS_READ_TOKEN` | Protect `/api/analytics-stats`. The endpoint returns 404 if no valid token is configured. |
+| Netlify Functions | `POSTHOG_PROJECT_TOKEN`, `POSTHOG_REGION` | Optional product analytics, described below. |
 
 ### Traffic
 
-**Netlify Web Analytics** counts people who hit the site. In the project sidebar: **Analytics & metrics → Web analytics**. Unique visitors are distinct IP addresses. Pageviews are real page loads, not the WordPress scan 404s (those sit under resources-not-found). It updates about hourly. Ad blockers do not hide visits. The free window is about 7 days. The 30-day range costs extra. Skip it for now. Do not use **Observability** for the user count. That one includes bots. **Real user monitoring** is page speed, not users.
-
-A week in mid-September 2026 read **557 unique visitors** and **879 pageviews**, almost all on `/` because the desk is one page. Treat that as roughly **400 real people** that week, not 557 humans. China, Germany, and Singapore add scanner IPs. Someone on Wi-Fi and cell data can count twice.
-
-Who actually opened a league is the searched-username list below. The old desk tally and `/secret-numbers` page are gone. The old third-party `page-views-api.ratneshc.com` counter stays retired. A first-party page-view hash, when the host runs it, uses `VISIT_SALT` and is not shown on the page.
+Netlify Web Analytics estimates unique visitors by IP. A person can use more than one network, and several people can share an address. The first-party `/api/collect` endpoint records aggregate events. With `ANALYTICS_SALT`, it can also count daily unique visitors and track weekly engagement.
 
 ### Weekly active browsers
 
@@ -85,7 +77,7 @@ Read `weeklyEngagement` in the existing authenticated `GET /api/analytics-stats`
 
 The live site saves a Sleeper username only after someone searches it **and one of that user's leagues actually opens**. A click and a one-league auto-open both count. A typo never opens a league, so it is never saved. The saved name is the one Sleeper returns, so a misspelling stays on the same row instead of becoming a new person. A search that only shows the league list, a league ID / URL load, and a shared link save nothing.
 
-Each save reads the CSV already stored, adds a row or updates that username, and writes the full list back. Old rows stay. A save never replaces the file with only the newest name.
+Do Not Track and Global Privacy Control suppress these writes. The server skips repeat writes for a username seen in the last 24 hours.
 
 The list is one CSV in Netlify Blobs: store `desk-users`, key `searched-users.csv`. One row per username:
 
@@ -96,12 +88,12 @@ username,user_id,first_seen,last_seen,searches
 - **username** — lowercase Sleeper username, as Sleeper returned it (not what was typed).
 - **user_id** — Sleeper user id. It stays the same if the username changes.
 - **first_seen / last_seen** — UTC.
-- **searches** — how many searches ended in a loaded league. Opening a second league from the same results does not count twice. A repeat leaves every other username on the list.
+- **searches** — recorded searches that led to a loaded league, subject to the 24-hour limit.
 
-Download it from Netlify: **Data & Storage → Blobs → desk-users → searched-users.csv**. Or from a terminal, after `npm install`:
+Download it from Netlify: **Data & Storage → Blobs → desk-users → searched-users.csv**. Or run the export with `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` set privately in the environment.
 
 ```
-NETLIFY_AUTH_TOKEN=... NETLIFY_SITE_ID=... node scripts/searched_users.mjs
+node scripts/searched_users.mjs
 ```
 
 That writes `searched-users.csv` (gitignored). **This repo is public. Never commit that file.** There is no public URL for the list; `/api/searched-user` only accepts writes from dynastyticker.com. Localhost never sends a username. github.io is not the app, so it must not be treated as a second desk.

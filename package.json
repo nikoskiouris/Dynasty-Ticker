@@ -6,11 +6,12 @@
     "debug": "node scripts/debug_invariants.mjs",
     "serve": "npm run build && node scripts/serve_site.mjs",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build"
+    "build": "npm run typecheck && vite build",
+    "dev": "vite"
   },
   "dependencies": {
-    "@netlify/blobs": "^11.1.0",
-    "@radix-ui/react-dialog": "^1.3.2",
+    "@netlify/blobs": "^11.1.13",
+    "@radix-ui/react-dialog": "^1.3.4",
     "@resvg/resvg-wasm": "2.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -21,5 +22,8 @@
     "@vitejs/plugin-react": "^5.2.0",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"
+  },
+  "engines": {
+    "node": "22.12.0"
   }
 }

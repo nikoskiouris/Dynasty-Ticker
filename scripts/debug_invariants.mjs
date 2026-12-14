@@ -1,5 +1,4 @@
-// Debug probes the unit tests do not run.
-// `npm run debug` fails when a hidden bug shows up again.
+// `npm run debug` checks invariants during PR builds and before a release build.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
