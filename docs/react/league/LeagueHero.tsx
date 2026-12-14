@@ -10,35 +10,12 @@ interface SeasonDetails {
 }
 
 function LeagueHero({ loading, title, eyebrow, description, avatar }: SeasonDetails) {
+  if (loading || !title) return null;
   return (
-    <details className="league-season-details">
-      <summary id="league-season-summary">{loading ? "Loading league…" : "Season details"}</summary>
-      <div className="league-hero">
-        <div className="league-avatar" id="league-avatar">
-          {avatar ? (
-            <img src={avatar} alt={`${title || "League"} logo`} loading="lazy" />
-          ) : (
-            <img
-              className="league-mark"
-              src="/brand/mark.svg"
-              width="148"
-              height="132"
-              alt=""
-              decoding="async"
-            />
-          )}
-        </div>
-        <div className="league-hero-copy">
-          <span className="eyebrow" id="hero-eyebrow">
-            {eyebrow ?? (loading ? "Sleeper" : "Sleeper dynasty league")}
-          </span>
-          <p id="hero-title">{title ?? (loading ? "Loading league…" : "Your Sleeper league")}</p>
-          <p className="workspace-lede" id="hero-lede">
-            {description}
-          </p>
-        </div>
-      </div>
-    </details>
+    <div className="league-context">
+      <strong>{title}</strong>
+      <span>{eyebrow} · {description}</span>
+    </div>
   );
 }
 

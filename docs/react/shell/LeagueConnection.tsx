@@ -110,10 +110,6 @@ export function LeagueConnection() {
         </div>
       </section>
 
-      <section className="rail-module hidden" id="identity-section">
-        <label htmlFor="me-select">Team</label>
-        <select id="me-select" aria-label="Team"></select>
-      </section>
       <button id="disconnect-btn" type="button" className="ghost-btn hidden" data-action="disconnect-league">
         Disconnect league
       </button>

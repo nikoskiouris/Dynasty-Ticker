@@ -30,6 +30,7 @@
 .market-ticker-heading small { font-size: .86rem; color: var(--tape-muted); }
 .market-ticker-viewport {
   grid-area: 1 / 2;
+  min-height: var(--tap-min);
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-inline: contain;

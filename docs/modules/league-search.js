@@ -82,7 +82,7 @@ export function findRosterForSleeperUser(rosters, sleeperUser, rawRosters = []) 
     const byManager = list.find((roster) => String(roster?.manager?.userId ?? "") === userId);
     if (byManager) return byManager;
     const byRaw = list.find((roster) => rawRosterMatchesUser(rawById.get(String(roster?.rosterId ?? "")), userId));
-    if (byRaw) return byRaw;
+    return byRaw || null;
   }
 
   const handles = [sleeperUser.username, sleeperUser.display_name].map(normalizeHandle).filter(Boolean);
@@ -101,17 +101,16 @@ export function resolveDefaultMeRoster({
   const list = Array.isArray(rosters) ? rosters : [];
   const pending = findRosterById(list, pendingMeRosterId);
   const searched = findRosterForSleeperUser(list, sleeperUser, rawRosters);
-  if (searched) return searched;
   if (pending) return pending;
 
   const selected = findRosterById(list, selectedRosterId);
   if (userPickedMe && selected) return selected;
+  if (searched) return searched;
 
   // A searched user who isn't in this league is not the first manager.
   if (sleeperUser) return null;
 
-  if (selected) return selected;
-  return list[0] || null;
+  return selected || null;
 }
 
 export function noTeamInLeagueCopy(sleeperUser) {

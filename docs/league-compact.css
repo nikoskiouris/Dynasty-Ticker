@@ -161,10 +161,6 @@
 
 @media (width < 620px) {
   #league-page .history-scroll-hint { display: block; margin: 4px 0; }
-  #league-page .standings-team { flex-direction: column; align-items: flex-start; gap: 2px; }
-  #league-page .standings-team .team-identity { max-width: 100%; }
-  #league-page .standings-badges { justify-content: flex-start; }
-  #league-page .standings-badges:empty { display: none; }
   #league-page :is(select,input), #league-entry-controls :is(select,input) { font-size: var(--fs-input); min-height: var(--input-h); }
   #league-entry-controls .league-load-form button { min-height: var(--input-h); }
   #league-page .league-hub-grid a { grid-template-columns: minmax(0,1fr) auto; gap: 2px 7px; padding: 9px 3px; }
@@ -190,17 +186,12 @@ body.league-loaded #workspace-header {
   grid-template-columns: minmax(0,1fr); border: 0; padding: 0; margin-bottom: 12px;
 }
 #workspace:has(#leagues-page:not([hidden])) #workspace-header { display: none; }
-.league-season-details > summary {
-  cursor: pointer; width: fit-content; padding-block: 8px; color: var(--green);
-  font: 600 13px/1.4 var(--font-ui);
-}
-#workspace-header .league-hero { display: flex; padding: 8px 0 12px; gap: 10px; }
-#workspace-header .league-avatar { width: 36px; height: 36px; border-radius: 50%; border: 0; }
-#workspace-header .league-hero-copy #hero-title { margin: 0; font-size: 16px; font-weight: 600; }
-#workspace-header .league-hero-copy #hero-eyebrow {
-  margin: 0; text-transform: none; white-space: normal; letter-spacing: 0; font-size: 12px;
-}
-#workspace-header .league-hero-copy #hero-lede { display: block; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.league-context { display: grid; gap: 3px; font-size: var(--fs-sm); color: var(--muted); }
+.league-context strong { color: var(--text); }
+#workspace-header:empty { display: none; }
+#league-page .room > #league-hub-heading { font: 400 var(--fs-display)/1.1 var(--font-editorial); }
+#league-page .league-format-note { padding: 12px; color: var(--band-close-fg); background: var(--band-close-bg); }
+
 
 
 /* A cold league URL can name the room before Sleeper returns its data. */
@@ -278,7 +269,6 @@ body.league-loading:not(.league-loaded) #workspace-header { display: none; }
 #league-entry-controls .league-id-fallback summary { min-height: 44px; font-size: 14px; color: var(--almanac-ink); }
 #league-entry-controls .league-id-fallback .league-load-form { margin: 0 0 14px; }
 #league-entry-controls #league-status:not(.hidden) { margin-top: 12px; }
-#league-entry-controls #identity-section:not(.hidden) { margin-block: 8px; }
 #league-entry-controls #disconnect-btn:not(.hidden) { min-height: 40px; }
 #league-entry-controls .league-recent {
   display: grid;
@@ -444,3 +434,57 @@ body.league-loading:not(.league-loaded) #workspace-header { display: none; }
 }
 
 #league-entry-controls #espn-league-form { margin-top: 18px; }
+
+/* The row link and the stats disclosure are separate keyboard and tap targets. */
+#league-page .standings-entry { position: relative; min-width: 0; }
+#league-page .standings-row, #league-page .standings-head { padding: var(--sp-1) var(--sp-2); }
+#league-page .standings-row { min-height: 48px; color: inherit; text-decoration: none; }
+#league-page .standings-row:hover .team-name { text-decoration: underline; }
+#league-page .standings-team { flex-wrap: wrap; }
+#league-page .standings-team .team-identity { max-width: 100%; }
+#league-page .standings-badges { justify-content: flex-start; }
+#league-page .standings-badges:empty, #league-page .standings-details { display: none; }
+
+@media (width < 900px) {
+  #league-page :is(.standings-head,.standings-row) {
+    grid-template-columns: 32px minmax(0,1fr) 55px 40px;
+    gap: var(--sp-1);
+    padding-inline: var(--sp-1);
+    margin-inline-end: var(--tap-min);
+  }
+  #league-page .standings-team { flex-direction: column; align-items: flex-start; gap: 2px; }
+  #league-page .standings-table :is(.col-pf,.col-pa,.col-streak,.col-allplay) { display: none; }
+  #league-page .standings-details { display: block; }
+  #league-page .standings-details summary {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: var(--tap-min);
+    min-height: var(--tap-min);
+    list-style: none;
+  }
+  #league-page .standings-details summary::-webkit-details-marker { display: none; }
+  #league-page .standings-details[open] svg { transform: rotate(180deg); }
+  #league-page .standings-details dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: var(--sp-2);
+    margin: 0;
+    padding: var(--sp-3);
+    background: var(--panel-soft);
+    font-size: var(--fs-sm);
+  }
+  #league-page .standings-details dt { color: var(--muted); }
+  #league-page .standings-details dd { margin: 0; font-weight: var(--fw-semi); }
+}
+
+@media (width < 620px) {
+  #league-page .standings-team .team-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-row);
+  }
+  #league-page .standings-team .avatar { display: none; }
+}

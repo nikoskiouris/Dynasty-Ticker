@@ -1,6 +1,5 @@
 import { LeagueSelect } from "./LeagueSelect";
 import { PlayerLabel } from "../PlayerFace";
-import { LeagueBack } from "./LeaguePicker";
 
 interface Party {
   id: string;
@@ -174,12 +173,11 @@ export function TradeLog({ view }: { view: View }) {
   return (
     <>
       {view.missingTrade && <p role="status">This trade was not found in the available season history.</p>}
-      <LeagueBack leagueId={leagueId} />
       {caveat && <p className="muted small calc-market-caveat">{caveat}</p>}
       {!loadingMessage && (
         <>
           <p className="muted small">
-            Trades are compared at today’s 12-team Superflex PPR prices. Open a trade to check its grade at the time.
+            Trades are compared at today’s 12-team Superflex values with 1 point per catch. Open a trade to check its grade at the time.
           </p>
           {notices.map((n, i) => (
             <p role="status" key={i}>

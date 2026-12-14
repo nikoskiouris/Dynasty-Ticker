@@ -6,7 +6,7 @@
 }
 .site-foot nav {
   box-sizing: border-box;
-  max-width: 956px;
+  max-width: var(--content-max);
   margin-inline: auto;
   padding-inline: var(--shell-left) var(--shell-right);
 }
@@ -19,22 +19,24 @@
   }
 }
 .site-foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.site-foot a:focus-visible { outline: 2px solid #146248; outline-offset: 2px; }
+.site-foot a:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }
 body.compact-app { display: flex; flex-flow: column; min-height: 100vh; min-height: 100dvh; padding: 0; }
 html body.compact-app .app-frame { display: block; flex: 1; width: 100%; min-height: 0; margin: 0; padding: 0; }
 html body.compact-app #workspace {
   box-sizing: border-box;
   display: block;
   width: 100%;
-  max-width: 956px;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 31px var(--shell-right) 18px var(--shell-left);
 }
+/* Keep the footer below the viewport while the static preview hands off to React. */
+html:is([data-booting], [data-ticker]) body.compact-app .app-frame { min-height: 100svh; }
 body.compact-app .workspace:focus { outline: none; }
 body.compact-app.trades-open #workspace-header { display: none; }
 .site-foot nav { display: flex; gap: 18px; justify-content: flex-end; padding-block: 18px; }
 .site-foot a { font: 400 12px/1.5 var(--font-ui); color: #58665e; text-decoration: none; }
-@media (max-width: 620px) {
+@media (width < 620px) {
   :root { --shell-gutter: 16px; }
   html body.compact-app #workspace { padding-top: 21px; }
 }
@@ -142,3 +144,15 @@ body.compact-app.trades-open #workspace-header { display: none; }
 #public-preview > h2 { margin: 0 0 12px; font: 700 24px/1.25 var(--font-ui); }
 #public-preview > p { max-width: 68ch; margin: 0 0 16px; font: 16px/1.55 var(--font-ui); }
 #public-preview a { color: #146248; text-underline-offset: 3px; }
+
+a.value-window { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font: 500 var(--fs-sm)/1.45 var(--font-ui); }
+#home-offer { border: 1px solid var(--line-strong); box-shadow: none; }
+html { scroll-padding-top: calc(var(--header-h) + 12px); }
+html:has(.league-nav) { scroll-padding-top: calc(var(--header-h) + var(--league-subnav-h) + 8px); }
+.site-foot a { display: inline-flex; align-items: center; min-height: var(--tap-min); }
+@media (width < 620px) {
+  html { scroll-padding-top: 8px; }
+  html:has(.league-nav) { scroll-padding-top: calc(var(--league-subnav-h) + 8px); }
+  html body:has(.bottom-nav) { padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom)); }
+  body .share-toast { z-index: var(--z-toast); bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 12px); }
+}

@@ -1,7 +1,7 @@
 import { LuckTip } from "./LuckTip";
 import { countLabel } from "../../modules/html.js";
 import { formatOddsPct as percentLabel, formatPoints } from "../../modules/standings.js";
-import { TeamPicker, type TeamChoice, LeagueBack } from "./LeaguePicker";
+import { ExternalLink } from "../ExternalLink";
 import { ManagerAvatar, type Manager } from "./ManagerAvatar";
 
 interface Standing {
@@ -68,7 +68,6 @@ interface Props {
   leagueStatus: string;
   seasonType: string;
   multiWeek: boolean;
-  teams: TeamChoice[];
   showMyTeam: boolean;
 }
 export function Standings({
@@ -84,10 +83,8 @@ export function Standings({
   leagueStatus,
   seasonType,
   multiWeek,
-  teams,
   showMyTeam,
 }: Props) {
-  const teamPicker = <TeamPicker teams={teams} controlId="standings-team-select" />;
   const avatar = (manager: Manager, size: "sm" | "lg") => <ManagerAvatar manager={manager} size={size} />;
   function renderTeamIdentity(
     rosterId: string,
@@ -100,13 +97,14 @@ export function Standings({
     const manager = managerForRosterId(rosterId);
     const isMe = String(rosterId) === myRosterId;
     const teamName = showTeamName ? manager.teamName || "" : "";
-    const subtitle = [teamName, extra].filter(Boolean).join(" · ");
+    const owner = manager.displayName || manager.name || `Roster ${rosterId}`;
+    const subtitle = [teamName && teamName !== owner ? owner : "", extra].filter(Boolean).join(" · ");
     return (
       <span className={`team-identity ${isMe ? "you" : ""}`}>
-        {avatar(manager, size)}
+        <span aria-hidden="true">{avatar(manager, size)}</span>
         <span className="team-identity-copy">
           <strong>
-            <span className="team-name">{manager.displayName}</span>
+            <span className="team-name">{teamName || owner}</span>
             {isMe ? <span className="you-chip">You</span> : ""}
           </strong>
           {subtitle ? <span>{subtitle}</span> : ""}
@@ -120,21 +118,12 @@ export function Standings({
     return luck > 0 ? "up" : "down";
   }
 
-  // Luck in plain words (ticket 036), with real numbers.
-  function luckLine(team: Standing) {
-    const expected = Number(team?.expectedWins) || 0;
-    const actual = Number(team?.headToHeadWins) || 0;
-    return `Playing every team every week: ${expected.toFixed(1)} wins. Actual: ${actual}. Luck ${formatLuck(actual - expected)}.`;
-  }
-
   function luckExplainer(model: Model) {
-    const base =
-      "Luck = actual wins minus the wins you'd have if you played every team every week. Above zero, your schedule helped.";
     const mine = myRosterId ? model.teams.get(String(myRosterId)) : null;
-    if (!mine?.gamesPlayed) return base;
+    if (!mine?.gamesPlayed) return "";
     const expected = Number(mine.expectedWins) || 0;
     const actual = Number(mine.headToHeadWins) || 0;
-    return `If you'd played every team every week, you'd have ${expected.toFixed(1)} wins. You actually have ${actual}. Luck = ${actual} − ${expected.toFixed(1)} = ${formatLuck(actual - expected)}. Above zero means your schedule helped; below zero means it hurt.`;
+    return `You have ${actual} head-to-head wins against ${expected.toFixed(1)} expected. Your luck is ${formatLuck(mine.luck)}. Above zero means your schedule helped.`;
   }
 
   function formatLuck(luck: number) {
@@ -154,7 +143,10 @@ export function Standings({
       return (
         <section className="workspace-panel my-playoff-standing">
           {heading}
-          {teamPicker}
+          <p>Tell us which team is yours to see your playoff outlook.</p>
+          <button type="button" onClick={() => document.getElementById("league-switcher")?.click()}>
+            Choose my team
+          </button>
         </section>
       );
     }
@@ -310,16 +302,11 @@ export function Standings({
         ) : (
           ""
         )}
-        <div className="standings-legend muted small">
-          <span>
-            Luck: real wins minus all-play expected wins. <LuckTip text={luckExplainer(model)} />
-          </span>
-          {model.medianGames ? <span>Includes weekly median games.</span> : ""}
-        </div>
+        <LuckTip text={luckExplainer(model)} medianGames={model.medianGames} />
         {!hasGames ? <p className="standings-not-started">Standings begin after Week {model.startWeek || 1}.</p> : ""}
         <div className="standings-table" hidden={!hasGames}>
           <div className="standings-head">
-            <span>{rankLabel}</span>
+            <span>Rank</span>
             <span>Team</span>
             <span>Record</span>
             <span className="col-pf">Points</span>
@@ -380,41 +367,49 @@ export function Standings({
           Out
         </span>,
       );
-    const streakLabel = team.streak?.length ? team.streak.label : "—";
+    const played = team.gamesPlayed || team.wins + team.losses + team.ties;
+    const stats = [
+      { label: "Points for", key: "pf", value: played ? formatPoints(team.pf) : "—" },
+      { label: "Points against", key: "pa", value: played ? formatPoints(team.pa) : "—" },
+      { label: "Streak", key: "streak", value: team.streak?.length ? team.streak.label : "—" },
+      { label: "All-play", key: "allplay", value: team.allPlayGames ? team.allPlayRecord : "—" },
+    ];
     return (
-      <div
-        key={team.rosterId}
-        className={`standings-row ${String(team.rosterId) === myRosterId ? "you" : ""} ${showLine ? "playoff-line" : ""}`}
-        data-action="set-lens-teams"
-        data-roster-id={team.rosterId}
-        role="link"
-        tabIndex={0}
-        aria-label={`${team.name}, ${rankLabel} ${position}${hasGames && seed ? `, playoff seed ${seed}` : ""}, ${team.recordLabel}. Open team page`}
-      >
-        <span className="rank-number">{position}</span>
-        <div className="standings-team">
-          {renderTeamIdentity(team.rosterId, { showTeamName: false })}
-          <span className="standings-badges">{badges}</span>
-        </div>
-        <span className="mono">{team.recordLabel}</span>
-        <span className="mono col-pf">
-          {team.gamesPlayed || team.wins + team.losses + team.ties ? formatPoints(team.pf) : "—"}
-        </span>
-        <span className="mono col-pa">
-          {team.gamesPlayed || team.wins + team.losses + team.ties ? formatPoints(team.pa) : "—"}
-        </span>
-        <span
-          className={`streak col-streak ${team.streak?.type === "W" ? "up" : team.streak?.type === "L" ? "down" : ""}`}
+      <div key={team.rosterId} className={`standings-entry${showLine ? " playoff-line" : ""}`}>
+        <a
+          className={`standings-row${String(team.rosterId) === myRosterId ? " you" : ""}`}
+          href={`/l/${encodeURIComponent(leagueId)}/team?team=${encodeURIComponent(team.rosterId)}`}
+          data-action="set-lens-teams"
+          data-roster-id={team.rosterId}
         >
-          {streakLabel}
-        </span>
-        <span className="mono col-allplay">{team.allPlayGames ? team.allPlayRecord : "—"}</span>
-        <span
-          className={`mono luck col-luck ${luckClass(team.luck)}`}
-          title={team.gamesPlayed ? luckLine(team) : undefined}
-        >
-          {team.gamesPlayed ? formatLuck(team.luck) : "—"}
-        </span>
+          <span className="rank-number"><span className="sr-only">{rankLabel} </span>{position}</span>
+          <span className="standings-team">
+            {renderTeamIdentity(team.rosterId)}
+            <span className="standings-badges">{badges}</span>
+          </span>
+          <span className="mono"><span className="sr-only">Record </span>{team.recordLabel}</span>
+          {stats.map((stat) => (
+            <span key={stat.key} className={`mono col-${stat.key}`}>
+              <span className="sr-only">{stat.label} </span>{stat.value}
+            </span>
+          ))}
+          <span className={`mono luck col-luck ${luckClass(team.luck)}`}>
+            <span className="sr-only">Luck </span>{team.gamesPlayed ? formatLuck(team.luck) : "—"}
+          </span>
+        </a>
+        <details className="standings-details">
+          <summary>
+            <span className="sr-only">Details for {team.teamName || team.name}</span>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </summary>
+          <dl>
+            {stats.map((stat) => (
+              <div key={stat.key}><dt>{stat.label}</dt><dd>{stat.value}</dd></div>
+            ))}
+          </dl>
+        </details>
       </div>
     );
   }
@@ -481,9 +476,7 @@ export function Standings({
             </p>
           )}
           <p>
-            <a href={bracketUrl} target="_blank" rel="noopener noreferrer">
-              Playoff bracket on Sleeper ↗
-            </a>
+            <ExternalLink href={bracketUrl}>Playoff bracket on Sleeper</ExternalLink>
           </p>
         </section>
       );
@@ -599,22 +592,16 @@ export function Standings({
   );
 }
 export function StandingsPage({
-  leagueId,
-  name,
   status,
   savedNote,
   standings,
 }: {
-  leagueId: string;
-  name: string;
   status: string;
   savedNote?: string;
   standings: Props | null;
 }) {
   return (
     <>
-      <LeagueBack leagueId={leagueId} />
-      <h2>{name}</h2>
       <p className="muted small">{status}</p>
       {savedNote && (
         <p className="league-saved-note" role="status">

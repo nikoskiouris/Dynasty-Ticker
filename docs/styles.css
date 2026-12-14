@@ -1342,10 +1342,14 @@ body:not(.league-loaded) .workspace-header {
 /* Standings --------------------------------------------------------------- */
 
 .standings-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 1rem;
-  margin: -0.3rem 0 0.7rem;
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-row);
+  color: var(--muted);
+}
+
+.standings-legend p {
+  max-width: 64ch;
+  margin: var(--sp-2) 0;
 }
 
 .standings-table {
@@ -1356,7 +1360,7 @@ body:not(.league-loaded) .workspace-header {
 .standings-head,
 .standings-row {
   display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1.7fr) 3.6rem 4.4rem 7.6rem 5.2rem 4.4rem 3.2rem;
+  grid-template-columns: 40px minmax(0, 1fr) 60px 75px 78px 60px 74px 50px;
   gap: 0.55rem;
   align-items: center;
 }
@@ -1371,7 +1375,7 @@ body:not(.league-loaded) .workspace-header {
 }
 
 .standings-head span:not(:nth-child(2)),
-.standings-row > span:not(.rank-number) {
+.standings-row > span:not(.rank-number,.standings-team) {
   text-align: right;
 }
 
@@ -1394,17 +1398,17 @@ body:not(.league-loaded) .workspace-header {
   background: var(--team-a-soft);
 }
 
-.standings-row.playoff-line {
+.standings-entry.playoff-line {
   position: relative;
-  margin-bottom: 0.9rem;
+  margin-bottom: 22px;
 }
 
-.standings-row.playoff-line::after {
+.standings-entry.playoff-line::after {
   content: "playoff line";
   position: absolute;
   left: 0.6rem;
   right: 0.6rem;
-  bottom: -0.78rem;
+  bottom: -6px;
   height: 1px;
   border-top: 1px dashed var(--amber);
   color: var(--amber);
@@ -3113,15 +3117,6 @@ a.inline-link:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .standings-head,
-  .standings-row {
-    grid-template-columns: 3.5rem minmax(0, 1.7fr) 3.6rem 4.4rem 5.2rem 3.2rem;
-  }
-
-  .col-pa,
-  .col-allplay {
-    display: none;
-  }
 }
 
 @media (max-width: 860px) {
@@ -3154,16 +3149,6 @@ a.inline-link:hover {
 
   .section-copy {
     text-align: left;
-  }
-
-  /* iPad portrait keeps points for; phones (<620px) drop it. */
-  .standings-head,
-  .standings-row {
-    grid-template-columns: 3.5rem minmax(0, 1.7fr) 3.6rem 4.4rem 3.2rem;
-  }
-
-  .col-streak {
-    display: none;
   }
 
   .odds-head,
@@ -3275,25 +3260,9 @@ a.inline-link:hover {
     display: none;
   }
 
-  /* Phone desk nav: sections live in the side board.
-     Tap a section and its rooms drop open.
-     The page itself is the info. */
-
-  .standings-table,
   .odds-table {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-  }
-
-  .standings-head,
-  .standings-row {
-    grid-template-columns: 3rem minmax(0, 1fr) 3.4rem 2.8rem;
-    gap: 0.4rem;
-  }
-
-  .standings-head .col-pf,
-  .standings-row .col-pf {
-    display: none;
   }
 
   .sheet-summary {
@@ -4242,7 +4211,6 @@ button.ranks-row.you:hover {
 
 /* Landing owns the username search until the wide board is the control panel.
    Then the rail form is the way in, and the stage is the board. */
-body:not(.league-loaded) #identity-section,
 body.league-loaded #landing {
   display: none;
 }
@@ -4664,25 +4632,7 @@ h1,
     display: none;
   }
 
-  body.league-loaded #identity-section:not(.hidden) {
-    display: flex;
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 0.55rem;
-    width: auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
 
-  body.league-loaded #me-select {
-    width: 14rem;
-    min-height: var(--input-h);
-    box-shadow: none;
-  }
 
   body.league-loaded .rail-footer {
     margin: 0 0 0 auto;
@@ -4970,9 +4920,6 @@ details.workspace-panel > summary,
     width: 100%;
   }
 
-  body.league-loaded #me-select {
-    width: min(16rem, 46vw);
-  }
 
   /* /players and other public boards have no league rail. The empty wordmark
      strip was a 51px sticky bar. Phone .mobile-chrome scroll-reveal stays. */
@@ -5144,7 +5091,6 @@ input,
 .landing-search-row input,
 body:not(.league-loaded) .landing-search-row input,
 body.league-loaded .league-module input,
-body.league-loaded #me-select,
 select,
 select[data-change="lens-roster"] {
   min-height: var(--tap-min);
@@ -5158,9 +5104,6 @@ select[data-change="lens-roster"] {
   row-gap: calc(var(--tap-min) - var(--chip-h) + 2px);
 }
 
-#me-select {
-  min-height: var(--tap-min);
-}
 
 .ghost-btn:focus-visible,
 button.ranks-chip:focus-visible,
@@ -6330,8 +6273,6 @@ body.launch-open .workspace { display:block; }
   .odds-team .standings-badges:empty { display: none; }
 }
 .odds-head > span { white-space: nowrap; }
-.standings-row[role="link"] { cursor: pointer; }
-.standings-row[role="link"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .rank-add-hint { display: inline-block; text-decoration: none; margin-left: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); white-space: nowrap; }
 
 /* More hit areas, the same way as above: an empty ::before grows the target

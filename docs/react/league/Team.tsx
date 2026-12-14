@@ -1,6 +1,6 @@
 import { LeagueSelect } from "./LeagueSelect";
 import { useState, type ComponentProps } from "react";
-import { LeagueBack, TeamPicker, type TeamChoice } from "./LeaguePicker";
+import { type TeamChoice } from "./LeaguePicker";
 import { ManagerAvatar, type Manager } from "./ManagerAvatar";
 import { PlayerFace } from "../PlayerFace";
 import { ValueTrend, ValuesFreshness, type ValueUpdate } from "../PlayerValue";
@@ -16,7 +16,7 @@ export function PowerDashboard({
   loading?: boolean;
   positions?: { position: string; percentile: number; rankLabel: string; label: string }[];
 }) {
-  if (teams?.length) return <TeamPicker teams={teams} controlId="team-page-select" />;
+  if (teams?.length) return <button type="button" onClick={() => document.getElementById("league-switcher")?.click()}>Choose my team</button>;
   if (status)
     return (
       <p
@@ -72,13 +72,12 @@ export function TeamHeader({
 }) {
   return (
     <>
-      {leagueId && <LeagueBack leagueId={leagueId} />}
       {manager && (
         <>
           <div className="team-header-row">
             <ManagerAvatar manager={manager} />
             <div>
-              <h2>{manager.teamName || manager.displayName || "Team"}</h2>
+              <h2>{viewingOther && "Viewing "}{manager.teamName || manager.displayName || "Team"}</h2>
               <p className="muted small">
                 {[manager.teamName ? manager.displayName : "", record].filter(Boolean).join(" · ")}
               </p>

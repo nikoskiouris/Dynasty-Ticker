@@ -2,7 +2,7 @@ import { createElement, Fragment } from "react";
 import { renderInto, unmountFrom } from "./react/render";
 import { Landing } from "./react/shell/Landing";
 import { TeamHeader, PowerDashboard, TeamHighlights, RosterDirectory, RosterSheet } from "./react/league/Team";
-import { LeagueBack, LeaguePicker, ManagerOptions } from "./react/league/LeaguePicker";
+import { LeaguePicker } from "./react/league/LeaguePicker";
 import { LeagueHub } from "./react/league/LeagueHub";
 import { LeagueOffers } from "./react/league/LeagueOffers";
 import { Standings, StandingsPage } from "./react/league/Standings";
@@ -29,7 +29,7 @@ import { tradeFairness, tradeValueExplanation } from "./modules/trade-fairness.j
 import { sharedPackages } from "./modules/shared-trade-glance.js";
 import { readDatedValueSnapshot } from "./modules/trade-date-price.js";
 import { safeStorage } from "./modules/safe-storage.js";
-import { forgetLastLeague, readLastLeague, writeLastLeague } from "./modules/last-league.js";
+import { forgetLastLeague, readLastLeague, writeLastLeague, savedTeam, rememberTeam } from "./modules/last-league.js";
 import {
   buildSeasonModel,
   simulateSeason,
@@ -307,8 +307,6 @@ const el = {
   landingSearchStatus: document.querySelector("#landing-search-status"),
   landingSearchStatusText: document.querySelector("#landing-search-status-text"),
   landingSearchRetry: document.querySelector("#landing-search-retry"),
-  identitySection: document.querySelector("#identity-section"),
-  meSelect: document.querySelector("#me-select"),
   powerSection: document.querySelector("#power-section"),
   powerDashboard: document.querySelector("#power-dashboard"),
   workspace: document.querySelector(".workspace"),
@@ -374,8 +372,6 @@ let lastSimSignature = "";
 let leagueTradeSideCache = { key: "", sides: [] };
 let franchiseIndexCache = { key: "", index: null };
 let applyingHistory = false;
-let managerSelectorHydrating = false;
-let managerSelectorHydrateEpoch = 0;
 let seasonStatsCache = { season: "", stats: null };
 let bootRoute = null;
 let connectNextPlace = null;
@@ -488,8 +484,7 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action='disconnect-league']");
   if (!button) return;
   event.preventDefault();
-  // The trade draft is stored, so it survives. Back to the no-league desk.
-  window.location.assign("/");
+  disconnectLeague();
 });
 el.landingUsernameForm?.addEventListener("submit", requestFindLeagues);
 el.sleeperUsername?.addEventListener("input", () => {
@@ -514,9 +509,10 @@ el.workspace?.addEventListener("focusout", () => {
   // Focus lands after focusout; a tap on another field keeps the render held.
   setTimeout(() => pageRenderQueue.release(), 0);
 });
-el.meSelect?.addEventListener("change", () => {
-  if (managerSelectorHydrating) return;
-  state.meRosterId = Number(el.meSelect.value);
+function switchMyTeam(id) {
+  const roster = findNormalizedRoster(id);
+  if (!roster) return;
+  state.meRosterId = Number(roster.rosterId);
   state.mePickedByUser = true;
   rememberLastLeague();
   state.lensRosterId = null;
@@ -525,7 +521,24 @@ el.meSelect?.addEventListener("change", () => {
   renderActivePage();
   renderSessionSnapshot();
   updateUrlState({ mode: "replace" });
-});
+}
+
+function disconnectLeague() {
+  rememberTeam(state.leagueId || readLastLeague()?.leagueId, null);
+  forgetLastLeague();
+  leagueLoader.drop();
+  unloadLeague();
+  state.sleeperUser = null;
+  state.userLeagues = [];
+  if (el.sleeperUsername) el.sleeperUsername.value = "";
+  collapseLeaguePicker();
+  if (state.activePage === "league") navigateTool("/leagues");
+  else {
+    renderActivePage();
+    updateUrlState({ mode: "replace" });
+  }
+}
+
 let offerPlayerId = "";
 let offerRosterKey = "";
 let offerPosition = "";
@@ -573,11 +586,7 @@ function leagueOfferPanel(moveOnly = false) {
   return createElement(LeagueOffers, {
     moveOnly, move, ranking, position: offerPosition,
     players, selected, offers, totalTeams: state.normalizedRosters.length, status,
-    chooseTeam: mine ? undefined : () => {
-      const switcher = document.getElementById("league-switcher");
-      if (switcher) switcher.click();
-      else document.getElementById("hub-team-select")?.focus();
-    },
+    chooseTeam: mine ? undefined : () => document.getElementById("league-switcher")?.click(),
     onSelect(id, position, reveal) {
       offerPlayerId = id;
       offerPosition = position;
@@ -592,15 +601,6 @@ function leagueOfferPanel(moveOnly = false) {
   });
 }
 
-// League page team pickers drive the same Manager select.
-document.addEventListener("change", (event) => {
-  if (!["hub-team-select", "team-page-select", "standings-team-select"].includes(event.target?.id) || !el.meSelect || !event.target.value) return;
-  applyMeSelectValue(event.target.value);
-  el.meSelect.dispatchEvent(new Event("change"));
-  if (event.target.id === "standings-team-select") {
-    document.querySelector("#my-playoff-heading")?.focus({ preventScroll: true });
-  }
-});
 document.addEventListener("submit", (event) => {
   const form = event.target.closest?.("[data-preview-connect]");
   if (!form) return;
@@ -681,7 +681,7 @@ document.addEventListener("focusin", () => {
   requestAnimationFrame(() => restoreHeldFocus());
 }, true);
 if (bootRoute?.badLeague) {
-  showLeagueNotFound();
+  showLeagueNotFound(bootRoute.badLeagueId);
 } else if (!(bootRoute?.leagueId || parseShareParams(window.location.search).leagueId)) {
   const place = state.pendingPlace || { page: bootRoute.page, room: bootRoute.room };
   state.pendingPlace = null;
@@ -712,15 +712,15 @@ document.addEventListener("click", (event) => {
   focusable?.focus?.({ preventScroll: true });
 });
 document.addEventListener("click", event => {
-  const link = event.target.closest(".site-masthead a, #home-page a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
-  if (!link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest(".site-masthead a, .bottom-nav a, .league-nav a, .league-switcher a, #home-page a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
+  if (event.defaultPrevented || !link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const href = link.getAttribute("href");
   // Standalone documents are outside the desk router.
   if (!href?.startsWith("/") || link.dataset.tool === "tape" || href === "/methodology") return;
   event.preventDefault();
   const before = routePlaceNow();
   navigateTool(href);
-  if (link.closest(".site-masthead, #home-page")) requestAnimationFrame(() => focusClickedRoute(before));
+  if (link.closest(".site-masthead, .bottom-nav, .league-nav, .league-switcher, #home-page")) requestAnimationFrame(() => focusClickedRoute(before));
 });
 if (typeof history.scrollRestoration === "string") history.scrollRestoration = "manual";
 ensureRouteLive(document);
@@ -818,10 +818,18 @@ function navigateTool(href) {
     }
     state.pendingPlace = { page: "league", room };
     if (sameLeague) {
-      if (room === "team") setLensRoster(parseShareParams(url.search).teamRosterId);
+      if (room === "team") {
+        setLensRoster(parseShareParams(url.search).teamRosterId);
+        if (teamsRosterVisible()) {
+          renderActivePage();
+          updateUrlState({ mode: "replace" });
+          window.scrollTo(0, 0);
+          return;
+        }
+      }
       openRoom("league", room, { history: "push", scroll: "top" });
     } else {
-      restoreLeagueManager(id, parseShareParams(url.search).meRosterId);
+      requestRosterView(id, parseShareParams(url.search));
       void loadLeagueById(id);
     }
   }
@@ -959,7 +967,13 @@ function syncPlayersBoardFlag() {
   const leagueTool = state.activePage === "leagues" || state.activePage === "league" || leagueMissing || sleeperUnreachable;
   const rankingsTool = playersBoardOpen || Boolean(state.ranks?.selectedId);
   syncSiteNavigation({
-    tool: state.activePage === "home" ? null : leagueTool ? "leagues" : rankingsTool ? "rankings" : "trade",
+    tool: state.activePage === "home" && !leagueTool ? null : leagueTool ? "leagues" : rankingsTool ? "rankings" : "trade",
+    leagueId: state.leagueId, leagueName: state.leagueName,
+    room: state.activePage === "league" && !leagueMissing && !sleeperUnreachable ? getRoom("league") : "",
+    avatar: sleeperAvatarUrl(state.league?.avatar),
+    teamId: connectedRosterId(), teamName: state.leagueId ? hubTeamName() : "",
+    teams: state.leagueId ? leagueTeamChoices() : [], leagues: state.userLeagues,
+    switchTeam: switchMyTeam, disconnect: disconnectLeague,
   });
   document.documentElement.toggleAttribute("data-players-board", playersBoardOpen || /^\/players\/?$/.test(window.location.pathname));
   // /player/<id> is the player page: the card alone, no calculator or board list.
@@ -1128,8 +1142,7 @@ function renderLeagueTradePage() {
     if (archive?.leagueId === String(state.leagueId)) {
       paintTradeLog(host, { ...tradeLogContext(archive, season), loadingMessage: message });
     } else {
-      renderInto(host, createElement(Fragment, null, createElement(LeagueBack, { leagueId: state.leagueId }),
-        createElement("p", { role: "status" }, message)));
+      renderInto(host, createElement("p", { role: "status" }, message));
     }
     return;
   }
@@ -1274,7 +1287,7 @@ function renderActivePage() {
     });
     if (host) renderInto(host, createElement(LeagueHub, {
       league: state.league, leagueId: state.leagueId, summary, myTeam: hubTeamName(), myRosterId,
-      teams: matchedSleeperRosterId() ? [] : leagueTeamChoices(), caveat: marketCaveat(state.league),
+      caveat: marketCaveat(state.league),
       savedNote: savedLeagueNote(), loading: !(archive?.leagueId === state.leagueId || state.leagueHistory.length),
       offers: leagueOfferPanel(),
     }));
@@ -1288,7 +1301,7 @@ function renderActivePage() {
       const savedAt = state.seasonSavedAt || state.leagueSavedAt;
       const live = model?.currentWeekEntry?.isLive && !savedAt;
       renderInto(host, createElement(StandingsPage, {
-        leagueId: state.leagueId, name: state.leagueName || "League", savedNote: savedAt ? savedLeagueNote(savedAt) : "",
+        savedNote: savedAt ? savedLeagueNote(savedAt) : "",
         status: state.league?.status === "pre_draft" ? "This league hasn't drafted yet." : `${live ? "Live · " : ""}Week ${model?.currentWeek || "—"}`,
         standings: model && standingsProps(model, sim, true),
       }));
@@ -1702,13 +1715,16 @@ function refocusCalc(preferred, fallbackSelector) {
   if (shown(target)) target.focus({ preventScroll: true });
 }
 
-function restoreLeagueManager(leagueId, requestedRosterId) {
-  // A shared URL can choose a team to view. Only this browser's own saved
-  // selection identifies its manager.
-  const last = leagueId ? readLastLeague() : null;
-  const savedRoster = last?.provider === "sleeper" && last.leagueId === String(leagueId) ? last.rosterId : null;
-  state.pendingMeRosterId = savedRoster || null;
-  state.pendingLensRosterId = requestedRosterId || null;
+function requestRosterView(leagueId, parsed) {
+  // Legacy ?me= links may select a view, never this browser's identity.
+  state.pendingLensLeagueId = String(leagueId || "");
+  state.pendingLensRosterId = parsed.teamRosterId || parsed.meRosterId || null;
+}
+
+function savedLeagueManager(leagueId) {
+  const last = readLastLeague();
+  const prior = last?.provider === "sleeper" && last.leagueId === String(leagueId) ? last.rosterId : null;
+  return savedTeam(leagueId) || prior || null;
 }
 
 function bootFromUrl() {
@@ -1721,8 +1737,7 @@ function bootFromUrl() {
   bootRoute = route;
   const parsed = parseShareParams(window.location.search);
   if (parsed.invalidLeague) showInvalidLeagueLink();
-  restoreLeagueManager(route.leagueId || parsed.leagueId, parsed.meRosterId);
-  if (parsed.teamRosterId) state.pendingLensRosterId = parsed.teamRosterId;
+  requestRosterView(route.leagueId || parsed.leagueId, parsed);
   const hashToken = String(window.location.hash || "").replace(/^#/, "");
   const routeDrivesPlace = !route.unknown && !route.badLeague && !(route.name === "home" && (parsed.tab || hashToken));
   if (route.badLeague) {
@@ -2290,7 +2305,7 @@ function applyDeskPopState(historyState) {
   }
   if (route.badLeague) {
     if (state.leagueId) unloadLeague();
-    showLeagueNotFound();
+    showLeagueNotFound(route.badLeagueId);
     return;
   }
   hideLeagueNotFound();
@@ -2310,8 +2325,7 @@ function applyDeskPopState(historyState) {
     state.pendingPlace = { page: route.page || parsed.tab, room: route.room || parsed.view };
     if (!state.pendingPlace.page && parsed.tab) state.pendingPlace = { page: parsed.tab, room: parsed.view };
     if (parsed.week) state.pendingWeek = parsed.week;
-    restoreLeagueManager(leagueId, parsed.meRosterId);
-    if (parsed.teamRosterId) state.pendingLensRosterId = parsed.teamRosterId;
+    requestRosterView(leagueId, parsed);
     void loadLeagueById(leagueId, { fromHistory: true });
     return;
   }
@@ -2552,6 +2566,7 @@ function rememberLastLeague() {
   if (!state.leagueId) return;
   // Save a team only when it is really yours; a later visit restores it as yours.
   const me = connectedRosterId() ? getMyRoster() : null;
+  if (me) rememberTeam(state.leagueId, me.rosterId);
   writeLastLeague({
     leagueId: state.leagueId,
     leagueName: state.leagueName,
@@ -2676,17 +2691,10 @@ function hubTeamName() {
   return manager?.teamName || manager?.displayName || "";
 }
 
-function matchedSleeperRosterId() {
-  const userId = String(state.sleeperUser?.user_id || "");
-  if (!userId) return "";
-  const raw = (state.rosters || []).find((roster) => String(roster?.owner_id || "") === userId
-    || (Array.isArray(roster?.co_owners) && roster.co_owners.map(String).includes(userId)));
-  return raw ? String(raw.roster_id) : "";
+function connectedRosterId() {
+  return state.meRosterId == null ? "" : String(state.meRosterId);
 }
 
-function connectedRosterId() {
-  return matchedSleeperRosterId() || (state.mePickedByUser && state.meRosterId != null ? String(state.meRosterId) : "");
-}
 
 function goSiteHome({ history = "push" } = {}) {
   setActivePage("home", { history, scroll: "top" });
@@ -2701,7 +2709,7 @@ function goSiteHome({ history = "push" } = {}) {
 
 function guestRouteHeading() {
   const path = String(window.location.pathname || "/").replace(/\/+$/, "") || "/";
-  // The page's hidden h1 names the page on screen (the redesign's names).
+  // Non-heading text for the current route.
   const player = state.ranks?.selectedId ? routedPlayerName() : "";
   if (player) return player;
   if (playersBoardShown()) return ROUTE_PLAYERS_TITLE;
@@ -2761,7 +2769,7 @@ function renderLeagueHero() {
             : "Matchups are syncing.";
   paintLeagueHero(host, {
     eyebrow,
-    title: state.leagueName,
+    title: getRoom() === "hub" ? "" : state.leagueName,
     avatar: sleeperAvatarUrl(league.avatar),
     description: `${format}. ${status}${trophy ? ` Reigning champion: "${trophy}".` : ""}`,
   });
@@ -3086,7 +3094,6 @@ function unloadLeague() {
   state.pendingPlace = null;
   state.transactions = [];
   state.transactionsLoaded = false;
-  el.identitySection?.classList.add("hidden");
   document.body.classList.remove("league-loaded");
   renderSessionSnapshot();
 }
@@ -3098,7 +3105,6 @@ function blankDeskForLeagueSwitch() {
   invalidatePlayerLoads();
   startLeagueLoadingUi();
   hideAppPages();
-  el.identitySection?.classList.add("hidden");
   renderSessionSnapshot();
 }
 
@@ -3180,13 +3186,13 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
     state.trendingLoaded = false;
     state.playerMetadataFailed = false;
     if (!sameLeague) {
+      state.pendingMeRosterId = savedLeagueManager(leagueId);
       resetTradeFilters();
       state.standingsView = "overall";
       state.activePage = DEFAULT_PAGE;
       state.rooms = { ...DEFAULT_ROOMS };
       state.meRosterId = null;
       state.mePickedByUser = false;
-      if (el.meSelect) renderInto(el.meSelect, null);
       state.homeWeek = null;
       state.awardsWeek = null;
     }
@@ -3249,14 +3255,13 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
     // No URL write yet: the landing is still showing, so it would replace the
     // route with "/" for a moment (an extra "/" pageview and landing_view).
     // showAppPages below writes the real route.
-    hydrateManagerSelector({ syncUrl: false });
+    restoreMyTeam();
     if (state.pendingLensRosterId != null) {
       // Only a roster in this league; an unknown ?team= is dropped from the URL.
-      if (findNormalizedRoster(state.pendingLensRosterId)) setLensRoster(state.pendingLensRosterId);
+      if (state.pendingLensLeagueId === String(leagueId) && findNormalizedRoster(state.pendingLensRosterId)) setLensRoster(state.pendingLensRosterId);
       state.pendingLensRosterId = null;
     }
     renderSessionSnapshot();
-    el.identitySection?.classList.remove("hidden");
     if (state.pendingWeek) {
       state.homeWeek = state.pendingWeek;
       state.awardsWeek = state.pendingWeek;
@@ -3925,7 +3930,8 @@ function commitPlayerDirectory(players, { failed = false, epoch = playerLoadEpoc
     rosters: state.previousRosters,
   }, state.tradedPicks, state.currentDraftContext);
   invalidateSeasonCaches();
-  if (hydrate) hydrateManagerSelector();
+  // Refreshed player metadata must not change the identity chosen at connection.
+  if (hydrate) renderSessionSnapshot();
   requestActivePageRender();
 }
 
@@ -4020,64 +4026,29 @@ function waitForNextPaint() {
   });
 }
 
-function applyMeSelectValue(rosterId) {
-  if (!el.meSelect || rosterId == null || rosterId === "") return;
-  const token = String(rosterId);
-  el.meSelect.value = token;
-  const index = [...el.meSelect.options].findIndex((option) => option.value === token);
-  if (index >= 0) {
-    el.meSelect.selectedIndex = index;
-    el.meSelect.options[index].selected = true;
-  }
-}
-
-function hydrateManagerSelector({ syncUrl = true } = {}) {
-  if (!el.meSelect) return;
-  const epoch = ++managerSelectorHydrateEpoch;
-  managerSelectorHydrating = true;
+function restoreMyTeam() {
   const chosen = resolveDefaultMeRoster({
     rosters: state.normalizedRosters,
     pendingMeRosterId: state.pendingMeRosterId,
-    selectedRosterId: el.meSelect.value || state.meRosterId,
+    selectedRosterId: state.meRosterId,
     sleeperUser: state.sleeperUser,
     rawRosters: state.rosters,
     userPickedMe: state.mePickedByUser,
   });
-  const restoredMine = chosen && state.pendingMeRosterId != null && String(chosen.rosterId) === String(state.pendingMeRosterId);
   state.pendingMeRosterId = null;
-  renderInto(el.meSelect, createElement(ManagerOptions, { rosters: state.normalizedRosters, selected: chosen?.rosterId }));
-  el.meSelect.value = chosen ? String(chosen.rosterId) : "";
-  if (chosen) {
-    state.meRosterId = chosen.rosterId;
-    if (restoredMine) state.mePickedByUser = true;
-    applyMeSelectValue(chosen.rosterId);
-  } else {
-    state.meRosterId = null;
-  }
+  state.meRosterId = chosen?.rosterId ?? null;
+  state.mePickedByUser = Boolean(chosen);
   pruneSelectedOutgoingAssets();
   pruneExcludedOutgoingAssets();
-  renderSessionSnapshot();
-  requestActivePageRender();
-  if (syncUrl) updateUrlState({ mode: "replace" });
-  requestAnimationFrame(() => {
-    if (epoch !== managerSelectorHydrateEpoch) return;
-    if (chosen) applyMeSelectValue(chosen.rosterId);
-    managerSelectorHydrating = false;
-  });
 }
 
 function currentMeRosterId() {
-  const fromState = Number(state.meRosterId);
-  if (Number.isFinite(fromState) && fromState > 0) return fromState;
-  const fromSelect = Number(el.meSelect?.value);
-  if (Number.isFinite(fromSelect) && fromSelect > 0) return fromSelect;
-  return null;
+  return Number(state.meRosterId) || null;
 }
 
 function getMyRoster() {
   const meRosterId = currentMeRosterId();
   if (!meRosterId) return null;
-  state.meRosterId = meRosterId;
   return state.normalizedRosters.find((roster) => Number(roster.rosterId) === meRosterId) || null;
 }
 
@@ -4373,7 +4344,7 @@ function renderLeagueGuest() {
 function standingsProps(model, sim, showMyTeam) {
   const entry = state.leagueHistory.find(item => item.isCurrent);
   return {
-    model, sim, showMyTeam, myRosterId: connectedRosterId(), teams: leagueTeamChoices(), managerForRosterId,
+    model, sim, showMyTeam, myRosterId: connectedRosterId(), managerForRosterId,
     leagueId: state.leagueId, leagueStatus: state.league?.status, seasonType: state.nflState?.season_type,
     multiWeek: Boolean(Number(state.league?.settings?.playoff_round_type)), standingsView: state.standingsView,
     seasonLoadError: state.seasonLoadError, bracket: entry?.winnersBracket || [],
@@ -4421,7 +4392,7 @@ function renderTeamExtras() {
   const mine = roster && String(roster.rosterId) === String(connectedRosterId());
   if (move) renderInto(move, mine ? leagueOfferPanel(true) : null);
   if (!roster) {
-    if (header) renderInto(header, state.leagueId ? createElement(LeagueBack, { leagueId: state.leagueId }) : null);
+    if (header) renderInto(header, null);
     section?.classList.add("hidden");
     return;
   }
@@ -5830,13 +5801,6 @@ function openConnectPrompt() {
 
 function handleWorkspaceKeydown(event) {
   if (event.isComposing) return;
-  // Clickable rows (Standings) are role="link": Enter opens them like a click.
-  const row = event.target?.closest?.('[role="link"][data-action]');
-  if (row && row === event.target && event.key === "Enter") {
-    event.preventDefault();
-    row.click();
-    return;
-  }
   if (event.key !== "Enter" && event.key !== " ") return;
   const target = event.target.closest("[data-action][role='button']");
   if (!target || event.target !== target || !el.workspace?.contains(target)) return;
@@ -5994,17 +5958,19 @@ function handleWorkspaceClick(event) {
       setLensRoster(null);
       renderActivePage();
       updateUrlState({ mode: "replace" });
-      // "Back to my team" is gone once you're back: keep focus on the team picker.
+      // The action disappears when returning to your roster.
       if (keyboard) focusWhenShown(['[data-change="lens-roster"]', "#league-team-heading"], { heading: true });
       break;
     }
     case "set-lens-teams": {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) break;
+      event.preventDefault();
       setLensRoster(target.dataset.rosterId);
       if (teamsRosterVisible()) {
         renderActivePage();
         updateUrlState({ mode: "replace" });
       } else openRoom("league", "team");
-      el.powerSection?.scrollIntoView({ behavior: smoothScroll(), block: "start" });
+      document.getElementById("league-team-heading")?.scrollIntoView({ behavior: smoothScroll(), block: "start" });
       break;
     }
     case "retry-values": {

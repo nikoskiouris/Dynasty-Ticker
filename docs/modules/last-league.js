@@ -59,3 +59,31 @@ export function lastLeagueHref(entry) {
   if (row.provider === "espn") return `/leagues?espn=${row.leagueId}${row.season ? "&season=" + row.season : ""}${row.rosterId ? "&team=" + row.rosterId : ""}`;
   return `/l/${row.leagueId}${row.rosterId ? `?me=${row.rosterId}` : ""}`;
 }
+
+// A Sleeper view link may change the roster on screen, never this device's identity.
+const MY_TEAMS_KEY = "dt:me:v1";
+function savedTeams(storage) {
+  try {
+    const rows = JSON.parse(storage?.getItem(MY_TEAMS_KEY) || "{}");
+    return rows && typeof rows === "object" && !Array.isArray(rows) ? rows : {};
+  } catch {
+    return {};
+  }
+}
+
+export function savedTeam(leagueId, storage = safeStorage("localStorage")) {
+  const id = Number(savedTeams(storage)[leagueId]);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export function rememberTeam(leagueId, rosterId, storage = safeStorage("localStorage")) {
+  if (!LEAGUE_ID.test(leagueId)) return;
+  const teams = savedTeams(storage);
+  if (Number.isInteger(Number(rosterId)) && Number(rosterId) > 0) teams[leagueId] = Number(rosterId);
+  else delete teams[leagueId];
+  try {
+    storage?.setItem(MY_TEAMS_KEY, JSON.stringify(teams));
+  } catch {
+    // The current selection remains available in memory.
+  }
+}

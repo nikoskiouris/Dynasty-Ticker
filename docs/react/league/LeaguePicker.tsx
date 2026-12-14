@@ -1,40 +1,9 @@
-import { LeagueSelect } from "./LeagueSelect";
 import { leagueFormat } from "../../modules/league-format.js";
 import { leagueStatusLabel } from "../../modules/league-search.js";
 import { sleeperAvatarUrl } from "../../modules/sleeper.js";
 
 type Id = string | number;
 export type TeamChoice = { id: Id; name: string };
-export function TeamPicker({
-  myTeam = "",
-  myRosterId = "",
-  teams,
-  controlId = "hub-team-select",
-}: {
-  myTeam?: string;
-  myRosterId?: Id;
-  teams: TeamChoice[];
-  controlId?: string;
-}) {
-  if (!teams.length) return myTeam ? <p>Viewing as {myTeam}</p> : null;
-  const chosen = myTeam ? String(myRosterId) : "";
-  return (
-    <p className="league-hub-pick">
-      <label htmlFor={controlId}>Your team</label>{" "}
-      <LeagueSelect selectedValue={chosen} id={controlId}>
-        {!chosen && <option value="">Select team</option>}
-        {[...teams]
-          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }))
-          .map((team) => (
-            <option key={team.id} value={team.id}>
-              {team.name}
-            </option>
-          ))}
-      </LeagueSelect>
-    </p>
-  );
-}
-
 interface LeagueOption {
   league_id: string;
   season: string;
@@ -94,40 +63,6 @@ export function LeaguePicker({
       )}
       {note && <p className="league-picker-note muted">{note}</p>}
     </>
-  );
-}
-export function ManagerOptions({
-  rosters,
-  selected,
-}: {
-  rosters: { rosterId: Id; manager?: { displayName?: string } }[];
-  selected?: Id;
-}) {
-  const sorted = [...rosters].sort((a, b) =>
-    (a.manager?.displayName || "").localeCompare(b.manager?.displayName || "", undefined, {
-      numeric: true,
-      sensitivity: "base",
-    }),
-  );
-  return (
-    <>
-      {!selected && <option value="">No team</option>}
-      {sorted.map((team) => (
-        <option key={team.rosterId} value={team.rosterId}>
-          {team.manager?.displayName || `Roster ${team.rosterId}`}
-        </option>
-      ))}
-    </>
-  );
-}
-
-export function LeagueBack({ leagueId }: { leagueId: string }) {
-  return (
-    <p>
-      <a className="league-back" href={`/l/${encodeURIComponent(leagueId)}`}>
-        ← League
-      </a>
-    </p>
   );
 }
 

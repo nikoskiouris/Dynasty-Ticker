@@ -1,6 +1,5 @@
 import type { ReactNode, ComponentProps } from "react";
-import { AlmanacMasthead, AlmanacStory } from "../almanac/Edition";
-import { TeamPicker, type TeamChoice } from "./LeaguePicker";
+import { AlmanacStory } from "../almanac/Edition";
 
 interface Summary {
   id: string;
@@ -19,7 +18,6 @@ interface Props {
   caveat?: string;
   myTeam?: string;
   myRosterId?: string;
-  teams: TeamChoice[];
   offers: ReactNode;
 }
 export function LeagueHub({
@@ -31,7 +29,6 @@ export function LeagueHub({
   caveat,
   myTeam,
   myRosterId,
-  teams,
   offers,
 }: Props) {
   if (!league || !summary) return <p role="status">Loading league…</p>;
@@ -39,38 +36,18 @@ export function LeagueHub({
   const historyHref = `/l/${id}/history`;
   return (
     <div className="almanac-hub">
-      <nav className="almanac-return" aria-label="League selection">
-        <a href="/leagues">← My Leagues</a>
-      </nav>
-      <AlmanacMasthead
-        leagueName={league.name || "League"}
-        section="Sleeper league"
-        edition={league.season || ""}
-        subtitle={format}
-        avatar={league.avatar}
-      />
+      <p>{format}{myTeam && ` · You are ${myTeam}`}</p>
       {savedNote && (
         <p className="league-saved-note" role="status">
           {savedNote}
         </p>
       )}
-      <div className="almanac-club">
-        <header>
-          <h2>League tools</h2>
-          <TeamPicker {...{ myTeam, myRosterId, teams }} />
-        </header>
-        <nav className="almanac-club-links" aria-label="League pages">
-          {links.map(([path, label, teaser]) => (
-            <a key={path} href={`/l/${id}/${path}`}>
-              <strong>{label}</strong>
-              <span>{teaser}</span>
-              <i aria-hidden="true">↗</i>
-            </a>
-          ))}
-        </nav>
-        <p className="league-format-note">{caveat || "Values use 12-team Superflex PPR dynasty scoring."}</p>
-      </div>
+      {caveat && <p className="league-format-note">{caveat}</p>}
       {offers}
+      <section className="hub-record">
+        <h2>Standings</h2>
+        <a href={`/l/${id}/standings`}>{links.find(([room]) => room === "standings")?.[2]} →</a>
+      </section>
       <section className="almanac-dispatches" aria-labelledby="hub-almanac-heading">
         <h2 id="hub-almanac-heading">League Almanac</h2>
         {story ? (

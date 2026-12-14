@@ -19,18 +19,9 @@ type Loading = {
 type Chapter = [id: string, title: string, body: ReactNode];
 type Shelf = [group: string, chapters: Chapter[]];
 
-function LeagueBack({ leagueId }: { leagueId: string }) {
-  return (
-    <a className="league-back almanac-back" href={`/l/${encodeURIComponent(leagueId)}`}>
-      <span aria-hidden="true">←</span> League home
-    </a>
-  );
-}
-
 function LoadingArchive({ leagueId, leagueName, progress, error, champion }: Loading) {
   return (
     <div className="league-history-page">
-      <LeagueBack leagueId={leagueId} />
       <section className="almanac-loading" aria-label="Archive status">
         <h2>{leagueName || "League archive"}</h2>
         {champion && (
@@ -103,7 +94,6 @@ function LeagueHistory(props: Props) {
   return (
     <div className="league-history-page" data-archive-league={archive.leagueId}>
       <nav className="almanac-navigation" aria-label="League archive">
-        <LeagueBack leagueId={archive.leagueId} />
         <label className="history-jump">
           <span className="sr-only">Jump to chapter</span>
           <select id="history-jump" defaultValue="" disabled={!chapters.length}>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DeskScreens } from "./DeskScreens";
-import { Masthead } from "./Masthead";
+import { BottomNav, LeagueNav, Masthead } from "./Masthead";
 import styles from "./BootStatus.module.css";
 
 export type Provider = "desk" | "espn" | "tape";
@@ -85,6 +85,8 @@ export function AppShell({ start }: { start?: StartApp }) {
       </a>
       <div id="route-announcer" className="sr-only" aria-live="polite" aria-atomic="true" />
       <Masthead ticker />
+      <BottomNav />
+      <LeagueNav />
       <div className="app-frame">
         <Workspace start={start} />
       </div>
