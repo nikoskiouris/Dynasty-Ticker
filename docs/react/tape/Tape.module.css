@@ -1,4 +1,5 @@
 .tape {
+  min-height: 100svh;
   --tape-rule: #d9e1da;
   --tape-ink: #183a2e;
   --tape-muted: #58665e;

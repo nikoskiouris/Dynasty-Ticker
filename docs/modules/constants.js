@@ -8,35 +8,40 @@ export const SIM_ITERATIONS = 4000;
 // Check a trade and Find a trade are two rooms of the trades page; the player
 // board lives under Check a trade. Old page and room names stay as aliases so
 // existing links still open.
-export const PAGE_IDS = ["home", "trades", "leagues", "league"];
+export const PAGE_IDS = ["home", "tape", "trades", "leagues", "league"];
 export const DEFAULT_PAGE = "home";
 export const HOME_ROOM = "team";
 export const PAGE_LABELS = {
   home: "Home",
+  tape: "Trade Tape",
   leagues: "My Leagues",
   trades: "Trade Calculator",
   league: "My Leagues",
 };
 export const PAGE_HINTS = {
   home: "Choose a tool",
+  tape: "Completed Sleeper trades",
   leagues: "Choose your Sleeper league",
   trades: "Is this trade fair?",
   league: "Roster, standings, and playoff odds",
 };
 export const PAGE_ROOMS = {
   home: ["home"],
+  tape: ["tape"],
   leagues: ["picker"],
   trades: ["calculator"],
   league: ["hub", "standings", "team", "trades", "history"],
 };
 export const DEFAULT_ROOMS = {
   home: "home",
+  tape: "tape",
   leagues: "picker",
   trades: "calculator",
   league: "hub",
 };
 export const ROOM_LABELS = {
   home: { home: "Home" },
+  tape: { tape: "Trade Tape" },
   leagues: { picker: "My Leagues" },
   trades: {
     calculator: "Trade Calculator",
@@ -65,6 +70,7 @@ export const PAGE_ALIASES = {
   trade: "trades",
   league: "league",
   home: "home",
+  tape: "tape",
   leagues: "leagues",
   connect: "leagues",
   now: "league",
@@ -162,6 +168,7 @@ export const PLACE_ALIASES = {
   week: { page: "league", room: "team" },
   now: { page: "league", room: "team" },
   home: { page: "home", room: "home" },
+  tape: { page: "tape", room: "tape" },
   myteam: { page: "league", room: "team" },
   "my-team": { page: "league", room: "team" },
   teams: { page: "league", room: "team" },

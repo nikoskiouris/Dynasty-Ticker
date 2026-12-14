@@ -237,6 +237,7 @@ export function DeskScreens() {
     <>
       <LeagueErrors />
       <div id="home-page" className="workspace-page app-page hidden" data-page="home" hidden />
+      <div id="tape-page" className="workspace-page app-page hidden" data-page="tape" hidden />
       <PlayerTools />
       <LeagueRooms />
       <LeagueDirectory />

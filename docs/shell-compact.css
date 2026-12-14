@@ -31,7 +31,8 @@ html body.compact-app #workspace {
   padding: 31px var(--shell-right) 18px var(--shell-left);
 }
 /* Keep the footer below the viewport while the static preview hands off to React. */
-html:is([data-booting], [data-ticker]) body.compact-app .app-frame { min-height: 100svh; }
+html[data-booting] .site-foot { visibility: hidden; }
+html[data-ticker] body.compact-app .app-frame { min-height: 100svh; }
 body.compact-app .workspace:focus { outline: none; }
 body.compact-app.trades-open #workspace-header { display: none; }
 .site-foot nav { display: flex; gap: 18px; justify-content: flex-end; padding-block: 18px; }

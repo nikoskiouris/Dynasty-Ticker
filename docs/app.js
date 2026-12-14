@@ -397,6 +397,7 @@ let tradeTalkLog = [];
 let tradeTalkUndo = [];
 const TRADE_TALK_UNDO = /^(?:undo|undo (?:that|it|this|last)|go back|take (?:that|it) back|never ?mind|nvm)$/;
 let pendingTradeTalk = "";
+let tapeSearch = "";
 // Picking a suggestion cancels the click. Swallow the follow-up so it cannot
 // land on Clear both sides after the list re-renders.
 let ranksSearchTimer = 0;
@@ -712,11 +713,11 @@ document.addEventListener("click", (event) => {
   focusable?.focus?.({ preventScroll: true });
 });
 document.addEventListener("click", event => {
-  const link = event.target.closest(".site-masthead a, .bottom-nav a, .league-nav a, .league-switcher a, #home-page a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
+  const link = event.target.closest(".site-masthead a, .bottom-nav a, .rank-tape-link, .league-nav a, .league-switcher a, #home-page a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
   if (event.defaultPrevented || !link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const href = link.getAttribute("href");
   // Standalone documents are outside the desk router.
-  if (!href?.startsWith("/") || link.dataset.tool === "tape" || href === "/methodology") return;
+  if (!href?.startsWith("/") || href === "/methodology") return;
   event.preventDefault();
   const before = routePlaceNow();
   navigateTool(href);
@@ -798,6 +799,12 @@ function navigateTool(href) {
   if (playerId) { openPlayerPage(`player:${playerId}`); return; }
   if (url.pathname === "/") { goSiteHome(); return; }
   if (url.pathname === "/players") { openPlayerBoard({ history: "push" }); return; }
+  if (url.pathname === "/tape") {
+    if (state.activePage === "tape") return;
+    tapeSearch = url.search;
+    setActivePage("tape", { history: "push", scroll: "top" });
+    return;
+  }
   if (url.pathname === "/trade") {
     applyTradeRoute(resolveLocation(url.pathname, url.search));
     playersBoardOpen = false; state.ranks.selectedId = "";
@@ -921,10 +928,11 @@ function hideAppPages() {
 function setActivePage(page, { history = "replace", scroll = "preserve", prepared = false } = {}) {
   const nextPage = PAGE_IDS.includes(page) ? page : DEFAULT_PAGE;
   if (history === "push" && !prepared) prepareDeskPush();
-  if (nextPage === "home") {
+  if (nextPage === "home" || nextPage === "tape") {
     playersBoardOpen = false;
     state.ranks.selectedId = "";
   }
+  if (nextPage !== "tape" && state.activePage === "tape") unmountFrom(el.pages.tape);
   state.activePage = nextPage;
 
   PAGE_IDS.forEach((pageId) => {
@@ -967,7 +975,8 @@ function syncPlayersBoardFlag() {
   const leagueTool = state.activePage === "leagues" || state.activePage === "league" || leagueMissing || sleeperUnreachable;
   const rankingsTool = playersBoardOpen || Boolean(state.ranks?.selectedId);
   syncSiteNavigation({
-    tool: state.activePage === "home" && !leagueTool ? null : leagueTool ? "leagues" : rankingsTool ? "rankings" : "trade",
+    tool: leagueTool ? "leagues" : state.activePage === "home" ? null
+      : state.activePage === "tape" ? "tape" : rankingsTool ? "rankings" : "trade",
     leagueId: state.leagueId, leagueName: state.leagueName,
     room: state.activePage === "league" && !leagueMissing && !sleeperUnreachable ? getRoom("league") : "",
     avatar: sleeperAvatarUrl(state.league?.avatar),
@@ -1235,6 +1244,22 @@ document.addEventListener("change", (event) => {
   }
 });
 
+// Keep the standalone, small entry for direct visits. From the desk, lazy-load
+// the same view in place so changing tabs preserves league data and drafts.
+async function mountTape() {
+  const host = el.pages.tape;
+  if (host.hasChildNodes()) return;
+  renderInto(host, createElement("h1", null, "Trade Tape"));
+  try {
+    const { TradeTape } = await import("./react/tape/TradeTape");
+    if (state.activePage === "tape") renderInto(host, createElement(TradeTape));
+  } catch {
+    if (state.activePage === "tape") renderInto(host, createElement(Fragment, null,
+      createElement("h1", null, "Trade Tape"),
+      createElement("p", { role: "alert" }, "Couldn't load trades. ", createElement("a", { href: location.href }, "Reload"))));
+  }
+}
+
 function renderActivePage() {
   pageRenderQueue.settle();
   // The full players board lives on /players only. Check a trade adds players
@@ -1264,6 +1289,7 @@ function renderActivePage() {
   // is visible. Room data and archive requests need the loaded league.
   if (page === "league" && !state.league && leagueLoader.busy()) return;
   if (livePoller && !(page === "league" && room === "standings")) stopLivePolling();
+  if (page === "tape") { void mountTape(); return; }
   if (page === "home") {
     const ready = rankValuesReady();
     renderInto(el.pages.home, createElement(Landing, {
@@ -1813,6 +1839,7 @@ function historyPlaceNow() {
 }
 
 function deskUrlPath() {
+  if (state.activePage === "tape") return "/tape" + (location.pathname === "/tape" ? location.search : tapeSearch);
   if (state.activePage === "home") return "/";
   if (state.activePage === "leagues") return "/leagues";
   if (state.activePage === "league" && getRoom() === "trades" && tradeHistoryLocation?.leagueId === String(state.leagueId)) {
@@ -2329,7 +2356,7 @@ function applyDeskPopState(historyState) {
     void loadLeagueById(leagueId, { fromHistory: true });
     return;
   }
-  if (!leagueId && state.leagueId) unloadLeague();
+  // The other tool tabs are public, but returning to one should keep the loaded league.
   if (!state.leagueId && !playerIdFromPathname(window.location.pathname) && !route.leagueId && route.name !== "players" && route.name !== "trade") {
     if (parsed.tab === "trades" && parsed.view === "ranks") {
       if (parsed.asset) state.ranks.selectedId = parsed.asset;
@@ -2712,6 +2739,7 @@ function guestRouteHeading() {
   // Non-heading text for the current route.
   const player = state.ranks?.selectedId ? routedPlayerName() : "";
   if (player) return player;
+  if (state.activePage === "tape") return "Trade Tape";
   if (playersBoardShown()) return ROUTE_PLAYERS_TITLE;
   if (path === "/trade" || path === "/players" || state.activePage === "trades") return ROUTE_ROOM_TITLES.calculator;
   if (state.activePage === "leagues") return ROUTE_ROOM_TITLES.picker;
@@ -2746,7 +2774,7 @@ function renderSessionSnapshot() {
 function renderLeagueHero() {
   const host = document.getElementById("workspace-header");
   if (!host) return;
-  if (state.activePage === "home" || state.leagueSwitching || !state.leagueId || !state.league) {
+  if (state.activePage !== "league" || state.leagueSwitching || !state.leagueId || !state.league) {
     paintLeagueHero(host, { loading: state.leagueSwitching });
     return;
   }
@@ -4841,7 +4869,7 @@ function draftComparison(view) {
     const pick = isGenericPickAssetId(item.assetId);
     const name = pick ? formatGenericPickAssetLabel(item.assetId) : draftItemDisplayName(item, names);
     if (!name) requestDraftPlayerNames();
-    return { assetId: item.assetId, name: name || `Player ${playerIdFromAssetId(item.assetId)}`, value: view.priceOf(item), unpriced: view.priced.get(item.uid)?.estimated };
+    return { assetId: item.assetId, name: name || "Unknown player", value: view.priceOf(item), unpriced: view.priced.get(item.uid)?.estimated };
   });
   return sharedPackages({ left: rows("left"), right: rows("right"), model: view.model });
 }
@@ -8211,6 +8239,12 @@ function serverShareMeta() {
 }
 
 function syncDocumentMeta() {
+  if (state.activePage === "tape" && !leagueMissing && !sleeperUnreachable) {
+    applyCanonical(document, "/tape");
+    // The explorer owns the title once it has an asset selection.
+    if (!document.title.startsWith("Trade Tape ·")) document.title = "Trade Tape · Dynasty Ticker";
+    return;
+  }
   // A /t/ share page keeps the canonical its server page set.
   if (!/^\/t\//.test(window.location.pathname)) applyCanonical(document, window.location.pathname);
   if (leagueMissing) {

@@ -3,18 +3,20 @@
 export const ROUTE_LIVE_ID = "route-announcer";
 export const ROUTE_SITE_NAME = "Dynasty Ticker";
 export const ROUTE_TAB_LABELS = Object.freeze({
+  tape: "Trade Tape",
   home: "Home",
   leagues: "My Leagues",
   trades: "Trade Calculator",
   league: "My Leagues",
 });
 export const ROUTE_ROOM_TITLES = Object.freeze({
+  tape: "Trade Tape",
   home: "Home", picker: "My Leagues", hub: "My Leagues", standings: "Standings", trades: "Trades", history: "League Almanac",
   team: "My Team",
   calculator: "Trade Calculator",
 });
 
-const PAGE_ROOTS = new Set(["home", "leagues", "trades", "league"]);
+const PAGE_ROOTS = new Set(["home", "tape", "leagues", "trades", "league"]);
 
 function clean(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
@@ -109,6 +111,7 @@ export function focusViewHeading(root, { focusVisible = false } = {}) {
 
 // One heading per room. Waiting on a selector (not a node) survives re-renders.
 const ROOM_HEADINGS = Object.freeze({
+  "tape:tape": "#tape-page h1",
   "home:home": "#home-heading",
   "leagues:picker": "#leagues-heading",
   "league:hub": "#league-hub-heading",

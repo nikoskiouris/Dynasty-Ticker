@@ -64,8 +64,13 @@ export function prerenderShell() {
         const row = twoWeeksBefore(board.asOf, snapshots.filter(entry => isCurrentValueBoard(entry) && /^20\d{10}$/.test(entry.stamp)));
         const old = row && await readBoard(`price-history/${row.stamp}.json`);
         const previous = isCurrentValueBoard(old) && old.asOf === row.asOf ? old.sf : undefined;
+        const serif = Object.keys(bundle).find(file => /^assets\/instrument-serif-latin-.*\.woff2$/.test(file));
         for (const page of publicPages(board, previous)) {
-          const template = page.path === "/players" ? shell.replace("<html ", "<html data-ticker ") : shell;
+          let template = shell;
+          if (page.path === "/players") template = shell.replace("<html ", "<html data-ticker ");
+          if (page.path === "/tape" && serif) {
+            template = shell.replace("</head>", `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${serif}"></head>`);
+          }
           const source = injectPageMeta(template, page).replace(slot, () => `<div id="public-preview">${page.html}</div>`);
           if (page.path === "/") index.source = source;
           else this.emitFile({ type: "asset", fileName: page.path.slice(1) + ".html", source });

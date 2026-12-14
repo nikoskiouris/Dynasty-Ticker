@@ -17,6 +17,7 @@ export const HOME_PLACE = Object.freeze({
 // :slug? is cosmetic. Closest current desk place is page + room.
 export const ROUTES = Object.freeze([
   { name: "home", pattern: "/", page: "home", room: "home" },
+  { name: "tape", pattern: "/tape", page: "tape", room: "tape" },
   { name: "players", pattern: "/players", page: "trades", room: "calculator" },
   { name: "trade", pattern: "/trade", page: "trades", room: "calculator" },
   { name: "connect", pattern: "/connect", page: "leagues", room: "picker" },
@@ -439,6 +440,7 @@ export function pathForPlace({
   }
   const leagueSegment = placePage === "league" ? LEAGUE_ROOM_SEGMENT[placeRoom] : "";
   if (placePage === "home") return urlPath();
+  if (placePage === "tape") return urlPath("tape");
   if (placePage === "leagues") return urlPath("leagues");
   if (placePage === "league" && placeRoom === "hub" && LEAGUE_ID.test(String(leagueId || ""))) return urlPath("l", leagueId);
   if (sleeperId) href = playerPathname(sleeperId, playerName);
