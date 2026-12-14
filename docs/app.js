@@ -611,6 +611,7 @@ setAnalyticsAdapter(createBeaconAdapter());
 // Capture chapter links before league boot normalizes the address.
 let requestedArchiveChapter = archiveChapterFromUrl(window.location);
 let tradeHistoryLocation = tradeHistoryFromUrl(window.location);
+performance.mark("boot");
 bootFromUrl();
 if (bootRoute?.leagueId) void loadSlimPlayersFile();
 coldPlayerHeading = bootRoute?.name === "player";
@@ -721,7 +722,7 @@ window.addEventListener("pageshow", (event) => {
 syncDocumentMeta();
 reportRoute();
 appBooted = true;
-void mountMarketTicker();
+
 focusColdPlayerHeading();
 const runQueuedFind = releaseBootGate(document);
 if (runQueuedFind) scheduleBootFind(() => requestFindLeagues());
@@ -910,6 +911,9 @@ function smoothScroll() {
 }
 
 function syncPlayersBoardFlag() {
+  const ticker = playersBoardOpen && !state.ranks?.selectedId && state.activePage === "trades";
+  document.documentElement.toggleAttribute("data-ticker", ticker);
+  if (ticker && document.querySelector(".market-ticker[hidden]")) void mountMarketTicker();
   const leagueTool = state.activePage === "leagues" || state.activePage === "league" || leagueMissing || sleeperUnreachable;
   const rankingsTool = playersBoardOpen || Boolean(state.ranks?.selectedId);
   syncSiteNavigation({
@@ -1020,6 +1024,7 @@ function ensureLeagueArchive(scope) {
   archiveRequest = { leagueId, scope, promise };
   promise.then((archive) => {
     if (String(state.leagueId || "") !== leagueId || archiveRequest?.promise !== promise) return;
+    if (scope === "all") performance.mark("archive-done");
     const currentSeason = String(state.league?.season);
     if (archive.transactions[currentSeason]) {
       state.transactions = archive.transactions[currentSeason];
@@ -3049,6 +3054,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
         .catch(async () => (await readDeskSnapshot("nfl-state"))?.data || null),
     ]);
     if (!leagueLoader.isCurrent(token)) return;
+    performance.mark("core-loaded");
     const { league, users, rosters, tradedPicks, drafts } = coreData;
     const [leagueHistory, draftLoad] = await Promise.all([
       loadLeagueHistoryContext(leagueId, coreData, token),
@@ -3176,6 +3182,9 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false } = {}) {
     primeValuationData();
     if (!leagueLoader.isCurrent(token)) return;
     showAppPages();
+    void waitForNextPaint().then(() => {
+      if (leagueLoader.isCurrent(token) && state.activePage === "league") performance.mark("first-league-paint");
+    });
     // Opening evidence in a new tab doesn't connect the sample league.
     if (!tradeHistoryLocation?.receipt || tradeHistoryLocation.leagueId !== String(leagueId)) {
       noteSearchedUser(leagueId);

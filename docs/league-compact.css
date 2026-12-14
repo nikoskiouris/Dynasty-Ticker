@@ -223,7 +223,9 @@ body.league-loading:not(.league-loaded) #workspace-header { display: none; }
   display: grid;
   align-items: center;
   min-height: 305px;
-  padding: clamp(24px, 4vw, 44px);
+  aspect-ratio: 3 / 1;
+  width: 100%;
+  padding: clamp(24px, 3vw, 32px);
   background: var(--brand);
   color: #fff9e6;
 }
@@ -251,12 +253,12 @@ body.league-loading:not(.league-loaded) #workspace-header { display: none; }
 .almanac-cover-source { margin: 0 0 16px; color: #edce81; }
 #leagues-page .almanac-cover h1 {
   margin: 0;
-  font: 400 clamp(64px, 7vw, 94px)/.86 var(--almanac-display);
+  font: 400 clamp(52px, 7vw, 78px)/.92 var(--almanac-display);
   letter-spacing: -.035em;
   color: inherit;
 }
 .almanac-cover h1 em { display: block; font-weight: 400; color: #efd088; }
-.almanac-cover-deck { max-width: 31ch; margin: 18px 0 0; font: 400 15px/1.45 var(--font-ui); color: #f4f1de; }
+.almanac-cover-deck { max-width: 31ch; margin: 12px 0 0; font: 400 15px/1.45 var(--font-ui); color: #f4f1de; }
 .almanac-entry {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
@@ -296,17 +298,15 @@ body.league-loading:not(.league-loaded) #workspace-header { display: none; }
 .almanac-contents dt { font: 400 23px/1.05 var(--almanac-display); }
 .almanac-contents dd { margin: 4px 0 0; font: 400 13px/1.4 var(--font-ui); color: #4c5c50; }
 @media (width < 620px) {
-  .almanac-cover { min-height: 210px; padding: 23px 19px 20px; }
+  /* A text cover on phones reserves its space without downloading desktop artwork. */
+  .almanac-cover { min-height: 120px; aspect-ratio: auto; padding: 16px 20px; }
   .almanac-cover-copy { width: 100%; }
-  .almanac-cover::before {
-    inset: 8px 8px 26% 46%;
-    background-size: contain;
-    mask-image: linear-gradient(to right, transparent, black 10%);
-  }
+  .almanac-cover::before { content: none; background: none; }
   .almanac-cover::after { inset: 5px; }
-  .almanac-cover-source { margin-bottom: 13px; font-size: var(--fs-xs); }
-  #leagues-page .almanac-cover h1 { font-size: clamp(45px, 10vw, 62px); }
-  .almanac-cover-deck { max-width: 43ch; margin-top: 20px; font-size: 13px; }
+  .almanac-cover-source { margin-bottom: 6px; letter-spacing: var(--ls-label); }
+  #leagues-page .almanac-cover h1 { font-size: 36px; line-height: 1; }
+  .almanac-cover h1 em { display: inline; }
+  .almanac-cover-deck { margin-top: 6px; font-size: var(--fs-sm); }
   .almanac-entry { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .almanac-lookup > h2 { margin-bottom: 14px; font-size: 33px; }
   .almanac-contents { border-left: none; padding-left: 0; }

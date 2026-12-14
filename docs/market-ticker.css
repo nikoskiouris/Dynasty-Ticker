@@ -159,3 +159,7 @@
   .market-ticker-item { padding-inline: var(--sp-2); }
   .market-ticker-actions { gap: 0; }
 }
+
+/* Match the toolbar before the feed is ready, including on cold rankings visits. */
+html[data-ticker] .market-ticker[hidden] { display: block; min-height: var(--tap-min); }
+html:not([data-ticker]) .market-ticker { display: none; }

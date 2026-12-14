@@ -138,7 +138,7 @@ function SortHeader({ by, sort, actions }: { by: "rank" | "team"; sort: string; 
   );
 }
 
-function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
+function AssetRow({ row, view, actions, index }: ScreenProps & { row: RankRow; index: number }) {
   const starPulse = useRef<Animation | undefined>(undefined);
   const pick = row.kind === "pick";
   const trend = !pick && row.value > 0 ? playerValueTrend(view.history, row.assetId, "sf") : null;
@@ -195,7 +195,7 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
             data-action="rank-open"
             onClick={(event) => openRankLink(event, row, actions)}
           >
-            <PlayerFace playerId={row.playerId} name={row.name} />
+            <PlayerFace playerId={row.playerId} name={row.name} loading={index < 10 ? "eager" : "nearby"} />
             {name}
           </a>
         )}
@@ -281,8 +281,8 @@ function RankTable({ view, actions }: ScreenProps) {
             </tr>
           </thead>
           <tbody>
-            {view.rows.map((row) => (
-              <AssetRow key={row.assetId} row={row} view={view} actions={actions} />
+            {view.rows.map((row, index) => (
+              <AssetRow key={row.assetId} index={index} row={row} view={view} actions={actions} />
             ))}
           </tbody>
         </table>

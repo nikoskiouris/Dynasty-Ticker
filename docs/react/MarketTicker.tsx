@@ -84,7 +84,7 @@ function MarketTicker({ feed }: { feed?: Feed }) {
       <div id="market-risers-board" className="market-ticker-board" hidden>
         {players.length > 0 && (
           <div className="market-board-inner">
-            <p>Largest gains in 12-team Superflex PPR dynasty value, on a 0–100 scale.</p>
+            <p>Largest gains in 12-team Superflex dynasty (1 point per catch) value, on a 0–100 scale.</p>
             <ol>
               {players.map((player, index) => (
                 <li key={player.playerId}>
