@@ -6,6 +6,7 @@ import { formatNumber } from "../../modules/html.js";
 import { playerAnalysis } from "../../modules/player-analysis.js";
 import { playerValueTrend } from "../../modules/value-scale.js";
 import { PlayerFace } from "../PlayerFace";
+import { ValueWindow } from "../ValueWindow";
 import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import type { PlayerCard, Projection, RankRow, RankView, RankingActions } from "./types";
 
@@ -69,7 +70,7 @@ function ValueBreakdown({ row, view }: { row: PlayerCard; view: RankView }) {
       <p>
         The model estimates points above a replacement starter through the next two seasons.
         {Number.isFinite(rate) &&
-          ` One value point represents ${formatNumber(rate)} discounted PPR points above replacement, up to a value of 100.`}{" "}
+          ` One value point represents ${formatNumber(rate)} discounted fantasy points above replacement, up to a value of 100.`}{" "}
         <a href="/methodology">
           Data sources and methodology
         </a>
@@ -82,7 +83,7 @@ function ValueBreakdown({ row, view }: { row: PlayerCard; view: RankView }) {
           ["Draft capital", model.factors?.draft],
         ]}
       />
-      <Facts rows={[["Discounted PPR points above replacement", model.footballSurplus]]} />
+      <Facts rows={[["Discounted fantasy points above replacement", model.footballSurplus]]} />
     </details>
   );
 }
@@ -121,8 +122,8 @@ function StatsAndProjections({ row, view }: { row: PlayerCard; view: RankView })
     <details data-player-section="production">
       <summary>Stats &amp; projections</summary>
       {production && <p>{production}</p>}
-      <Facts title="Model forecast · PPR points" rows={forecast} />
-      <Facts title="Sleeper · PPR points" rows={sleeper} />
+      <Facts title="Model forecast · fantasy points" rows={forecast} />
+      <Facts title="Sleeper · fantasy points" rows={sleeper} />
       {(career || draftLine) && <p>{[career, draftLine].filter(Boolean).join(" · ")}</p>}
     </details>
   );
@@ -198,8 +199,8 @@ export function PlayerProfile({
             <p>
               Sleeper status · {injury} ·{" "}
               {row.injuryStatusDate
-                ? `directory checked ${row.injuryStatusDate} UTC`
-                : "directory date unavailable"}
+                ? `as of ${row.injuryStatusDate}`
+                : "date unavailable"}
             </p>
           )}
           {owner && <p className="player-detail-owner">{owner}</p>}
@@ -225,6 +226,7 @@ export function PlayerProfile({
           </span>
         )}
         {priced && <ValueTrend trend={playerValueTrend(view.history, row.assetId, "sf")} spark showWindow />}
+        <p><ValueWindow season={row.model?.projection?.season} /></p>
         {comparison && <p className="player-pick-ref">{comparison}</p>}
         {firsts && (
           <p className="player-pick-spread">
@@ -232,7 +234,7 @@ export function PlayerProfile({
           </p>
         )}
         <div className="player-price-meta">
-          <span>12-team Superflex · Full PPR</span>
+          <span>12-team Superflex · 1 point per catch</span>
           <ValuesFreshness status={view.updated} />
         </div>
       </section>

@@ -19,7 +19,7 @@ function outlook(row, replacement) {
     const baseline = Number.isFinite(replacement)
       ? `, compared with ${number(Math.round(replacement * 10) / 10)} for a replacement ${position}`
       : "";
-    lines.push(`We project ${number(projection)} PPR points for ${name} over the rest of this season${baseline}.`);
+    lines.push(`We project ${number(projection)} fantasy points (1 point per catch) for ${name} over the rest of this season${baseline}.`);
   }
   if (lineup && (future || draft)) {
     lines.push(`Of the ${points(value)} for ${name}, this season contributes ${number(lineup)} and the next two seasons contribute ${number(future + draft)}.`);
@@ -46,7 +46,7 @@ function compare(row, peer) {
     const first = row.model.projection?.remainingPpr;
     const second = peer.model.projection?.remainingPpr;
     if (Number.isFinite(first) && Number.isFinite(second) && first !== second) {
-      return `They have the same dynasty value. For a short-term fill-in, compare their rest-of-season forecasts of ${number(first)} PPR points for ${row.name} and ${number(second)} for ${peer.name}.`;
+      return `They have the same dynasty value. For a short-term fill-in, compare their rest-of-season forecasts of ${number(first)} fantasy points for ${row.name} and ${number(second)} for ${peer.name}.`;
     }
     return "Both carry the same value this season and the same combined value over the next two.";
   }

@@ -75,5 +75,5 @@ export function traderAwards(archive = {}, { values = {}, valueNames = {}, minTr
   const worstSingle = allSides.slice().sort((a, b) => a.net - b.net)[0] || null;
   return { best, worst, bestSingle, worstSingle,
     standings, tradesGraded: trades.length, tradesSkipped: ungradedTrades,
-    minTrades, basis: "Today's 12-team Superflex PPR values" };
+    minTrades, basis: "Today’s 12-team Superflex values with 1 point per catch" };
 }

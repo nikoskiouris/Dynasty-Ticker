@@ -3,14 +3,13 @@
 // the roster W-L table is complete, or the week loop has finished with no
 // roster table. A lead cannot paint from a half-loaded season.
 
-import { ordinal } from "./standings.js";
 import {
   buildCurrentPlaceLookup,
-  formatPickSlotLabel,
   projectedDraftSlot,
   rosterPointsFor,
 } from "./draft-order.js";
-import { bucketForProjectedSlot, formatPickBucketLabel } from "./values.js";
+import { bucketForProjectedSlot } from "./values.js";
+export { formatPickLabel } from "./values.js";
 
 // True when every roster already has Sleeper's cumulative wins, losses, and
 // points, and at least one game is on the books. That table is enough to
@@ -122,28 +121,6 @@ export function resolvePickProjection({
     valueBucket,
     nameBucket: project ? "any" : valueBucket,
   };
-}
-
-// "2027 1st (1.04) from YianGhan, projected 9th of 12": the projection is
-// where that team (the pick's original owner) finishes, so it follows the name.
-// A later year with no slot: "2028 1st from YianGhan".
-// A mock prospect name is not part of the sentence.
-export function formatPickLabel(pick = {}) {
-  const season = String(pick.season ?? "").trim();
-  const round = Number(pick.round) || 1;
-  const ownerName = String(pick.ownerName || "").trim();
-  const slot = Number(pick.slot);
-  const hasSlot = Number.isFinite(slot) && slot > 0;
-  const rank = Number(pick.rank);
-  const total = Number(pick.total);
-  const hasPlace = Number.isFinite(rank) && Number.isFinite(total) && rank >= 1 && total >= 1;
-
-  const tier = formatPickBucketLabel(pick.bucket);
-  const head = [season, tier, ordinal(round)].filter(Boolean).join(" ");
-  const slotBit = hasSlot ? ` (${formatPickSlotLabel(round, slot)})` : "";
-  const whose = ownerName ? ` from ${ownerName}` : "";
-  const basis = hasPlace ? `${ownerName ? "," : " ·"} projected ${ordinal(rank)} of ${total}` : "";
-  return `${head}${slotBit}${whose}${basis}`;
 }
 
 function slotRank(row) {

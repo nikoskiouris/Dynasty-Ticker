@@ -110,8 +110,8 @@ function leagueShape(league) {
   const qbFormat = sf ? "SF" : [`${qbCount}QB`, flexCount === 1 ? "SF" : flexCount > 1 ? `${flexCount} SF` : ""].filter(Boolean).join(" + ");
   // Sleeper omits unscored stats. A present scoring table with no rec is standard scoring.
   const rec = league?.scoring_settings ? Number(league.scoring_settings.rec ?? 0) : NaN;
-  const scoring = rec === 1 ? "PPR" : rec === 0.5 ? "Half PPR" : rec === 0 ? "Standard"
-    : Number.isFinite(rec) ? `${rec} PPR` : "Unknown scoring";
+  const scoring = !Number.isFinite(rec) ? "Unknown scoring"
+    : rec === 1 ? "1 point per catch" : `${rec} points per catch`;
   return { teams: Number(league?.total_rosters), sf, qbFormat: slots.length ? qbFormat : "Unknown lineup", scoring, ppr: rec === 1, tep: Number(league?.scoring_settings?.bonus_rec_te) > 0 };
 }
 
@@ -131,11 +131,11 @@ export function marketCaveat(league) {
   // Name what differs, not just QBs: each gap affects different prices.
   const care = [
     !sf && "QB values (they assume Superflex)",
-    !ppr && "pass-catcher values (they assume full PPR)",
+    !ppr && "pass-catcher values (they assume 1 point per catch)",
     tep && "TE values (they assume no TE premium)",
     !(teams === 12) && "depth and pick values (they assume 12 teams)",
     !dynasty && "long-term values (they assume dynasty)",
   ].filter(Boolean);
   const list = care.length > 1 ? `${care.slice(0, -1).join(", ")} and ${care[care.length - 1]}` : care[0];
-  return `Values are built for 12-team Superflex PPR dynasty. Your league is ${shape}, so treat ${list} with care.`;
+  return `Values are built for 12-team Superflex dynasty with 1 point per catch. Your league is ${shape}, so treat ${list} with care.`;
 }

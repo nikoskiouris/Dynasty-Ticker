@@ -124,7 +124,7 @@ export function formatSeasonStats(stats, position) {
     }
   }
   if (!parts.length) {
-    pushStat(parts, stats.pts_ppr, "PPR pts");
+    pushStat(parts, stats.pts_ppr, "fantasy points (1 point per catch)");
   }
   return parts.join(" · ");
 }

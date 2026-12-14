@@ -1,7 +1,7 @@
 import { roundPrice } from "./price-units.js";
 import { formatNumber } from "./html.js";
 
-export const DYNASTY_SCORE_GUIDE = "Players and rookie picks share one 0–100 trade scale. Player values estimate PPR production above replacement. Rookie pick values estimate returns from past draft classes.";
+export const DYNASTY_SCORE_GUIDE = "Players and rookie picks share one 0–100 trade scale. Player values estimate fantasy points above replacement at 1 point per catch. Rookie pick values estimate returns from past draft classes.";
 
 // Player-price tiers follow the current published board as its scale changes.
 const VALUE_TIERS = Object.freeze([

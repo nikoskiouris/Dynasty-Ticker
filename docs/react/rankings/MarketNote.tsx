@@ -10,13 +10,13 @@ export function MarketNote() {
         <h2>Why Josh Jacobs gained 4.39 points</h2>
         <p>
           <a href="/player/5850/josh-jacobs">Josh Jacobs</a> rose from <strong>6.58 to 10.97</strong> on our
-          Superflex board. Our five-game projection for Jacobs rose from 53.1 to 58.5 PPR points while the
+          Superflex board. Our five-game projection for Jacobs rose from 53.1 to 58.5 fantasy points (1 point per catch) while the
           replacement starter fell from 49.5 to 44.4. That wider gap lifted his rest-of-season value by
           4.90 points, even as his value for the next two seasons slipped by 0.51.
         </p>
         <p>
           For a contender, the key question is who Jacobs would replace. If your flex already projects close
-          to his 58.5 PPR points over those five games, you’d capture little of that gain. A rebuilding team
+          to his 58.5 fantasy points over those five games, you’d capture little of that gain. A rebuilding team
           had even less reason to pay the higher price.
         </p>
         <a href="/methodology#players">How we value a starting lineup</a>

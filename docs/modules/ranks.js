@@ -1,7 +1,7 @@
 import { playerAliasName } from "./player-aliases.js";
 import { tierForValue } from "./value-scale.js";
 import { ordinal } from "./standings.js";
-import { isInactivePlayerAsset, parsePickAssetId, upcomingDraftSeason } from "./values.js";
+import { formatPickBucketLabel, formatPickLabel, isInactivePlayerAsset, parsePickAssetId, upcomingDraftSeason } from "./values.js";
 import { playerInitials, sleeperPlayerThumbUrl } from "./player-face.js";
 import { playerAgeFromNfl } from "./player-notes.js";
 
@@ -27,7 +27,7 @@ const PICK_CLOSE_RATIO = 0.08;
 const PICK_FAR_RATIO = 1.8;
 
 export function rankFormatLabel(format) {
-  return "12-team Superflex PPR dynasty";
+  return "12-team Superflex dynasty with 1 point per catch";
 }
 
 export function foldRankQuery(value) {
@@ -59,8 +59,8 @@ export function ownerLine(owner, { leagueOpen = false, kind = "player" } = {}) {
 }
 
 export function rankBoardNote({ format = "sf", leagueFormat = "", caveat = "" } = {}) {
-  const scale = "Players and picks share a 0–100 scale. Player values reflect expected PPR production above replacement. Pick values reflect historical rookie outcomes.";
-  return `${caveat || "Values are for 12-team Superflex, full PPR."} ${scale}`;
+  const scale = "Players and picks share a 0–100 scale. Player values reflect expected fantasy points above replacement. Pick values reflect historical rookie outcomes.";
+  return `${caveat || "Values are for 12-team Superflex leagues with 1 point per catch."} ${scale}`;
 }
 
 export function buildRankBoard({
@@ -397,7 +397,7 @@ function collectRankPicks(values, minSeason) {
       season: meta.season,
       round: meta.round,
       bucket: meta.bucket,
-      phrase: pickPhrase(meta),
+      phrase: formatPickLabel(meta),
     });
   }
   return picks;
@@ -423,14 +423,9 @@ function pickRoundSpread(pick, pickById) {
   return ["early", "mid", "late"].map((bucket) => {
     const hit = pickById.get(`pick:${pick.season}:r${pick.round}:${bucket}`);
     if (!hit) return null;
-    const label = bucket.charAt(0).toUpperCase() + bucket.slice(1);
+    const label = formatPickBucketLabel(bucket);
     return { bucket, label, value: hit.value, assetId: hit.assetId, name: hit.phrase };
   }).filter(Boolean);
-}
-
-function pickPhrase(meta) {
-  const round = ordinal(meta.round);
-  return meta.bucket === "any" ? `${meta.season} ${round}` : `${meta.season} ${meta.bucket} ${round}`;
 }
 
 function playerPosition(raw) {

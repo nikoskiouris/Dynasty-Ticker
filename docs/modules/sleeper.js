@@ -281,7 +281,7 @@ export async function fetchUserLeagues(client, username, seasons) {
   const user = await client.apiGetWithRetry(`/user/${encodeURIComponent(handle)}`, { timeoutMs: 10000, retries: 1 });
   if (!user || typeof user !== "object" || !user.user_id) {
     const shown = handle.length > 24 ? `${handle.slice(0, 23)}…` : handle;
-    throw new Error(`We can't find "${shown}" on Sleeper. Check the spelling.`);
+    throw new Error(`We can't find "${shown}" on Sleeper. Check the spelling, or paste a league ID instead.`);
   }
   const seasonList = Array.isArray(seasons) && seasons.length ? seasons : [String(new Date().getUTCFullYear())];
   const batches = await Promise.all(

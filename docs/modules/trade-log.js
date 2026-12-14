@@ -1,5 +1,6 @@
 import { roundPrice } from "./price-units.js";
-import { formatNumber, ownerPossessive } from "./html.js";
+import { formatNumber } from "./html.js";
+import { formatPickLabel } from "./values.js";
 import { gradeTrade, tradeAssets } from "./trade-grade.js";
 import { loadTradeDatePrices } from "./trade-date-price.js";
 import { resolveRosterIdentity } from "./franchise.js";
@@ -10,24 +11,20 @@ const text = (value) => String(value ?? "").trim();
 const fullName = (raw) => text(raw?.full_name || [raw?.first_name, raw?.last_name].filter(Boolean).join(" "));
 const playerLabel = (playerId, { valueNames = {}, players = {} } = {}) =>
   text(valueNames[`player:${playerId}`] || fullName(players[playerId]) || `Player ${playerId}`);
-// "2026 1st (Burger King's pick)": a pick is named by its original team, not a roster number.
-const pickLabel = (asset, context) => {
-  const base = asset.name || asset.assetId;
-  if (!asset.originalRosterId || !context.entry) return base;
-  return `${base} (${ownerPossessive(rosterLabel(asset.originalRosterId, context.entry))} pick)`;
-};
+const pickLabel = (asset, context) => formatPickLabel({
+  season: asset.season, round: asset.round,
+  ownerName: asset.originalRosterId && rosterLabel(asset.originalRosterId, context.entry),
+});
 const assetLabel = (asset, context) => asset.kind === "player"
   ? playerLabel(asset.playerId, context)
   : asset.draftedPlayerId
     ? `${pickLabel(asset, context)} → ${playerLabel(asset.draftedPlayerId, context)} (drafted)`
     : pickLabel(asset, context);
 
-// The calculator's column total says "incl. +31.89 extra" when the fewer,
-// better pieces extra is counted; the grade uses the same total, so say so here
-// too. Otherwise "Received 253.83" does not add up from the pieces listed.
+// Grade totals include the same bonus as the calculator.
 function receivedExtra(side) {
   const extra = roundPrice(Number(side?.valueReceived) - Number(side?.listedReceived));
-  return Number.isFinite(extra) && extra > 0 ? ` (incl. +${formatNumber(extra)} extra)` : "";
+  return Number.isFinite(extra) && extra > 0 ? ` (includes ${formatNumber(extra)} best-player bonus)` : "";
 }
 
 function rosterLabel(rosterId, entry) {
@@ -55,7 +52,7 @@ function foldSearch(value) {
 }
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  month: "short", day: "numeric", year: "numeric",
 });
 
 function dateLabel(timestamp) {
@@ -168,8 +165,7 @@ export async function showTradeDateGrade(button, archive, redraw) {
 function receivedPreview(side, context) {
   const assets = [...side.received].sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
   const names = assets.slice(0, 2).map((asset) => {
-    if (asset.kind === "player") return playerLabel(asset.playerId, context);
-    return asset.draftedPlayerId ? `${asset.name} → ${playerLabel(asset.draftedPlayerId, context)}` : asset.name;
+    return assetLabel(asset, context);
   });
   if (side.faabReceived && names.length < 2) names.push(`$${formatNumber(side.faabReceived)} FAAB`);
   const rest = assets.length + (side.faabReceived ? 1 : 0) - names.length;
@@ -202,7 +198,7 @@ function tradeCard(row, context, rank) {
   const tier = graded.available ? TIER_LABELS[graded.tier] || "Multi-team" : "Ungraded";
   const total = graded.available ? graded.sides.reduce((sum, side) => sum + side.listedReceived, 0) : null;
   const size = total === null ? "" : `${priceLabel(roundPrice(total))} swapped at today’s listed prices · ${tier}`;
-  const seasonLabel = String(new Date(date).getUTCFullYear()) === text(entry.season) ? "" : ` · ${entry.season} season`;
+  const seasonLabel = String(new Date(date).getFullYear()) === text(entry.season) ? "" : ` · ${entry.season} season`;
   const id = text(trade.transaction_id);
   return { id, focused: context.focusTradeId === id, title: rankLabel + outcome, date: dateLabel(date) + seasonLabel,
     season: text(entry.season), preview, parties, available: graded.available, notes: graded.notes, size, historic: historicGrade(trade,entry), calcHref };

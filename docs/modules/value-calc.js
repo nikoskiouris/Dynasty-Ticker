@@ -151,7 +151,7 @@ export function listGenericPicks(values = {}, names = {}, { minSeason = upcoming
       const meta = parsePickAssetId(assetId);
       return {
         assetId,
-        name: names[assetId] || formatGenericPickAssetLabel(assetId),
+        name: formatGenericPickAssetLabel(assetId),
         value: Number(value),
         assetType: "pick",
         season: meta.season,

@@ -320,21 +320,12 @@ export function evenUpTradePick({ giveValues = [], getValues = [], picks = [] } 
   });
 }
 
-// The restore strip is only for an explicit clear. Later edits keep the same
-// sentence, which stays true, and never claim the board is still empty.
-export function draftNoticeText({ note = "", saved = null, voice = null } = {}) {
+// Shared links can be replaced before the names directory has loaded.
+export function draftNoticeText({ note = "", saved = null } = {}) {
   if (!saved || isDraftEmpty(saved)) return "";
   const summary = draftSummaryLine(saved);
-  const claimsClear = /cleared both sides/i.test(String(note || ""));
-  if (claimsClear) {
-    if (voice) {
-      return summary
-        ? `Started a new trade. Restore the saved ${summary} draft?`
-        : "Started a new trade. Restore the last draft?";
-    }
-    return summary
-      ? `Started a new trade. Restore your ${summary} draft?`
-      : "Started a new trade. Restore your last draft?";
+  if (/cleared both sides/i.test(String(note || ""))) {
+    return `Started a new trade. Saved: ${summary}.`;
   }
   const lead = String(note || "").trim();
   if (!lead || lead === "New trade built.") return summary ? `Previous trade saved: ${summary}.` : "";
@@ -342,10 +333,16 @@ export function draftNoticeText({ note = "", saved = null, voice = null } = {}) 
 }
 
 export function draftSummaryLine(draft) {
-  const names = (items) => (items || []).map((item) => item.name).filter(Boolean);
+  const names = (items = []) => items.map(item => String(item.name || "").trim());
   const give = names(draft?.left);
   const get = names(draft?.right);
-  if (!give.length && !get.length) return "";
+  const count = give.length + get.length;
+  if (!count) return "";
+  // Don't silently omit one side or show a raw id from an older saved draft.
+  if ([...give, ...get].some(name => !name || /^(?:player:|pick:|\d+$)/i.test(name))) {
+    const hasPick = [...(draft.left || []), ...(draft.right || [])].some(item => item.assetId?.startsWith("pick:"));
+    return `a ${count}-${hasPick ? "asset" : "player"} trade`;
+  }
   // One side only: "Bijan Robinson", not "nothing for Bijan Robinson".
   if (!give.length || !get.length) return [...give, ...get].join(", ");
   return `${give.join(", ")} for ${get.join(", ")}`;

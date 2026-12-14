@@ -69,7 +69,7 @@ function Matchup({
     );
     for (const week of weeks) {
       metrics.push({
-        label: `Week ${week} projected PPR${seasons.length > 1 ? ` (${season})` : ""}`,
+        label: `Week ${week} projected points${seasons.length > 1 ? ` (${season})` : ""}`,
         read: (player) => {
           const p = player.model?.projection;
           return numberCell(p?.season === season && p.week === week ? p.weekPpr : null);
@@ -77,7 +77,7 @@ function Matchup({
       });
     }
     metrics.push({
-      label: `${season} projected PPR`,
+      label: `${season} projected points`,
       read: (player) =>
         numberCell(player.model?.projection?.season === season ? player.model.projection.seasonPpr : null),
     });
@@ -109,7 +109,7 @@ function Matchup({
       </table>
       <p className={styles.note}>
         {seasons.length
-          ? "PPR projections from Sleeper."
+          ? "Sleeper projects fantasy points with 1 point per catch."
           : "Sleeper projections are unavailable for both players."}
       </p>
       <button

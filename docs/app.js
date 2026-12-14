@@ -2358,8 +2358,8 @@ function playerPageDescription(name) {
     Number(row?.overallRank) > 0 ? `#${row.overallRank} overall` : "",
     row?.boardRank && row.boardRank !== row.position ? row.boardRank : "",
   ].filter(Boolean).join(", ");
-  if (!row || !(Number(row.value) > 0)) return `${name}: dynasty value, rank and why, on 12-team Superflex PPR values.`;
-  return `${name}${tag ? ` (${tag})` : ""} dynasty value: ${formatNumber(row.value)}/100${ranks ? `, ${ranks}` : ""} in 12-team Superflex PPR. See why, the trend and similar values.`;
+  if (!row || !(Number(row.value) > 0)) return `${name}: dynasty value, rank and why, in 12-team Superflex leagues with 1 point per catch.`;
+  return `${name}${tag ? ` (${tag})` : ""} dynasty value: ${formatNumber(row.value)}/100${ranks ? `, ${ranks}` : ""} in 12-team Superflex with 1 point per catch. See why, the trend and similar values.`;
 }
 
 function applyTradeRoute(route) {
@@ -3869,7 +3869,8 @@ function loadSlimPlayersFile() {
         }
         slimDirectory = players;
         slimGeneratedAt = Date.parse(payload?.generatedAt);
-        slimDirectoryDate = Number.isFinite(slimGeneratedAt) ? new Date(slimGeneratedAt).toISOString().slice(0, 10) : "";
+        slimDirectoryDate = Number.isFinite(slimGeneratedAt)
+          ? new Date(slimGeneratedAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
         if (state.leagueId) commitPlayerDirectory(players, { hydrate: false });
         return players;
       })
@@ -4548,8 +4549,17 @@ function readReplacedDraft() {
   }
 }
 
+// A linked draft can be replaced before values arrive. Save the names we
+// know now, then resolve again at render time for older or incomplete saves.
+function namedDraft(draft) {
+  if (!draft) return null;
+  const names = draftBasis().nameMap;
+  const side = items => items.map(item => ({ ...item, name: draftItemDisplayName(item, names) }));
+  return { ...draft, left: side(draft.left), right: side(draft.right) };
+}
+
 function setDraftReplaced(next) {
-  draftReplaced = next || null;
+  draftReplaced = next ? { ...next, draft: namedDraft(next.draft) } : null;
   try {
     if (draftReplaced) {
       globalThis.sessionStorage?.setItem(REPLACED_DRAFT_KEY, JSON.stringify({ draft: serializeDraft(draftReplaced.draft), note: draftReplaced.note || "" }));
@@ -4782,7 +4792,7 @@ function paintTradeDraft() {
   const explanation = comparison && !comparison.incomplete
     ? tradeValueExplanation(view.model, comparison.packages.find(pkg => pkg.side === "left").rows,
       comparison.packages.find(pkg => pkg.side === "right").rows) : "";
-  const notice = draftNoticeText({ note: draftReplaced?.note || "", saved: draftReplaced?.draft, current: view.draft });
+  const notice = draftNoticeText({ note: draftReplaced?.note, saved: namedDraft(draftReplaced?.draft) });
   renderInto(host, createElement(Calculator, {
     shared, freshness, notice, comparison, explanation, incompleteMessage,
     addition: draftAddition?.draft === view.draft && performance.now() < draftAddition.expiresAt ? draftAddition : null,
@@ -5273,14 +5283,15 @@ function draftReceivingTeam(side) {
 }
 
 // A routed or shared draft is built from ids before names load. Resolve the
-// name at paint time: picks from the board's names (or "2027 Early 1st"),
+// name at paint time: picks use the canonical label (e.g. "2027 Early 1st"),
 // players from the board, then the Sleeper directory. "" means still loading.
 function draftItemDisplayName(item, names) {
   const id = String(item?.assetId || "");
+  if (isGenericPickAssetId(id)) return formatGenericPickAssetLabel(id);
   const own = String(item?.name || "").trim();
   if (own && own !== id && !/^(?:player|pick):/.test(own) && !/^\d+$/.test(own)) return own;
-  if (id.startsWith("pick:")) return String(names[id] || formatGenericPickAssetLabel(id) || "").replace(/^pick:.*$/, "");
-  return String(names[id] || "").trim();
+  if (isLeaguePickAssetId(id)) return formatGenericPickAssetLabel(id);
+  return playerDisplayName(id, state.players?.[playerIdFromAssetId(id)], names);
 }
 
 let draftNamesRequested = false;
@@ -5521,7 +5532,7 @@ async function sharePlayerPage(button) {
   };
   const url = new URL(window.location.pathname, window.location.origin).href;
   const name = button?.dataset.name || "This player";
-  const text = button?.dataset.value ? `${name}: ${button.dataset.value}/100 dynasty value (12-team Superflex PPR) on Dynasty Ticker.` : `${name} on Dynasty Ticker.`;
+  const text = button?.dataset.value ? `${name}: ${button.dataset.value}/100 dynasty value (12-team Superflex, 1 point per catch) on Dynasty Ticker.` : `${name} on Dynasty Ticker.`;
   if (typeof navigator.share === "function") {
     try {
       await navigator.share({ title: `${name} · Dynasty Ticker`, text, url });
@@ -5643,7 +5654,7 @@ function openRankAssetDialog(assetId, inspectPick = false) {
       const sides = ["right", "left"].map(side => ({
         side,
         team: draftReceivingTeam(side),
-        names: view.draft[side].map(item => draftItemDisplayName(item, view.basis.nameMap) || item.name),
+        names: view.draft[side].map(item => draftItemDisplayName(item, view.basis.nameMap) || "Unknown player"),
       }));
       renderRankAssetDialog(content, row, { kind: "choose", sides, add: (side, keyboard) => {
         addDraftFromPlayers(assetId, side);
@@ -6582,7 +6593,7 @@ function classifyPowerLane({ rank, totalTeams, score, assetSummary, pickPercenti
 
 
 function describeLeagueFormat(league) {
-  return marketCaveat(league) || "Values: 12-team Superflex PPR dynasty";
+  return marketCaveat(league) || "12-team Superflex dynasty · 1 point per catch";
 }
 
 
@@ -7360,7 +7371,7 @@ function isVeteranAsset(asset) {
   return age >= 28;
 }
 
-function setButtonLoading(button, isLoading, loadingText = "Loading...") {
+function setButtonLoading(button, isLoading, loadingText = "Loading…") {
   if (!button) return;
   if (!button.dataset.defaultLabel) button.dataset.defaultLabel = button.textContent;
   button.disabled = isLoading;
@@ -7767,12 +7778,12 @@ function resolvePickOwnerName(originalOwner, rosterById, userById) {
     const owner = identity.userId
       ? userById.get(identity.userId)
       : (roster.owner_id != null ? userById.get(String(roster.owner_id)) : null);
-    return displayNameForUser(owner, identity.managerName);
+    return String(owner?.metadata?.team_name || "").trim() || displayNameForUser(owner, identity.managerName);
   }
 
   const user = userById.get(ownerKey);
-  if (user) return displayNameForUser(user, ownerKey);
-  return null;
+  if (user) return displayNameForUser(user, "Unknown team");
+  return /^\d{1,3}$/.test(ownerKey) ? `Team ${ownerKey}` : null;
 }
 
 function resolvePreviousFinishInfo(originalOwner, rosterById, previousFinishLookup) {
@@ -8179,7 +8190,7 @@ function focusUsernameSearch() {
 // the title), and keep it while the page still shows that link (L1).
 function serverShareMeta() {
   if (serverShareMeta.value === undefined) {
-    serverShareMeta.value = /^\/t\/[^/]+\/?$/.test(window.location.pathname) && /\| Dynasty Ticker$/.test(document.title)
+    serverShareMeta.value = /^\/t\/[^/]+\/?$/.test(window.location.pathname) && /[·|] Dynasty Ticker$/.test(document.title)
       ? { path: window.location.pathname, title: document.title }
       : null;
   }
@@ -8248,7 +8259,7 @@ function syncDocumentMeta() {
   // Players board and player pages live in the trades room but are not the calculator.
   const boardDescription = place.playerName
     ? playerPageDescription(place.playerName)
-    : place.playersBoard ? "Every player and pick, ranked by 12-team Superflex PPR dynasty value." : "";
+    : place.playersBoard ? "Every player and pick, ranked for 12-team Superflex dynasty with 1 point per catch." : "";
   const description = boardDescription || buildPageDescription({
       page: state.leagueId ? state.activePage : (place.titleTab || ""),
       leagueName: state.leagueName,

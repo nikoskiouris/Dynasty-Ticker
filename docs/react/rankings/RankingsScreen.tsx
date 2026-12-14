@@ -6,6 +6,7 @@ import { RANK_PAGE_SIZE, RANK_POSITIONS, rankCountMessage, rankPositionLabel } f
 import { playerValueTrend, TREND_WINDOW_DAYS } from "../../modules/value-scale.js";
 import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
+import { ValueWindow } from "../ValueWindow";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
 import { MarketNote } from "./MarketNote";
@@ -335,12 +336,22 @@ function PlayerOwnership() {
   );
 }
 
+function RankingsHeading() {
+  return (
+    <header className={styles.heading}>
+      <h1 id="rankings-heading">Player rankings</h1>
+      <p>Value (0–100) · <ValueWindow /></p>
+    </header>
+  );
+}
+
 function RankingsScreen({ view, actions }: ScreenProps) {
   const showAnalysis = !view.card && !view.missing && view.position === "ALL" && !view.query.trim();
   if (view.failed)
     return (
       <div className="ranks" data-ranks-root="">
-        <p className="muted" role="status">
+        <RankingsHeading />
+        <p className="muted" role="alert">
           Couldn't load player values.{" "}
           <button type="button" className="ghost-btn" data-action="retry-values">
             Try again
@@ -351,6 +362,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
   if (view.loading)
     return (
       <div className="ranks" data-ranks-root="" data-ranks-loading="">
+        <RankingsHeading />
         <p className="muted" role="status">
           <span className="football-loader" aria-hidden="true" />
           Loading player values…
@@ -361,7 +373,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
     <div className="ranks" data-ranks-root="">
       {!view.card && !view.missing && (
         <>
-          <h2 className="sr-only" id="rankings-heading">Player rankings</h2>
+          <RankingsHeading />
           <RankToolbar view={view} actions={actions} />
           {showAnalysis && (
             <button

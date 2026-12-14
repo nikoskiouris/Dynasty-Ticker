@@ -2,7 +2,7 @@ import { slotToRosterIdFromDraft } from "./draft-picks.js";
 import { STALE_AFTER_DAYS } from "./value-scale.js";
 import { roundPrice } from "./price-units.js";
 import { calculatePackageAdjustment } from "./package-value.js";
-import { resolvePickAssetValue, snapshotPrices } from "./values.js";
+import { formatPickLabel, resolvePickAssetValue, snapshotPrices } from "./values.js";
 import { percentMore, tierForMore } from "./verdict-copy.js";
 
 // Ticket 038. All prices are from the one 12-team Superflex PPR board.
@@ -26,10 +26,6 @@ const isPrice = (value) => typeof value === "number" && Number.isFinite(value) &
 const asMillis = (value) => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : Number.NaN;
-};
-const ordinal = (n) => {
-  const value = Number(n);
-  return `${value}${value % 100 >= 11 && value % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][value % 10] || "th"}`;
 };
 
 // Require a snapshot on or before the trade; never borrow a newer price.
@@ -109,7 +105,7 @@ export function tradeAssets(trade) {
       kind: "pick",
       assetId: `pick:${season}:r${round}:any`,
       season, round, originalRosterId: id(pick.roster_id), sender, receiver,
-      name: `${season} ${ordinal(round)}`,
+      name: formatPickLabel({ season, round }),
     });
   }
   return { rosterIds: [...rosterIds], assets };
@@ -151,7 +147,7 @@ export function gradeTrade(trade, {
   values = {}, valueNames = {}, archive = null, history = null, basis = "today",
 } = {}) {
   const label = basis === "at-time" ? "Value at the time" : "Today's value (hindsight)";
-  const notes = ["Graded using 12-team Superflex PPR dynasty values."];
+  const notes = ["Graded using 12-team Superflex values with 1 point per catch."];
   if (trade?.type !== "trade" || trade?.status !== "complete") {
     return { available: false, basis: label, reason: "Only completed trades can be graded", sides: [], notes };
   }
