@@ -1,3 +1,4 @@
+import { ExternalLink } from "../ExternalLink";
 import { useState } from "react";
 import { formatNumber } from "../../modules/html.js";
 import { playerPathname } from "../../modules/history-route.js";
@@ -27,26 +28,30 @@ function orient(deals: Deal[], asset: RankRow) {
 }
 
 function Side({ rows, asset, select, assets }: { rows: RankRow[]; assets: Tape["assets"]; asset: RankRow; select: Select }) {
-  const value = total(rows);
+  const priced = rows.filter(row => row.value > 0);
+  const value = total(priced);
   return <div className={s.side}>
     {rows.map((row, i) => {
-      const content = <><Portrait row={row}/><span>{row.name}</span><small>{row.value > 0 ? formatNumber(row.value) : "—"}</small></>;
+      const content = <><Portrait row={row}/><span>{row.name}</span><small>{row.value > 0 ? formatNumber(row.value) : "Not counted"}</small></>;
       return row.assetId === asset.assetId || !assets.has(row.assetId)
         ? <div className={s.piece} key={i}>{content}</div>
         : <button className={s.piece} key={i} onClick={() => select(row)} title={"See trades for " + row.name}>{content}</button>;
     })}
-    {rows.length > 1 && <div className={s.sum}>Total <strong>{value ? formatNumber(value) : "—"}</strong></div>}
+    {rows.length > 1 && <div className={s.sum}>
+      {priced.length === rows.length ? "Total" : `${priced.length} of ${rows.length} priced`}
+      {priced.length > 0 && <strong>{formatNumber(value)}</strong>}
+    </div>}
   </div>;
 }
 
 function Receipt({ deal, asset, select, tape, pinned }: Pick<Props, "asset" | "select" | "tape"> & { deal: Deal; pinned: boolean }) {
   return <article className={s.receipt} data-pinned={pinned}>
     <header>
-      <a href={deal.source} target="_blank" rel="noopener noreferrer" title="View original league trade">
-        {date.format(deal.accepted)} · Sleeper ↗
-      </a>
-      {deal.href ? <a className={s.price} href={deal.href} target="_blank" rel="noopener noreferrer">Price trade ↗</a>
-        : <span>Missing DT value</span>}
+      <ExternalLink href={deal.source} title="View original league trade">
+        {date.format(deal.accepted)} · Sleeper
+      </ExternalLink>
+      {deal.href ? <ExternalLink className={s.price} href={deal.href}>Price trade</ExternalLink>
+        : <span>Partial prices</span>}
     </header>
     <div className={s.exchange}>
       <Side rows={deal.sides[0]} select={select} asset={asset} assets={tape.assets}/>
@@ -81,7 +86,7 @@ function ReturnChart({ asset, bars, selected, pin, offer }: {
       <h3>What managers paid</h3>
       <span>{bars.length} priced solo {bars.length === 1 ? "trade" : "trades"}</span>
     </div>
-    <div className={s.chart} role="group" aria-label="Returns by current DT value, lowest to highest">
+    <div className={s.chart} role="group" aria-label="Returns by current value, lowest to highest">
       <div className={s.plot} data-labels={points.length <= 11} onMouseLeave={() => setHover("")}>
         {points.map(bar => {
           const style = { height: height(bar.value) };
@@ -104,14 +109,14 @@ function ReturnChart({ asset, bars, selected, pin, offer }: {
         })}
       </div>
       <div className={s.reference} style={{ bottom: height(asset.value) }}>
-        <span>DT {formatNumber(asset.value)}</span>
+        <span>Value {formatNumber(asset.value)}</span>
       </div>
     </div>
     <div className={s.inspector}>
       <div className={s.readout} aria-live="polite">
         {current ? <><strong>{formatNumber(current.value)}</strong> {current.label}</>
           : <><strong>{formatNumber(bars[0].value)}{bars.length > 1 && " – " + formatNumber(bars[bars.length - 1].value)}</strong>
-          <span>{premium} of {bars.length} above current DT value · Select a bar</span></>}
+          <span>{premium} of {bars.length} above current value · Select a bar</span></>}
       </div>
       {bars.length > 1 && <div className={s.arrows}>
         <button onClick={() => step(-1)} aria-label="Previous return">←</button>
@@ -163,7 +168,7 @@ export function Market({ asset, tape, offer, select, updateOffer }: Props) {
         </div>
         <div className={s.value}>
           <strong>{asset.value > 0 ? formatNumber(asset.value) : "—"}</strong>
-          <span>DT value</span>
+          <span>Value (0–100)</span>
         </div>
       </header>
       {bars.length > 0 ?
@@ -188,7 +193,7 @@ export function Market({ asset, tape, offer, select, updateOffer }: Props) {
       <div className={s.meta} role="status">
         <span>{pinned ? "Selected trade" : filter ? visible.length + " matches" : "Newest first"} · Pick slots unknown</span>
         {pinned && <button onClick={() => setSelected("")}>Clear selection ×</button>}
-        <span>DT values · {date.format(new Date(tape.boardDate))}</span>
+        <span>Values · {date.format(new Date(tape.boardDate))}</span>
       </div>
       {!shown.length && <p>No trades match these filters. <button onClick={() => change("All", "")}>Clear filters</button></p>}
       {shown.slice(0, limit).map(deal =>

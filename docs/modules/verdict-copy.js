@@ -1,23 +1,5 @@
-// The one verdict wording, used by the app's /trade headline, a cold /t/
-// link, the OG card, og:title/og:description, the Today line, the preview
-// tags and the share text (client and functions). PM's final format describes
-// the value columns instead of naming a winner:
-//   Fair trade · within 5%
-//   Fair, slight edge · Get side worth 9% more          (amber)
-//   Favors one side · Give side worth 15% more          (green/red on /trade only)
-//   Lopsided · Give side worth 89% more                 (green/red on /trade only)
-// Above 10× (more than 900% more) the sentence stops counting: "worth over 10× as much".
-// Exactly 10× stays "900% more". A zero smaller side (null) uses the same cap.
-// One metric, on the credited totals: (bigger - smaller) / smaller.
-// Tiers are banded on that unrounded percent: <= 5
-// fair, <= 14 slight edge, <= 28 favors, else lopsided. The sentence prints a
-// whole number: Math.round, unless that integer sits in a lower tier, in which
-// case Math.ceil. A value just above 5, 14, or 28 never shows the boundary
-// number of the tier below (28.3 is Lopsided and reads "29% more", not "28%
-// more", which would read as Favors). "Fair trade · within 5%" is unchanged.
-// Colour: tone (good | fair | bad) is relative to the sharer and is used only
-// on private /trade. publicTone (fair | strong) colours only the tier on the
-// public card and cold /t; direction is shown by placement and a pointer.
+// The app, dated links, share text and OG cards use the same verdict.
+// Classify before rounding so a 28.3% gap reads "Lopsided · 29% more".
 import { roundPrice } from "./price-units.js";
 import { percentMore, TIER_BANDS, tierForMore, valueCalcVerdict } from "./value-calc.js";
 import { formatNumber } from "./html.js";
@@ -34,12 +16,12 @@ export const TIER_LABELS = LABEL;
 // The ⓘ explainer line for the tiers.
 export const TIER_EXPLAINER = `Even: within ${TIER_BANDS.even}%. Close: up to ${TIER_BANDS.edge}%. Unfair: up to ${TIER_BANDS.favors}%. Lopsided: more than that.`;
 
-// Shared labels for the roster-space credit on the side with the highest-valued asset.
-export const FEWER_BETTER_LABEL = "Roster-space credit";
-export const FEWER_BETTER_ADDEND = "in roster-space credit";
+// Shared labels for the best-player bonus on the side with the highest-valued asset.
+export const FEWER_BETTER_LABEL = "Best-player bonus";
+export const FEWER_BETTER_ADDEND = "in best-player bonus";
 export const PRICE_FACTORS_LINE = "Connecting a league never changes a player's price.";
 export const UNAVAILABLE_PRICE_LINE = "Unavailable means we do not have a price for that player or pick right now. Dynasty Ticker does not guess one.";
-export const FEWER_BETTER_LINE = "The side receiving the highest-valued asset earns a credit when the other side gets more value in supporting pieces.";
+export const FEWER_BETTER_LINE = "The side receiving the highest-valued asset earns a bonus when the other side gets more value in supporting pieces.";
 
 // side: "give" or "get", the side that has the best player and gets the extra.
 // opts.pick: the best asset is a draft pick, so say "piece" instead of "player".
@@ -54,11 +36,11 @@ export function fewerBetterBody(amountText, side, bestName = "", { pick = false,
   else if (name) who = `${name} is the best player in this deal.`;
   else who = shared ? `The best ${noun} in this deal is on the ${sideLabel}.` : `The best ${noun} in this deal is on the ${sideWord} side.`;
   const what = shared ? `the ${sideLabel}` : `what you ${sideWord}`;
-  return `${who} The other side receives more value in supporting pieces. This adds ${amountText} in roster-space credit to ${what}. Each asset keeps its listed value.`;
+  return `${who} The other side receives more value in supporting pieces. This adds ${amountText} in best-player bonus to ${what}. Each asset keeps its listed value.`;
 }
 
 export function fewerBetterOffer(amountText, side) {
-  return `Roster-space credit +${amountText} to ${side}.`;
+  return `Best-player bonus +${amountText} to ${side}.`;
 }
 
 const round1 = (value) => Math.round(value * 10) / 10;
@@ -82,16 +64,9 @@ export function displayMore(more, { band = true } = {}) {
 // 10× the smaller side is 900% more. Anything past that, or a zero side, caps.
 const TEN_X_MORE = 900;
 
-// "You give" / "You get" / "They give" read as a sentence without "worth":
-// "You give 136% more". A side name ("Give side") keeps "worth".
-const VERB_NAME = /^(?:(?:you|they) (?:give|get)|.+ receives)$/i;
-
 function worthMorePhrase(name, more) {
-  const worth = VERB_NAME.test(String(name)) ? "" : "worth ";
-  if (more == null || more > TEN_X_MORE) return `${name} ${worth}over 10× as much`;
-  const shown = displayMore(more);
-  const amount = shown == null ? "" : `${shown}% `;
-  return `${name} ${worth}${amount}more`;
+  const amount = more == null || more > TEN_X_MORE ? "over 10x as much" : `${displayMore(more)}% more`;
+  return `${name} ${amount}`;
 }
 
 // verdict: valueCalcVerdict(...) output ({ label, pct, gap, left, right }),
@@ -106,14 +81,16 @@ export function verdictCopy(verdict) {
   const more = verdict.more === undefined ? percentMore(left, right) : verdict.more;
   const hit = { tier: tierForMore(more) };
   const side = right > left ? "Get" : left > right ? "Give" : "";
-  // Say which side, never "one side".
+  // Give/left is what Team 1 sends. Get/right is what Team 2 sends.
   hit.label = LABEL[hit.tier];
+  const giver = side === "Get" ? "Team 2" : "Team 1";
   const detail = hit.tier === "even"
     ? `within ${TIER_BANDS.even}%`
-    : worthMorePhrase(side === "Get" ? "Team 1 receives" : "Team 2 receives", more);
+    : worthMorePhrase(`${giver} gives`, more);
   const tone = hit.tier === "even" || hit.tier === "edge" ? "fair" : side === "Get" ? "good" : "bad";
   return {
     tier: hit.tier,
+    giver: side ? giver : "",
     side: hit.tier === "even" ? "" : side,
     label: hit.label,
     more,
@@ -130,16 +107,12 @@ export function verdictCopyFor(giveTotal, getTotal, counts = {}) {
   return verdictCopy(valueCalcVerdict(giveTotal, getTotal, counts));
 }
 
-// Same verdict for surfaces that name the sides differently (the offer text,
-// trade ideas, the even-up line): "Favors one side · My side worth 25% more".
-// names: { Give, Get } display names for the two columns.
+// Advice scenarios use the receiving column as the subject instead.
 export function verdictLineNamed(verdict, names = {}) {
   const copy = verdictCopy(verdict);
-  if (!copy.tier || copy.tier === "even" || !copy.side) return copy.line;
-  const name = String(names[copy.side] || `${copy.side} side`);
-  // "Favors You give" does not read; a verb name keeps the plain tier label.
-  const label = copy.label;
-  return `${label} · ${worthMorePhrase(name, copy.more)}`;
+  const receiver = names[copy.side];
+  if (!receiver) return copy.line;
+  return `${copy.label} · ${worthMorePhrase(receiver, copy.more)}`;
 }
 
 // The even-up suggestion "closes" a trade when the shown % lands inside the
@@ -150,8 +123,8 @@ export const EVEN_UP_CLOSES_AT = TIER_BANDS.edge;
 
 const countText = (value) => roundPrice(Math.abs(Number(value) || 0)).toLocaleString("en-US");
 
-// Cold /t detail line: listed total, then the extra in roster-space credit.
-// "Give 192.24 (118.11 + 74.13 in roster-space credit). Get 144.57."
+// Cold /t detail line: listed total, then the extra in best-player bonus.
+// "Give 192.24 (118.11 + 74.13 in best-player bonus). Get 144.57."
 export function creditedTotalsLine({ giveListed = 0, getListed = 0, stars = 0, starSide = "" } = {}) {
   const part = (name, listed, key) => {
     const extra = starSide === key && stars > 0 ? roundPrice(stars) : 0;
@@ -192,7 +165,7 @@ export function evenUpCopy(choice, side, { afterLine = "" } = {}) {
   if (!choice) return "";
   const who = side === "Give" || side === "Get" ? `The ${side} side` : String(side || "They");
   const verb = who === "You" || who === "They" ? "add" : "adds";
-  // A scored choice already counts the roster-space credit: when it
+  // A scored choice already counts the best-player bonus: when it
   // closes, name it and the verdict after, even if its price is far from the raw gap.
   if (choice.closes && Number.isFinite(Number(choice.pct))) {
     return `${who} ${verb} a ${choice.name} (${formatNumber(choice.value)}).${afterLine ? ` After that: ${afterLine}.` : ""}`;
@@ -227,7 +200,7 @@ export function evenUpOptionsCopy(options, side, names) {
     .map(({ kind, choice }) => kind === "pick" ? `a ${choice.name}` : choice.name);
   const lines = closing.length ? [`Add ${closing.join(" or ")} to ${side}.`] : [];
   for (const { choice } of list.filter(({ choice }) => !choice.closes)) {
-    lines.push(`Adding a ${choice.name} to ${side} gives the closest single-pick offer. ${verdictLineNamed(choice.verdict, names)}.`);
+    lines.push(`Adding a ${choice.name} to ${side} gets closer. ${verdictLineNamed(choice.verdict, names)}.`);
     if (choice.improves === false) lines.push("The original offer is at least as close.");
   }
   return lines.join(" ");

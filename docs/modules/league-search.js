@@ -34,7 +34,7 @@ export function shortUsername(username, max = 24) {
 export function describeUserSearchFailure(err, username) {
   const name = shortUsername(username);
   if (isMissingSleeperUser(err)) {
-    return { message: `We can't find "${name}" on Sleeper. Check the spelling.`, retry: false };
+    return { message: `We can't find "${name}" on Sleeper. Check the spelling, or paste a league ID instead.`, retry: false };
   }
   if (isSleeperUnreachable(err)) {
     return { message: "Sleeper isn't answering. Try again.", retry: true };

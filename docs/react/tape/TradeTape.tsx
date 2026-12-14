@@ -113,7 +113,7 @@ function Explorer({ tape }: { tape: Tape }) {
     return () => window.removeEventListener("popstate", back);
   }, []);
   useEffect(() => {
-    document.title = [selected?.name, "Trade Tape", "Dynasty Ticker"].filter(Boolean).join(" · ");
+    document.title = ["Trade Tape", selected?.name, "Dynasty Ticker"].filter(Boolean).join(" · ");
   }, [selected]);
   function select(row: RankRow) {
     const path = tapeHref(row.assetId);
@@ -131,15 +131,15 @@ function Explorer({ tape }: { tape: Tape }) {
     <header className={s.heading}>
       <div>
         <h1>Trade Tape</h1>
-        <p>{formatNumber(tape.trades.length)} completed Sleeper trades · 12-team Superflex PPR</p>
+        <p>{formatNumber(tape.trades.length)} completed Sleeper trades · 12-team Superflex · 1 point per catch</p>
       </div>
       <div>
-        <p>Sample through {fullDate.format(new Date(tape.asOf))}</p>
+        <p>Trades through {fullDate.format(new Date(tape.asOf))}</p>
         <details>
           <summary>How it works</summary>
           <p>Two-team trades from {new Set(tape.trades.map(t => t.league)).size} dynasty leagues in the last 60 days. We omit trades involving FAAB or unidentified players. Pick slots are unknown. Each trade counts once per asset.</p>
-          <p>Bars show what came back when the selected asset was traded alone. Totals use DT values from {fullDate.format(new Date(tape.boardDate))}, before roster-space credit. Only fully priced trades appear on the chart.</p>
-          <p>These examples don’t set DT values or predict what a manager will accept.</p>
+          <p>Bars show what came back when the selected asset was traded alone. Totals use values from {fullDate.format(new Date(tape.boardDate))}, before the best-player bonus. Only fully priced trades appear on the chart.</p>
+          <p>These examples don’t set values or predict what a manager will accept.</p>
         </details>
       </div>
     </header>
@@ -163,6 +163,7 @@ export function TradeTape() {
     return () => { active = false; };
   }, [attempt]);
   return <div className={s.tape} data-trade-tape="">
+    {(!data || data === "failed") && <h1>Trade Tape</h1>}
     {!data ? <p role="status">Loading completed trades…</p> : data === "failed" ?
       <p role="alert">Couldn’t load trades or values. <button onClick={() => { setData(null); setAttempt(attempt + 1); }}>Try again</button></p>
       : <Explorer tape={data} />}

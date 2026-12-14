@@ -12,20 +12,18 @@ import { CARD_CACHE, CARD_DESIGN, PAGE_CACHE, SAFE_HEADERS, codeFromPath, escape
 
 const W = 1200;
 const H = 630;
-// OG-CARD.md: tokens.css colors, 60/64px safe area, two 12px-radius panels.
+// Public previews keep every verdict neutral. The pointer indicates direction.
 const C = {
-  bg: "#0c0c0e",
-  panel: "#141416",
-  panelSoft: "#1c1c1f",
-  line: "rgba(244,241,236,0.12)",
-  text: "#f4f1ec",
-  muted: "#a89e96",
-  mutedStrong: "#e4dcd4",
-  amber: "#f0c36a",
-  // RECHECK3: one neutral strong tone for Favors/Lopsided; no red/green on a public card.
-  strong: "#f4f1ec",
-  barBigger: "#e4dcd4",
-  barSmaller: "#4a4540",
+  bg: "#eef0e9",
+  brand: "#12392d",
+  panel: "#ffffff",
+  panelSoft: "#eef0e9",
+  line: "#daddd5",
+  text: "#202c29",
+  muted: "#58665e",
+  mutedStrong: "#34443a",
+  barBigger: "#34443a",
+  barSmaller: "#859189",
 };
 const SANS = "Instrument Sans";
 const SAFE = { top: 60, bottom: 60, left: 64, right: 64 };
@@ -38,20 +36,19 @@ const MAX_ROWS = 4;
 const NAME_SIZE = 28; // never shrinks; long names are cut by measured width
 const PAD_X = 24;
 const PILL_W = 58;
-const TONE = { fair: C.amber, strong: C.strong };
 const WORDMARK_H = 34;
 
-// Without the font (unit tests), estimate wide: 0.62em a glyph.
+// Without the font, estimate wide: 0.62em a glyph.
 const roughMeasure = (text, size) => Array.from(String(text ?? "")).length * size * 0.62;
 
 // RECHECK3: direction by placement and a pointer, not colour. The bigger
 // column's total is bright and gets a small triangle pointing at it.
 function sideColumn(summary, key, x, measure, bigger = "") {
   const rows = summary[key];
-  const complete = !summary.unpriced?.length;
-  const total = key === "give" ? summary.giveTotal : summary.getTotal;
+  const priced = rows.filter(row => !row.unpriced).length;
   const credited = key === "give" ? summary.giveCredited : summary.getCredited;
-  const totalText = rows.some(row => row.unpriced) ? "Incomplete" : count(complete ? credited : total);
+  const prefix = priced === rows.length ? "" : `${priced}/${rows.length} counted · `;
+  const totalText = priced ? prefix + count(credited) : "No priced assets";
   // Same names as the verdict line and the app: the get side is what Team 1 receives.
   const label = key === "give" ? "TEAM 2 RECEIVES" : "TEAM 1 RECEIVES";
   // Room for MAX_ROWS: when a side has more, show its most valuable pieces
@@ -72,7 +69,7 @@ function sideColumn(summary, key, x, measure, bigger = "") {
     if (i > 0) parts.push(`<line x1="${x + PAD_X}" y1="${y}" x2="${right}" y2="${y}" stroke="${C.line}" stroke-width="1"/>`);
     const mid = y + ROW_H / 2;
     const pill = row.position === "PICK" ? "PK" : (row.position || "—");
-    const valueText = row.unpriced ? "No price" : count(row.value);
+    const valueText = row.unpriced ? "Not counted" : count(row.value);
     const valueW = measure(valueText, NAME_SIZE);
     const nameX = x + PAD_X + PILL_W + 12;
     const nameMax = right - valueW - 16 - nameX;
@@ -88,8 +85,7 @@ function sideColumn(summary, key, x, measure, bigger = "") {
     y += 30;
     parts.push(`<text x="${x + PAD_X}" y="${y}" font-family="${SANS}" font-size="22" fill="${C.muted}">+${more} more</text>`);
   }
-  if (complete && summary.credit?.side === key) {
-    // Itemize the roster-space credit included in this side's total.
+  if (summary.credit?.side === key) {
     y += 32;
     parts.push(
       `<text x="${x + PAD_X}" y="${y}" font-family="${SANS}" font-size="22" fill="${C.muted}">${escapeMarkup(FEWER_BETTER_LABEL)}</text>`,
@@ -104,52 +100,51 @@ function wordmarkMarkup(wordmark) {
   const box = /viewBox="([^"]+)"/.exec(svg);
   const inner = /<svg[^>]*>([\s\S]*)<\/svg>/.exec(svg);
   if (!box || !inner) {
-    return `<text x="${SAFE.left}" y="${SAFE.top + 30}" font-family="${SANS}" font-size="28" font-weight="700" fill="${C.text}">Dynasty Ticker</text>`;
+    return `<text x="${SAFE.left}" y="${SAFE.top + 30}" font-family="${SANS}" font-size="28" font-weight="700" fill="${C.panel}">Dynasty Ticker</text>`;
   }
   const [, , vw, vh] = box[1].trim().split(/\s+/).map(Number);
   const width = Math.round((vw / vh) * WORDMARK_H);
   return `<svg x="${SAFE.left}" y="${SAFE.top + 3}" width="${width}" height="${WORDMARK_H}" viewBox="${escapeMarkup(box[1])}">${inner[1]}</svg>`;
 }
 
-// OG-CARD.md: the verdict (48px bold sans, colored by tier only) is the boldest thing.
-// Each column itemizes the assets and roster-space credit behind its total.
+// Each column itemizes the assets and best-player bonus behind its total.
 export function renderCardSvg(summary, { measure = roughMeasure, wordmark = "", repriced = false } = {}) {
   const verdict = cardVerdict(summary);
-  const tone = TONE[verdict.tone] || C.amber;
+  const tone = C.mutedStrong;
   const verdictY = VERDICT_TOP + 54;
   const bigger = verdict.side === "Give" ? "give" : verdict.side === "Get" ? "get" : "";
   const sum = summary.giveCredited + summary.getCredited;
-  const giveShare = sum > 0 ? summary.giveCredited / sum : 0;
-  const giveW = Math.round(W * giveShare);
+  const getW = sum > 0 ? Math.round(W * summary.getCredited / sum) : 0;
   const giveFill = bigger === "get" ? C.barSmaller : C.barBigger;
   const getFill = bigger === "get" ? C.barBigger : C.barSmaller;
-  const pctX = W - SAFE.right - (bigger === "get" ? 30 : 0);
-  // Pointer drawn as a path (the card font has no ◀/▶ glyph): ◀ before the
-  // line for Give (left column), ▶ after it for Get (right column).
-  const ty = verdictY - 14;
-  const tx = bigger === "give" ? Math.round(pctX - measure(verdict.pctText, 32) - 10) : W - SAFE.right;
-  const pointer = bigger === "give"
-    ? `<path d="M${tx - 20} ${ty} L${tx} ${ty - 11} L${tx} ${ty + 11} Z" fill="${tone}"/>`
-    : bigger === "get" ? `<path d="M${tx} ${ty} L${tx - 20} ${ty - 11} L${tx - 20} ${ty + 11} Z" fill="${tone}"/>` : "";
+  const pctX = W - SAFE.right - (bigger === "give" ? 30 : 0);
   const missing = summary.unpriced?.length || 0;
   let detail = verdict.pctText;
   const available = pctX - SAFE.left - measure(verdict.text, 48) - 40;
   if (missing && measure(detail, 32) > available) {
-    detail = missing === 1 ? "1 asset has no price" : `${missing} assets have no price`;
+    detail = `${missing} ${missing === 1 ? "asset" : "assets"} not counted`;
   }
+  // Keep the app's order: Team 1 receives on the left, Team 2 on the right.
+  const ty = verdictY - 14;
+  const tx = bigger === "get" ? Math.round(pctX - measure(detail, 32) - 10) : W - SAFE.right;
+  const pointer = bigger === "get"
+    ? `<path d="M${tx - 20} ${ty} L${tx} ${ty - 11} L${tx} ${ty + 11} Z" fill="${tone}"/>`
+    : bigger === "give" ? `<path d="M${tx} ${ty} L${tx - 20} ${ty - 11} L${tx - 20} ${ty + 11} Z" fill="${tone}"/>` : "";
   const stamp = summary.stamp ? `${repriced ? "Current model · " : ""}as of ${stampLabel(summary.stamp, { year: true })} · ` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
     + `<rect width="${W}" height="${H}" fill="${C.bg}"/>`
+    + `<rect width="${W}" height="108" fill="${C.brand}"/>`
     + wordmarkMarkup(wordmark)
-    + `<text x="${W - SAFE.right}" y="${SAFE.top + 28}" font-family="${SANS}" font-size="22" fill="${C.muted}" text-anchor="end">dynastyticker.com</text>`
-    + sideColumn(summary, "give", SAFE.left, measure, bigger)
-    + sideColumn(summary, "get", SAFE.left + COL_W + 32, measure, bigger)
+    + `<text x="${W - SAFE.right}" y="${SAFE.top + 28}" font-family="${SANS}" font-size="22" fill="${C.panel}" text-anchor="end">dynastyticker.com</text>`
+    + sideColumn(summary, "get", SAFE.left, measure, bigger)
+    + sideColumn(summary, "give", SAFE.left + COL_W + 32, measure, bigger)
     + `<text x="${SAFE.left}" y="${verdictY}" font-family="${SANS}" font-size="48" font-weight="700" fill="${tone}">${escapeMarkup(verdict.text)}</text>`
     + pointer
     + `<text x="${pctX}" y="${verdictY - 2}" font-family="${SANS}" font-size="32" font-weight="700" fill="${tone}" text-anchor="end">${escapeMarkup(detail)}</text>`
     + `<text x="${W - SAFE.right}" y="${verdictY + 22}" font-family="${SANS}" font-size="16" fill="${C.muted}" text-anchor="end">${escapeMarkup(`${stamp}${summary.formatLabel}`)}</text>`
-    + (missing ? "" : `<rect x="0" y="${H - 12}" width="${giveW}" height="12" fill="${giveFill}"/>`
-      + `<rect x="${giveW}" y="${H - 12}" width="${W - giveW}" height="12" fill="${getFill}"/>`)
+    + (missing ? `<text x="${SAFE.left}" y="${verdictY + 22}" font-family="${SANS}" font-size="16" fill="${C.muted}">${missing} ${missing === 1 ? "asset" : "assets"} not counted</text>`
+      : `<rect x="0" y="${H - 12}" width="${getW}" height="12" fill="${getFill}"/>`
+      + `<rect x="${getW}" y="${H - 12}" width="${W - getW}" height="12" fill="${giveFill}"/>`)
     + `</svg>`;
 }
 

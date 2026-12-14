@@ -38,7 +38,7 @@ function readSide(ids: unknown, assets: Tape["assets"]) {
       continue;
     }
     // The receipt names the year and round even for picks outside today's board.
-    // A zero value means unavailable in Rankings. Never total an incomplete deal.
+    // A zero value means unavailable in Rankings. Exclude these rows from subtotals and comparison charts.
     const pick = parsePickAssetId(assetId);
     if (!pick?.round) return null;
     side.push({

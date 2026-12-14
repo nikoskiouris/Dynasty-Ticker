@@ -58,7 +58,7 @@ export function CompareOffer({ tape, asset, rows, update }: {
         </button>)}
         {query.trim() && !matches.length && <p role="status">No eligible matches. Try a last name or pick year.</p>}
       </>}
-      <p>Current DT totals before roster-space credit. Picks use the whole round.</p>
+      <p>Current totals before the best-player bonus. Picks use the whole round.</p>
     </div>}
   </div>;
 }

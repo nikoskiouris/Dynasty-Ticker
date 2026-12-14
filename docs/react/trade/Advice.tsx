@@ -28,7 +28,7 @@ function Projections({ rows }: { rows: Projection[] }) {
       <thead>
         <tr>
           <th scope="col">Player</th>
-          <th scope="col">PPR pts</th>
+          <th scope="col">Fantasy points <small>1 point per catch</small></th>
           <th scope="col">
             vs. position
             <br />

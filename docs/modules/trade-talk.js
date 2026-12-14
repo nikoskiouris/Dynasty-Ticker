@@ -19,6 +19,7 @@ export { PLAYER_ALIASES };
 const NAME_SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
 const ROUND_WORDS = {
   "1st": 1, first: 1, "2nd": 2, second: 2, "3rd": 3, third: 3, "4th": 4, fourth: 4, "5th": 5, fifth: 5,
+  "6th": 6, sixth: 6, "7th": 7, seventh: 7,
 };
 const BUCKET_WORDS = { early: "early", mid: "mid", middle: "mid", late: "late" };
 const COUNT_WORDS = { a: 1, an: 1, one: 1, two: 2, both: 2, couple: 2, pair: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
@@ -291,15 +292,16 @@ export function parsePickPhrase(text, { season = new Date().getUTCFullYear() + 1
     } else if (word === "future") pick.season = pick.season || Number(season) + 1;
     else if (BUCKET_WORDS[word]) pick.bucket = BUCKET_WORDS[word];
     else if (ROUND_WORDS[word] || ROUND_WORDS[plural]) pick.round = ROUND_WORDS[word] || ROUND_WORDS[plural];
-    else if (word === "round" && /^\d$/.test(words[i + 1] || "")) {
+    else if (/^\d{1,2}(?:st|nd|rd|th)$/.test(plural) && plural === roundLabel(parseInt(plural, 10))) pick.round = parseInt(plural, 10);
+    else if (word === "round" && /^\d{1,2}$/.test(words[i + 1] || "")) {
       pick.round = Number(words[i + 1]);
       i += 1;
-    } else if (/^r\d$/.test(word)) pick.round = Number(word.slice(1));
+    } else if (/^r\d{1,2}$/.test(word)) pick.round = Number(word.slice(1));
     else if (/^\d{1,2}$/.test(word) && pick.round == null) pick.count = Number(word);
     else if (COUNT_WORDS[word] != null && pick.round == null) pick.count = COUNT_WORDS[word];
     else if (!PICK_FILLER.has(word)) return null;
   }
-  if (!pick.round || pick.round > 7 || pick.count < 1 || pick.count > 12) return null;
+  if (!pick.round || pick.count < 1 || pick.count > 12) return null;
   pick.seasonGiven = Boolean(pick.season);
   if (!pick.season) pick.season = Number(season);
   return pick;
@@ -310,7 +312,7 @@ function roundLabel(round) {
 }
 
 function pickLabel(pick) {
-  return `${pick.season}${pick.bucket ? ` ${pick.bucket === "mid" ? "Middle" : pick.bucket[0].toUpperCase() + pick.bucket.slice(1)}` : ""} ${roundLabel(pick.round)}`;
+  return formatGenericPickAssetLabel(`pick:${pick.season}:r${pick.round}:${pick.bucket || "any"}`);
 }
 
 function genericPickAsset(pick, pickIds) {
@@ -383,6 +385,13 @@ function resolvePick(pick, { side, ownerRosterId, ctx }) {
     // A season that already drafted has no picks left to trade.
     const next = Number(ctx?.season) || 0;
     if (next && Number(pick.season) < next) return { reason: `The ${pick.season} draft already happened. Try ${next}.` };
+    // Keep explicit late picks in the draft without inventing a price.
+    if (pick.round > 4) {
+      return { picks: Array.from({ length: pick.count }, () => ({
+        assetId: `pick:${pick.season}:r${pick.round}:${pick.bucket || "any"}`,
+        name: pickLabel(pick), assetType: "pick",
+      })) };
+    }
     return { reason: `No price for ${pickLabel(pick)} picks yet.` };
   }
   const notes = [];
@@ -480,7 +489,7 @@ const PRONOUNS = new Set(["me", "him", "her", "them", "my", "his", "their", "us"
 // "2028 1st and 3rd", "my 2028 1st and 2nd": a pick listed right after a
 // dated pick shares its year (and its "my"/"their"), as people mean it.
 const PICK_OWNER_WORD = /^(?:my|their|his|her)\b/;
-const PICK_ROUND_WORD = /\b(?:\d+(?:st|nd|rd|th)s?|firsts?|seconds?|thirds?|fourths?|fifths?)\b/;
+const PICK_ROUND_WORD = /\b(?:\d+(?:st|nd|rd|th)s?|firsts?|seconds?|thirds?|fourths?|fifths?|sixths?|sevenths?)\b/;
 function carryPickYear(pieces, season) {
   let year = "";
   let owner = "";
@@ -983,7 +992,7 @@ export function tradeTalkReply(plan, result, { giveLabel = "You give", getLabel 
   if (plan.misses.length && plan.asks.length) {
     plan.asks.forEach(ask => lines.push(`Specify “${ask.text}” using a full name: ${ask.options.map(row => row.name).join(" or ")}.`));
   }
-  if (plan.intent === "trade" && plan.misses.length) lines.push(`Enter both sides, like “${TRADE_EXAMPLE}”.`);
+  if (plan.misses.some(miss => !miss.reason)) lines.push(`Enter both sides, like “${TRADE_EXAMPLE}”.`);
   if (!lines.length && plan.intent !== "verdict" && !plan.asks.length) lines.push("Nothing changed.");
   return lines;
 }

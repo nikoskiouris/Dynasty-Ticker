@@ -14,7 +14,6 @@ import {
   shareImagePath,
   sharePath,
   shareSummary,
-  sharedSideTitle,
   sharedVerdictLine,
   snapshotPath,
   stampLabel,
@@ -29,7 +28,7 @@ export const SHARE_NAMES_KEY = "sleeper-player-names-v1";
 const NAMES_TTL_MS = 24 * 60 * 60 * 1000;
 const VALUES_TTL_MS = 10 * 60 * 1000;
 export const SITE_ORIGIN = "https://dynastyticker.com";
-export const CARD_DESIGN = "c6";
+export const CARD_DESIGN = "c7";
 export const PAGE_CACHE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
 export const CARD_CACHE = "public, max-age=31536000, immutable";
 export const PAGE_CDN_CACHE = "public, max-age=3600, stale-while-revalidate=86400, durable";
@@ -68,9 +67,12 @@ export function shareText(summary, { today = null, legacy = false, repriced = fa
   const fullTitle = `${list(summary.give)} for ${list(summary.get)}: ${verdictText}`;
   // Long packages could lose half a percentage when cut at character 160.
   const title = fullTitle.length <= 160 ? fullTitle
-    : `${sharedSideTitle(summary.give)} for ${sharedSideTitle(summary.get)}: ${summary.unpriced?.length ? verdict.text : verdict.line}`;
+    : verdictText.length <= 160 ? verdictText
+    : `${verdict.text} · ${summary.unpriced.length} assets not counted`;
   const n = formatNumber;
   const side = (key, label) => {
+    if (summary[key].every(row => row.unpriced)) return `${label} has no priced assets`;
+    label += " gives";
     const credited = summary.credit?.side === key;
     const listed = key === "give" ? summary.giveTotal : summary.getTotal;
     const total = key === "give" ? summary.giveCredited : summary.getCredited;
@@ -79,18 +81,11 @@ export function shareText(summary, { today = null, legacy = false, repriced = fa
   const historyNote = historicalPricesOnly
     ? "This verdict uses current football-model values. Open the trade to see the original individual values."
     : legacy ? LEGACY_FORMAT_NOTE : repriced ? MISSING_BOARD_NOTE : "";
-  if (summary.unpriced?.length) {
-    return {
-      title,
-      description: `${verdictText}.${historyNote ? ` ${historyNote}` : ""}`,
-      alt: `${verdictText}.`,
-    };
-  }
-  const totals = `${side("give", sharedSideTitle(summary.give, 2))} vs ${side("get", sharedSideTitle(summary.get, 2))}`;
+  const totals = `${side("give", "Team 1")}. ${side("get", "Team 2")}`;
   const basis = `${summary.formatLabel}${summary.stamp ? ` · ${stampLabel(summary.stamp, { year: true })}` : ""}.`;
   return {
     title,
-    description: `${totals}. ${historyNote || basis}${today && !historyNote ? ` Today: ${sharedVerdictLine(today)}.` : ""}`,
+    description: `${verdictText}. ${totals}. ${historyNote || basis}${today && !historyNote ? ` Today: ${sharedVerdictLine(today)}.` : ""}`,
     alt: `${verdictText}. ${totals}.`,
   };
 }

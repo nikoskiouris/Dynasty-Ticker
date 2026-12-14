@@ -5,7 +5,7 @@ export function TradeExample() {
     <article className="trade-example">
       <div>
         <p className="trade-example-date">
-          Trade example · <time dateTime="2026-12-13">Dec 13, 2026</time> · 12-team Superflex PPR
+          Trade example · <time dateTime="2026-12-13">Dec 13, 2026</time> · 12-team Superflex · 1 point per catch
         </p>
         <h2>Would you trade two running backs for Jahmyr Gibbs?</h2>
         <p>
@@ -23,11 +23,11 @@ export function TradeExample() {
         <h3>How the open roster spot changes the grade</h3>
         <p>
           Gibbs leads Walker by 37.79 points. McCaffrey adds 42.88 on the other side.
-          The roster-space credit is 10% of the smaller gap, so the Gibbs side gets{" "}
+          The best-player bonus is 10% of the smaller gap, so Team 1 gets{" "}
           <strong>3.78</strong> extra points.
         </p>
         <p>
-          That brings the Gibbs side to <strong>85.22</strong>, within 5% of 86.53.
+          That brings Team 1 to <strong>85.22</strong>, within 5% of 86.53.
           The calculator grades the trade <strong>Even</strong>.
           Gibbs keeps his listed value of 81.44.
         </p>

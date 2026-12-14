@@ -5,30 +5,29 @@ function LeagueErrors() {
     <>
       <section id="league-missing" className="league-missing hidden" hidden>
         <h1 id="league-missing-title" tabIndex={-1}>
-          League not found
+          We couldn't find that league
         </h1>
-        <div className="league-missing-actions">
-          <button
-            type="button"
-            className="league-missing-primary"
-            data-action="find-my-leagues"
-            data-idle-label="Find my leagues"
-            aria-disabled="true"
-            aria-busy="true"
-            data-boot-loading="1"
-          >
-            Loading…
-          </button>
-        </div>
+        <p role="alert">
+          <span id="missing-league-reason" /> A league ID is the long number in your league's web
+          address, for example sleeper.com/leagues/1313602197874814976.
+        </p>
+        <form id="missing-league-form" className="league-load-form">
+          <label htmlFor="missing-league-id">Paste a league ID or link</label>
+          <input id="missing-league-id" name="league" required autoComplete="off" aria-describedby="missing-league-error" />
+          <p id="missing-league-error" className="field-error" hidden role="alert" />
+          <button type="submit">Open</button>
+        </form>
+        <a href="/leagues" data-action="find-my-leagues">Find my leagues by username →</a>
       </section>
 
       <section id="sleeper-down" className="league-missing sleeper-down hidden" hidden>
         <h1 id="sleeper-down-title" tabIndex={-1}>
-          Couldn't reach Sleeper
+          Sleeper didn't answer.
         </h1>
+        <p role="alert" id="sleeper-down-note" />
         <div className="league-missing-actions">
           <button type="button" id="sleeper-down-retry" className="league-missing-primary">
-            Retry
+            Try again
           </button>
           <button
             type="button"

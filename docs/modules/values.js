@@ -1,4 +1,5 @@
 import { ordinal } from "./standings.js";
+import { formatPickSlotLabel } from "./draft-order.js";
 import { normalizePriceHistory, stampsForWindow, TREND_WINDOW_DAYS } from "./value-scale.js";
 
 export const PLAYER_VALUES_PATH = "./data/player_values.json";
@@ -109,7 +110,7 @@ export function coerceValueMap(payload) {
 export function plainPickNames(names = {}) {
   const out = { ...names };
   for (const assetId of Object.keys(out)) {
-    if (/^pick:\d{4}:r\d+:any$/.test(assetId)) out[assetId] = formatGenericPickAssetLabel(assetId);
+    if (/^pick:\d{4}:r\d+:(any|early|mid|middle|late)$/.test(assetId)) out[assetId] = formatGenericPickAssetLabel(assetId);
   }
   return out;
 }
@@ -250,7 +251,7 @@ export function getPickBucketAliases(bucket) {
 export function formatPickBucketLabel(bucket) {
   return {
     early: "Early",
-    mid: "Middle",
+    mid: "Mid",
     late: "Late",
   }[normalizePickBucket(bucket)] || "";
 }
@@ -294,12 +295,19 @@ export function parsePickDescriptor(input) {
   };
 }
 
+// One label across prices, rankings, trade history and roster picks. A known
+// or projected slot is more precise than the corresponding Early/Mid/Late tier.
+export function formatPickLabel({ season, round, bucket, slot, rank, ownerName }) {
+  const position = formatPickSlotLabel(round, slot);
+  const tier = position ? "" : formatPickBucketLabel(bucket);
+  const base = [season, tier, ordinal(round)].filter(Boolean).join(" ");
+  const detail = position ? ` (${rank > 0 ? "projected " : ""}${position})` : "";
+  return `${base}${detail}${ownerName ? ` via ${ownerName}` : ""}`;
+}
+
 export function formatGenericPickAssetLabel(assetId) {
-  const pickMeta = parsePickAssetId(assetId);
-  if (!pickMeta) return assetId;
-  const bucketLabel = pickMeta.bucket && pickMeta.bucket !== "any" ? ` ${formatPickBucketLabel(pickMeta.bucket)}` : "";
-  if (Number.isFinite(pickMeta.round)) return `${pickMeta.season}${bucketLabel} ${ordinal(pickMeta.round)}`;
-  return assetId;
+  const meta = parsePickAssetId(assetId);
+  return meta ? formatPickLabel(meta) : assetId;
 }
 
 export function resolvePickNameForCatalog(assetId, valueNameMap = {}) {
@@ -550,6 +558,7 @@ async function loadValuationBundles(fetchImpl) {
     names,
     players: payload.players && typeof payload.players === "object" ? payload.players : {},
     meta: payload.meta && typeof payload.meta === "object" ? payload.meta : {},
+    season: Number(payload.season),
     modelVersion: payload.modelVersion,
     valueScale: payload.valueScale,
     asOf: payload.asOf || "",

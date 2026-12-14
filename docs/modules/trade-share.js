@@ -2,7 +2,7 @@ import { valueCalcVerdict } from "./value-calc.js";
 import { roundPrice } from "./price-units.js";
 import { formatNumber } from "./html.js";
 import { draftMarketPrice, draftVerdictModel } from "./trade-draft.js";
-import { FEWER_BETTER_LABEL, verdictCopy, verdictLineNamed } from "./verdict-copy.js";
+import { FEWER_BETTER_LABEL, verdictCopy } from "./verdict-copy.js";
 import { formatGenericPickAssetLabel, snapshotPrices } from "./values.js";
 
 // A shared trade is its own state, so no server storage: /t/<code>.
@@ -20,10 +20,11 @@ export const SHARE_MAX_LENGTH = 220; // 8 twelve-digit ids a side fit
 
 // Backward compatibility: old q codes open on the sole SF value set.
 const CODE_FORMAT = Object.freeze({ s: "sf", q: "sf" });
-export const LEGACY_FORMAT_NOTE = "Originally shared for 1QB. This trade uses current 12-team Superflex PPR football-model values.";
+export const LEGACY_FORMAT_NOTE = "Originally shared for 1QB. This trade uses current 12-team Superflex values with 1 point per catch.";
 const BUCKET_CODE = Object.freeze({ any: "a", early: "e", mid: "m", late: "l" });
 const CODE_BUCKET = Object.freeze({ a: "any", e: "early", m: "mid", l: "late" });
 const PLAYER_ITEM = /^(?!0$)\d{1,12}$/;
+// Decode existing links through round seven. New links require supported rounds.
 const PICK_ITEM = /^p(\d{2})r([1-7])([aeml])$/;
 const SHARE_CODE = /^[0-9a-z.~]+$/;
 
@@ -33,7 +34,7 @@ export function encodeShareAsset(assetId) {
   if (player) return player[1];
   // A league pick (pick:2027:r1:<rosterId>) is shared as the generic pick of that
   // round, so no roster id leaves the league.
-  const pick = /^pick:20(\d{2}):r([1-7]):(any|early|mid|late|\d+)$/.exec(id);
+  const pick = /^pick:20(\d{2}):r([1-4]):(any|early|mid|late|\d+)$/.exec(id);
   if (pick) return `p${pick[1]}r${pick[2]}${BUCKET_CODE[pick[3]] || "a"}`;
   return "";
 }
@@ -132,20 +133,8 @@ export function sharedSideTitle(items, visible = 1) {
   return shown.join(" + ");
 }
 
-// Keep long packages readable while distinguishing packages with the same first pieces.
-export function sharedReceivers(summary) {
-  const get = sharedSideTitle(summary.get, 2);
-  const give = sharedSideTitle(summary.give, 2);
-  return {
-    team1: `the ${get === give ? sharedSideTitle(summary.get, SHARE_MAX_SIDE) : get} side`,
-    team2: `the ${get === give ? sharedSideTitle(summary.give, SHARE_MAX_SIDE) : give} side`,
-  };
-}
-
 export function sharedVerdictLine(summary) {
-  if (summary.historicalPricesOnly || summary.unpriced.length) return summary.label;
-  const { team1, team2 } = sharedReceivers(summary);
-  return verdictLineNamed(summary.verdict, { Get: `${team1} receives`, Give: `${team2} receives` });
+  return summary.label;
 }
 
 export function sharePath(code) {
@@ -202,21 +191,22 @@ export function shareSummary(decoded, payload, playerNames = {}, directory = pay
       label: "The original package adjustment is unavailable.",
     };
   }
-  const model = draftVerdictModel(give.map(r => r.value), get.map(r => r.value));
+  const prices = rows => rows.filter(row => !row.unpriced).map(row => row.value);
+  const model = draftVerdictModel(prices(give), prices(get));
   if (bundle.legacy) model.verdict = valueCalcVerdict(model.give, model.get, { roundToTenth: true });
   const credit = model.adjustment
     ? { amount: roundPrice(model.adjustment.amount), side: model.adjustment.side === "left" ? "give" : "get" }
     : null;
   const summary = {
     format: decoded.format,
-    formatLabel: bundle.legacy ? "12-team Superflex PPR · archived prices ÷ 100" : "12-team Superflex PPR dynasty · 0–100 per asset",
+    formatLabel: bundle.legacy ? "12-team Superflex · 1 point per catch · archived prices ÷ 100" : "12-team Superflex · 1 point per catch · 0–100 per asset",
     sourceValueScale: bundle.legacy ? 10000 : 100,
     valueScale: 100,
     give,
     get,
     giveTotal: model.give,
     getTotal: model.get,
-    // Credited totals: the listed prices plus the extra in roster-space credit.
+    // Credited totals: the listed prices plus the best-player bonus.
     // The gap, % and verdict all come from these, so the card's math adds up.
     giveCredited: model.compareGive,
     getCredited: model.compareGet,
@@ -239,22 +229,20 @@ export function neutralVerdict(summary) {
   return summary ? cardVerdict(summary).line : "";
 }
 
-// "No verdict: Player 123 has no price". A missing price never becomes a 0
-// that makes the other side look "worth over 10× as much".
-export function unpricedLine(summary) {
-  const names = Array.isArray(summary?.unpriced) ? summary.unpriced : [];
-  if (!names.length) return "";
-  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-  return `No verdict: ${list} ${names.length > 1 ? "have" : "has"} no price`;
-}
-
-// text: the 48px tier; pctText: "Give side worth 15% more" / "within 5%";
-// tone: fair | strong (public surfaces colour only the tier); side: Give | Get | "".
+// Existing links can contain late-round picks or players since dropped.
+// A side without any priced items must never become a zero-value gift.
 export function cardVerdict(summary) {
-  const missing = unpricedLine(summary);
-  if (missing) return { text: "No verdict", pctText: missing.replace(/^No verdict: /, ""), tone: "fair", side: "", line: missing };
   const copy = verdictCopy(summary?.verdict);
-  return { text: copy.label, pctText: copy.pctText, tone: copy.publicTone || "fair", side: copy.side, line: copy.line };
+  const missing = summary.unpriced || [];
+  const excluded = missing.length ? `${new Intl.ListFormat("en").format(missing)} not counted` : "";
+  if (!copy.tier) {
+    const pctText = excluded || "A priced asset is needed on each side";
+    return { text: "No verdict", pctText, side: "", line: `No verdict · ${pctText}` };
+  }
+  return {
+    text: copy.label, pctText: copy.pctText, side: copy.side,
+    line: [copy.line, excluded].filter(Boolean).join(" · "),
+  };
 }
 
 // Forward a dated verdict only when the board matches the date in the URL.

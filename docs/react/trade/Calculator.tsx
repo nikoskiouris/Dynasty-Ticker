@@ -1,7 +1,8 @@
 import styles from "./Calculator.module.css";
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { formatNumber } from "../../modules/html.js";
 import { PlayerFace } from "../PlayerFace";
+import { ValueWindow } from "../ValueWindow";
 import { ValuesFreshness } from "../PlayerValue";
 import { TradeSearch } from "./TradeSearch";
 import { TradeExample } from "./TradeExample";
@@ -18,11 +19,11 @@ interface Token {
   meta: string;
   playerId: string;
   price: string;
+  unpriced?: boolean;
 }
 interface Pane {
   side: Side;
   team: string;
-  lead: string;
   tokens: Token[];
   total: string;
   extra: string;
@@ -54,6 +55,7 @@ interface Slot {
 }
 interface Comparison {
   headline: string;
+  balance?: string;
   incomplete: boolean;
   leading: Side | "";
   packages: {
@@ -84,10 +86,9 @@ interface ScreenProps {
   canShare: boolean;
   comparison: Comparison | null;
   incompleteMessage: string;
-  awaitingSide: string;
   explanation: string;
   verdictLabel: string;
-  scale: { stop: number; label: string } | null;
+  scale: { position: number; label: string } | null;
   slots: Slot[];
   counter: string;
   receipts: ReceiptProps;
@@ -97,7 +98,7 @@ interface ScreenProps {
 export function BrokenShare() {
   return (
     <div className="share-broken" role="alert">
-      <h3>This trade link is broken or expired</h3>
+      <h1>This trade link is broken or expired</h1>
       <p>Ask the sender for a new link.</p>
       <a className="ghost-btn" href="/trade">
         Open Trade Calculator
@@ -107,21 +108,24 @@ export function BrokenShare() {
 }
 export function TradeLoading({ failed, kept }: { failed: boolean; kept: boolean }) {
   return (
-    <p className="muted" role="status">
-      {failed ? (
-        <>
-          Couldn't load model values.{kept ? " Your trade is kept." : ""}{" "}
-          <button type="button" className="ghost-btn" data-action="retry-values">
-            Try again
-          </button>
-        </>
-      ) : (
-        <>
-          <span className="football-loader" aria-hidden="true" />
-          Loading model values…
-        </>
-      )}
-    </p>
+    <div>
+      <h1>Trade calculator</h1>
+      <p className="muted" role="status">
+        {failed ? (
+          <>
+            Couldn't load model values.{kept ? " Your trade is kept." : ""}{" "}
+            <button type="button" className="ghost-btn" data-action="retry-values">
+              Try again
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="football-loader" aria-hidden="true" />
+            Loading model values…
+          </>
+        )}
+      </p>
+    </div>
   );
 }
 function DraftNotice({ notice, compact = false }: { notice: string; compact?: boolean }) {
@@ -141,22 +145,19 @@ function DraftNotice({ notice, compact = false }: { notice: string; compact?: bo
     )
   );
 }
-function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }: Pane & { added?: Set<string> }) {
-  const received = tokens.some(item => added?.has(item.uid));
+function DraftPane({ side, team, tokens, total, extra, extraLabel, added }: Pane & { added?: Set<string> }) {
+  const [showBonus, setShowBonus] = useState(false);
+  const counted = tokens.filter(item => !item.unpriced).length;
   return (
     <section className={`calc-pane ${side === "left" ? "team-a" : "team-b"}`} data-draft-side={side}>
       <header className="calc-pane-head">
-        <div className="draft-pane-title">
-          {lead ? (
-            <>
-              <small>{team} receives</small>
-              <h3>{lead} side</h3>
-            </>
-          ) : (
-            <h3>{team} receives</h3>
-          )}
-        </div>
-        {tokens.length > 0 && <span className="draft-value-label">Value</span>}
+        <h2>{team} receives</h2>
+        {total && (
+          <strong className="trade-total">
+            <span className="sr-only">Total </span>
+            {total}
+          </strong>
+        )}
       </header>
       <div className="calc-selected">
         {tokens.map((item) => (
@@ -189,7 +190,7 @@ function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }
               </span>
             )}
             {item.meta && <span className="selected-token-meta">{item.meta}</span>}
-            <span className="selected-token-price" title="Value">
+            <span className="selected-token-price" data-unpriced={item.unpriced || undefined}>
               {item.price}
             </span>
             <button
@@ -205,20 +206,34 @@ function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }
           </span>
         ))}
       </div>
-      <div className="calc-pane-total">
-        {extra && (
+      {extra && (
+        <div className="calc-pane-total">
           <p className="trade-adjustment">
-            <span>{extraLabel}</span>
+            <button
+              type="button"
+              className="link-btn"
+              aria-label={`Explain the ${extraLabel} for ${team}`}
+              aria-expanded={showBonus}
+              onClick={() => setShowBonus(!showBonus)}
+            >
+              {extraLabel} <span aria-hidden="true">ⓘ</span>
+            </button>
             <span>+{extra}</span>
           </p>
-        )}
-        {total && (
-          <p className="trade-total" data-added={received || undefined}>
-            <span>{extra ? "Adjusted total" : "Total"}</span>
-            <strong>{total}</strong>
-          </p>
-        )}
-      </div>
+          {showBonus && (
+            <p className="muted">
+              {team} gets the most valuable asset. The bonus accounts for the extra roster space
+              for supporting pieces. Each asset keeps its listed value.
+            </p>
+          )}
+        </div>
+      )}
+      {counted < tokens.length && (
+        <p className={styles.counted}>
+          {counted} of {tokens.length} counted.{" "}
+          {tokens.filter(item => item.unpriced).map(item => item.name || item.fallback).join(", ")} not counted.
+        </p>
+      )}
       <button
         type="button"
         className="ghost-btn draft-add-focus"
@@ -307,7 +322,7 @@ function Actions({ shared, hasAssets, ready, canShare, oversized, maxSide }: Scr
           )}
           {canShare && (
             <button type="button" className="ghost-btn btn-sm calc-share" data-action="trade-share">
-              Share trade
+              Share
             </button>
           )}
           {shared ? (
@@ -320,7 +335,7 @@ function Actions({ shared, hasAssets, ready, canShare, oversized, maxSide }: Scr
                 Swap sides
               </button>
               <button type="button" className="ghost-btn" data-action="value-clear">
-                Clear trade
+                Clear
               </button>
             </>
           )}
@@ -346,93 +361,26 @@ function Detail({ id, title, children }: { id: string; title: string; children?:
 }
 function Scale({ scale }: { scale: NonNullable<ScreenProps["scale"]> }) {
   return (
-    <div
-      className="trade-fairness-track"
-      role="meter"
-      aria-label="Trade fairness"
-      aria-valuemin={0}
-      aria-valuemax={6}
-      aria-valuenow={scale.stop}
-      aria-valuetext={scale.label}
-    >
-      <span
-        className="trade-fairness-marker"
-        style={{ left: `${(scale.stop / 6) * 100}%` }}
-        aria-hidden="true"
-      />
-      {["Lopsided", "Unfair", "Close", "Even", "Close", "Unfair", "Lopsided"].map((label, i) => (
-        <span
-          key={i}
-          className={`trade-fairness-stop${i === scale.stop ? " is-current" : ""}`}
-          aria-hidden="true"
-        >
-          <span className="trade-scale-tier">{label}</span>
-          {(i === 0 || i === 6) && (
-            <>
-              <abbr className="trade-scale-short" title="Lopsided">
-                Lop.
-              </abbr>
-              <small>Team {i === 0 ? 1 : 2}</small>
-            </>
-          )}
-        </span>
-      ))}
+    <div className={styles.scale} role="img" aria-label={`Trade fairness. ${scale.label}`}>
+      <span>Team 1</span>
+      <div className={styles.track}>
+        <span className={styles.marker} style={{ left: `${scale.position}%` }} />
+        {["Lopsided", "Unfair", "Close", "Even", "Close", "Unfair", "Lopsided"].map((label, i) => (
+          <span key={i} data-band={label} />
+        ))}
+      </div>
+      <span>Team 2</span>
     </div>
   );
 }
-function SharedBreakdown({ comparison, credit }: Pick<ScreenProps, "comparison" | "credit">) {
-  return comparison?.packages.map((pkg) => (
-    <section key={pkg.side} className="shared-math">
-      <h3>{pkg.label}</h3>
-      <ul>
-        {pkg.rows.map((row, i) => (
-          <li key={i}>
-            <span>{row.name}</span>
-            <strong>{row.unpriced ? "Unavailable" : formatNumber(row.value)}</strong>
-          </li>
-        ))}
-        {!comparison.incomplete && credit?.side === pkg.side && (
-          <li>
-            <span>Roster-space credit</span>
-            <strong>+{formatNumber(credit.amount)}</strong>
-          </li>
-        )}
-        <li>
-          <span>Model total</span>
-          <strong>{pkg.rows.some((row) => row.unpriced) ? "Unavailable" : formatNumber(pkg.total)}</strong>
-        </li>
-      </ul>
-    </section>
-  ));
-}
 function Details(props: ScreenProps) {
-  const { shared, comparison, slots, counter, explanation, verdictLabel, scale, freshness, credit } = props;
+  const { shared, comparison, slots, counter, explanation, freshness } = props;
   return (
-    <div className={shared ? "shared-details" : "editor-details shared-details"} hidden={!comparison}>
+    <div className="shared-details">
       {comparison && <Receipts {...props.receipts} />}
-      <Detail id="values" title={shared ? "Value breakdown" : "Verdict details"}>
-        {shared ? (
-          <>
-            <SharedBreakdown comparison={comparison} credit={credit} />
-            {credit && !comparison?.incomplete && (
-              <p>
-                The top asset earns a roster-space credit when the other package has more supporting value.
-              </p>
-            )}
-            <ValuesFreshness status={freshness} />
-            <a href={methodology}>Value methodology</a>
-          </>
-        ) : (
-          explanation &&
-          scale && (
-            <>
-              <p>
-                <strong>{verdictLabel}</strong> · {explanation}
-              </p>
-              <Scale scale={scale} />
-            </>
-          )
-        )}
+      <Detail id="values" title="How the verdict works">
+        <HowItWorks explanation={explanation} />
+        {shared && <ValuesFreshness status={freshness} />}
       </Detail>
       <Detail id="picks" title="Change pick range">
         {slots.length > 0 &&
@@ -477,49 +425,62 @@ function Details(props: ScreenProps) {
     </div>
   );
 }
-const teamName = (side: Side) => (side === "right" ? "Team 1" : "Team 2");
-
-function VerdictSummary({
-  comparison,
-  label,
-  shared,
-  credit,
-}: {
-  comparison: Comparison;
-  label: string;
-  shared: ScreenProps["shared"];
-  credit: ScreenProps["credit"];
-}) {
-  const Heading = shared ? "h1" : "h3";
+function HowItWorks({ explanation }: { explanation?: string }) {
   return (
     <>
-      <p className="shared-model-label">{shared?.dated ? "Current DT trade value" : "DT trade value"}</p>
-      <Heading id={shared ? "shared-trade-title" : undefined} className={styles.verdictTitle}>
-        {comparison.incomplete ? (
-          comparison.headline
-        ) : (
-          <>
-            {label} trade.<span className={styles.margin}> {comparison.headline}.</span>
-          </>
-        )}
-      </Heading>
-      <dl className={styles.totals} aria-label="Trade value totals">
-        {comparison.packages.map((pkg) => {
-          const missing = pkg.rows.some((row) => row.unpriced);
-          const adjustment = !comparison.incomplete && credit?.side === pkg.side ? credit.amount : 0;
-          return (
-            <div key={pkg.side} data-side={pkg.side}>
-              <dt>{teamName(pkg.side)} total</dt>
-              <dd className={styles.points}>{missing ? "Unavailable" : formatNumber(pkg.total)}</dd>
-              <dd className={styles.sideLabel}>{pkg.label}</dd>
-              {adjustment > 0 && (
-                <dd className={styles.credit}>Includes +{formatNumber(adjustment)} roster-space credit</dd>
-              )}
-            </div>
-          );
-        })}
-      </dl>
+      {explanation && <p>{explanation}</p>}
+      <p>
+        Values estimate production above a replacement starter through the next two seasons.
+        Pick values reflect past draft results and a discount for waiting.
+      </p>
+      <p>
+        When one team gets the best asset and the other gets more value in supporting pieces, the first
+        team gets a best-player bonus of 10% of the smaller gap. The verdict compares the difference
+        with the smaller adjusted total. <a href={methodology}>How values work</a>
+      </p>
+      <TradeExample />
     </>
+  );
+}
+
+const bands: Record<string, string> = {
+  Even: "within 5%",
+  Close: "6–14%",
+  Unfair: "15–28%",
+  Lopsided: "29%+",
+};
+
+function VerdictSummary({ comparison, verdictLabel, shared, scale }: ScreenProps) {
+  const card = useRef<HTMLDivElement>(null);
+  const [pastVerdict, setPastVerdict] = useState(false);
+  useEffect(() => {
+    if (!card.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setPastVerdict(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(card.current);
+    return () => observer.disconnect();
+  }, []);
+  if (!comparison) return null;
+  const { incomplete, headline, balance } = comparison;
+  return (
+    <div ref={card} className={styles.verdict} data-band={shared || incomplete ? "Neutral" : verdictLabel}>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {!incomplete && (
+          <span className={styles.band}>
+            {verdictLabel} · {bands[verdictLabel]}
+          </span>
+        )}
+        <p className={styles.headline}>{headline}</p>
+      </div>
+      {scale && <Scale scale={scale} />}
+      {balance && <p className={styles.balance}>{balance}</p>}
+      {pastVerdict && scale && (
+        <div className={styles.sticky} aria-hidden="true">
+          {scale.label}{comparison.packages.some(pkg => pkg.rows.some(row => row.unpriced)) && " · priced only"}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -533,18 +494,17 @@ export function Calculator(props: ScreenProps) {
     return () => window.clearTimeout(timer);
   }, [addition]);
   const added = addition && addition.expiresAt > expiredAt ? addition.uids : undefined;
+  const missingPick = comparison?.packages.some(pkg =>
+    pkg.rows.some(row => row.unpriced && row.assetId.startsWith("pick:"))
+  );
   if (shared && comparison) {
-    const max = Math.max(...comparison.packages.map((pkg) => pkg.total));
     return (
       <article className="shared-glance" data-code={shared.code}>
         <header className="shared-glance-head" id="value-calc-verdict">
-          <VerdictSummary
-            comparison={comparison}
-            label={props.verdictLabel}
-            shared={shared}
-            credit={props.credit}
-          />
-          <p className="shared-format">12-team Superflex · Full PPR</p>
+          <h1 id="shared-trade-title">{shared.dated ? "Current trade value" : "Trade calculator"}</h1>
+          <p className="shared-format">12 teams · Superflex · 1 point per catch</p>
+          <ValueWindow />
+          <VerdictSummary {...props} />
           <div className="shared-price-notes">
             {shared.notes.map((line) => (
               <p key={line}>{line}</p>
@@ -560,7 +520,10 @@ export function Calculator(props: ScreenProps) {
               data-leading={pkg.side === comparison.leading}
               aria-label={pkg.label}
             >
-              <h2 className="shared-package-label">{teamName(pkg.side)} receives</h2>
+              <h2 className="shared-package-label">
+                {pkg.label}
+                {pkg.rows.some(row => !row.unpriced) && <strong>{formatNumber(pkg.total)}</strong>}
+              </h2>
               <ul className="shared-assets">
                 {pkg.rows.map((row, j) => (
                   <li className="shared-asset" key={j}>
@@ -576,14 +539,16 @@ export function Calculator(props: ScreenProps) {
                     ) : (
                       row.name
                     )}
+                    <span>{row.unpriced ? "Not counted" : formatNumber(row.value)}</span>
                   </li>
                 ))}
+                {props.credit?.side === pkg.side && (
+                  <li className="shared-asset">
+                    <span>Best-player bonus</span>
+                    <span>+{formatNumber(props.credit.amount)}</span>
+                  </li>
+                )}
               </ul>
-              {!comparison.incomplete && max > 0 && (
-                <div className="shared-meter" aria-hidden="true">
-                  <span style={{ width: `${(pkg.total / max) * 100}%` }} />
-                </div>
-              )}
             </section>
           ))}
         </div>
@@ -598,41 +563,35 @@ export function Calculator(props: ScreenProps) {
   return (
     <>
       <div className="panel-heading calc-heading">
-        <h2>Trade calculator</h2>
+        <h1>Trade calculator</h1>
         <div className="draft-basis" id="draft-basis">
           <div className="draft-basis-row">
-            <p className="draft-format-fixed">12-team Superflex · Full PPR · 0–100 per asset</p>
+            <span className={styles.format}>PPR · Superflex</span>
+            <p className="draft-format-fixed">12 teams · Value (0–100)</p>
             {props.legacy && (
               <p className="muted">1QB link · Repriced with the current Superflex football model.</p>
             )}
           </div>
         </div>
         <ValuesFreshness status={freshness} />
+        <ValueWindow />
       </div>
-      <div id="value-calc-verdict" className="editor-verdict">
-        {comparison ? (
-          <>
-            <VerdictSummary
-              comparison={comparison}
-              label={props.verdictLabel}
-              shared={null}
-              credit={props.credit}
-            />
-            {props.incompleteMessage && <p>{props.incompleteMessage}</p>}
-          </>
-        ) : (
-          props.incompleteMessage ||
-          (props.hasAssets && (
-            <span className="sr-only" role="status">
-              Add a player or pick to {props.awaitingSide} for a verdict.
-            </span>
-          ))
-        )}
-      </div>
-      <TradeSearch {...props.search} />
+      <TradeSearch {...props.search} showExamples={!props.hasAssets} />
       <div id="talk-log" className="talk-log" aria-live="polite">
         <TalkLog turn={props.turn} connected={props.connected} />
       </div>
+      <div id="value-calc-verdict" className="editor-verdict">
+        {comparison ? (
+          <VerdictSummary {...props} />
+        ) : props.hasAssets && (
+          <p role="status">Add what you get back to see the verdict.</p>
+        )}
+        {props.incompleteMessage && <p role="status">{props.incompleteMessage}</p>}
+        {!props.canShare && !props.oversized && missingPick && (
+          <p>Dated links support picks through round 4. Copy the page address to share at current prices.</p>
+        )}
+      </div>
+      <Actions {...props} />
       <div className={`calc-grid ${styles.grid}`}>
         {props.panes.map((pane) => (
           <DraftPane key={pane.side} {...pane} added={added} />
@@ -646,21 +605,7 @@ export function Calculator(props: ScreenProps) {
         )}
         <DraftNotice notice={props.notice} />
       </div>
-      <Actions {...props} />
       <Details {...props} />
-      {!props.hasAssets && <TradeExample />}
-      <details className="shared-trade-about">
-        <summary>How values work</summary>
-        <p>
-          Player values estimate production above a replacement starter through the next two seasons. Rookie
-          pick values estimate the return from past draft classes with a discount for waiting.{" "}
-          <a href={methodology}>Data sources and methodology</a>
-        </p>
-        <p>
-          When one team gets the best asset and the other gets more value in supporting pieces, the first team
-          gets a roster-space credit. It equals 10% of the smaller of those two value gaps.
-        </p>
-      </details>
     </>
   );
 }

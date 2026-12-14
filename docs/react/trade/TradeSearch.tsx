@@ -16,11 +16,12 @@ interface SearchProps {
   receivingSide: Side;
   suggest(query: string): { rows: SearchRow[]; matches: number };
   onTyping(): void;
+  showExamples?: boolean;
 }
 const team = (side: Side) => (side === "right" ? "Team 1" : "Team 2");
 export const tradeSearch = createRef<{ refresh(): void; dismiss(): void }>();
 
-export function TradeSearch({ placeholder, maxLength, receivingSide, suggest, onTyping }: SearchProps) {
+export function TradeSearch({ placeholder, maxLength, receivingSide, suggest, onTyping, showExamples }: SearchProps) {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -68,6 +69,7 @@ export function TradeSearch({ placeholder, maxLength, receivingSide, suggest, on
               type="text"
               role="combobox"
               aria-autocomplete="list"
+              aria-haspopup="grid"
               aria-expanded={Boolean(rows.length)}
               aria-controls="smart-trade-list"
               aria-activedescendant={index >= 0 ? `smart-option-${index}` : undefined}
@@ -123,14 +125,15 @@ export function TradeSearch({ placeholder, maxLength, receivingSide, suggest, on
             />
           </span>
           <button type="submit" className="talk-send">
-            Check an offer
+            Check
           </button>
         </div>
         <div
           ref={list}
           id="smart-trade-list"
           className="smart-trade-list"
-          role="listbox"
+          role="grid"
+          aria-label="Matching players and picks"
           hidden={!rows.length}
         >
           {rows.map((row, i) => (
@@ -138,28 +141,31 @@ export function TradeSearch({ placeholder, maxLength, receivingSide, suggest, on
               key={row.assetId}
               id={`smart-option-${i}`}
               className="smart-trade-option"
-              role="option"
+              role="row"
               aria-selected={row.assetId === activeId}
             >
-              <PlayerFace playerId={row.playerId} name={row.name} size="sm" />
-              <span className="smart-trade-name">
+              <span role="gridcell">
+                <PlayerFace playerId={row.playerId} name={row.name} size="sm" />
+              </span>
+              <span role="gridcell" className="smart-trade-name">
                 {row.name} <small>{row.detail}</small>
               </span>
               {(["right", "left"] as const).map((side) => (
-                <button
-                  key={side}
-                  type="button"
-                  className="calc-item smart-trade-add"
-                  data-action="smart-add"
-                  data-side={side}
-                  data-asset-id={row.assetId}
-                  data-name={row.name}
-                  data-kind={row.assetType}
-                  data-league-id={row.leagueId || undefined}
-                  aria-label={`Add ${row.name} to ${team(side)}`}
-                >
-                  → {team(side)}
-                </button>
+                <span key={side} role="gridcell">
+                  <button
+                    type="button"
+                    className="calc-item smart-trade-add"
+                    data-action="smart-add"
+                    data-side={side}
+                    data-asset-id={row.assetId}
+                    data-name={row.name}
+                    data-kind={row.assetType}
+                    data-league-id={row.leagueId || undefined}
+                    aria-label={`Add ${row.name} to ${team(side)}`}
+                  >
+                    → {team(side)}
+                  </button>
+                </span>
               ))}
             </div>
           ))}
@@ -173,6 +179,25 @@ export function TradeSearch({ placeholder, maxLength, receivingSide, suggest, on
           {status}
         </span>
       </form>
+      {showExamples && !query && (
+        <div className="trade-examples">
+          <p>Type an offer above, or add players to each side.</p>
+          {["Gibbs for Nabers + 2027 1st", "Jared Goff for 2027 2nd"].map((offer) => (
+            <button
+              key={offer}
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                if (!input.current) return;
+                input.current.value = offer;
+                input.current.form?.requestSubmit();
+              }}
+            >
+              Try: {offer}
+            </button>
+          ))}
+        </div>
+      )}
       <p id="talk-toast" className="sr-only" role="status" hidden />
     </section>
   );

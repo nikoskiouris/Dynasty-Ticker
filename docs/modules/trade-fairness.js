@@ -1,21 +1,25 @@
 import { formatNumber } from "./html.js";
 import { roundPrice } from "./price-units.js";
-import { displayMore, verdictCopy } from "./verdict-copy.js";
+import { TIER_BANDS, verdictCopy } from "./verdict-copy.js";
 
-// The scale is a view of the canonical credited-total verdict, never another metric.
-export function tradeFairness(verdict, { ready = true, team1 = "Team 1", team2 = "Team 2" } = {}) {
+// Seven equal-width segments. The central band covers both directions
+// of Even. Past Unfair the last segment approaches its edge asymptotically.
+export function tradeFairness(verdict) {
   const copy = verdictCopy(verdict);
-  const distance = { even: 0, edge: 1, favors: 2, lopsided: 3 }[copy.tier] ?? 0;
-  const stop = 3 + (copy.side === "Get" ? -distance : copy.side === "Give" ? distance : 0);
-  const winner = copy.side === "Get" ? team1 : team2;
-  const sentence = !ready ? "Add a player or pick to the other side to see the verdict." : copy.tier === "even" ? "Even · within 5%" : `${copy.label} · ${winner} receives ${copy.more == null || copy.more > 900 ? "over 10× as much" : `${displayMore(copy.more)}% more`}`;
-  return { stop, sentence, label: ready ? `${copy.label}, ${copy.side ? `favors ${winner}` : "balanced"}` : sentence };
+  const { even, edge, favors } = TIER_BANDS;
+  const gap = copy.more ?? Infinity;
+  const offset = gap <= even ? 0.5 * gap / even
+    : gap <= edge ? 0.5 + (gap - even) / (edge - even)
+    : gap <= favors ? 1.5 + (gap - edge) / (favors - edge)
+    : 3.5 - favors / gap;
+  const direction = Math.sign(verdict.left - verdict.right);
+  return { position: 50 + direction * offset * 100 / 7, label: copy.line };
 }
 
 // Keep a long package readable while accounting for every point in the verdict.
 export function tradeValueExplanation(model, give, get) {
   const describe = (rows, side) => {
-    const sorted = [...rows].sort((a, b) => b.value - a.value);
+    const sorted = rows.filter(row => !row.unpriced).sort((a, b) => b.value - a.value);
     const shown = sorted.length <= 3 ? sorted.length : 2;
     const parts = sorted.slice(0, shown).map(row => `${row.name} (${formatNumber(row.value)})`);
     const rest = sorted.slice(shown);
@@ -23,7 +27,7 @@ export function tradeValueExplanation(model, give, get) {
       const total = roundPrice(rest.reduce((sum, row) => sum + row.value, 0));
       parts.push(`${rest.length} other assets (${formatNumber(total)})`);
     }
-    if (model.adjustment?.side === side) parts.push(`${formatNumber(model.adjustment.amount)} roster-space credit`);
+    if (model.adjustment?.side === side) parts.push(`${formatNumber(model.adjustment.amount)} best-player bonus`);
     return parts.join(" + ");
   };
   const left = describe(give, "left");
@@ -31,5 +35,5 @@ export function tradeValueExplanation(model, give, get) {
   const gap = roundPrice(model.compareGive - model.compareGet);
   if (!gap) return `${left} and ${right} total ${formatNumber(model.compareGive)} each.`;
   const [higher, lower] = gap > 0 ? [left, right] : [right, left];
-  return `DT has ${higher} ahead of ${lower} by ${formatNumber(Math.abs(gap))} ${Math.abs(gap) === 1 ? "point" : "points"}.`;
+  return `${higher} is ahead of ${lower} by ${formatNumber(Math.abs(gap))} ${Math.abs(gap) === 1 ? "point" : "points"}.`;
 }

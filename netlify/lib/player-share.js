@@ -38,7 +38,7 @@ export function playerMeta(payload, id) {
   return {
     path: `/player/${id}/${playerSlug(name)}`,
     title: `${name} · Dynasty Ticker`,
-    description: `${name}${tag ? ` (${tag})` : ""} dynasty value: ${formatValue(value)}/100 in 12-team Superflex PPR. See the rank, why, the trend and similar values.`,
+    description: `${name}${tag ? ` (${tag})` : ""} dynasty value: ${formatValue(value)}/100 in 12-team Superflex · 1 point per catch. See the rank, why, the trend and similar values.`,
   };
 }
 
@@ -72,15 +72,17 @@ function playerPreview(payload, id) {
   if (!analysis) return "";
   const { date, peer, outlook, comparison } = analysis;
   const peerUrl = peer && pathForPlace({ playerId: peer.playerId, playerName: peer.name });
+  const season = Number(payload.season) || new Date(payload.asOf).getUTCFullYear();
   const e = escapeMarkup;
   return `<article class="player-analysis">
     <h1>${e(row.name)}</h1>
-    <p>${e(row.position)} · ${e(row.model.team || "FA")} · 12-team Superflex PPR</p>
-    <p><strong>Dynasty value ${e(formatValue(row.value))} / 100</strong></p>
+    <p>${e(row.position)} · ${e(row.model.team || "FA")} · 12-team Superflex · 1 point per catch</p>
+    <p><strong>Value (0–100) ${e(formatValue(row.value))}</strong></p>
+    <p><a href="/methodology">Value window: rest of ${season} + ${season + 1}–${season + 2}</a></p>
     <h2>Where the value comes from</h2>
     <p>${e(outlook)}</p>
     ${peer ? `<p>The closest ${e(row.position)} by value is <a href="${e(peerUrl)}">${e(peer.name)}</a> (${e(formatValue(peer.value))}). ${e(comparison)}</p>` : ""}
-    <p class="analysis-source">${date ? `<time datetime="${e(date)}">${e(date)}</time> UTC · ` : ""}<a href="/methodology">How we value players</a></p>
+    <p class="analysis-source">${date ? `<time datetime="${e(date)}">${e(date)}</time> · ` : ""}<a href="/methodology">How we value players</a></p>
   </article>`;
 }
 
