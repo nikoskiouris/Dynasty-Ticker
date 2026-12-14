@@ -2419,7 +2419,7 @@ function applyTradeRoute(route) {
   counterofferOriginalKey = null;
   selectedTradeSearchSide = "";
   state.badShareLink = Boolean(route?.badShare);
-  state.droppedPlayerNote = "";
+  pendingTradeTalk = "";
   // Back from a just-shared /t/<code> lands on /trade and should stay there.
   state.sentShare = null;
   // A broken link leaves any saved draft alone, and the notice always shows.
@@ -4752,36 +4752,8 @@ function draftValuesReady() {
   return Object.keys(draftBasis().values || {}).length > 0;
 }
 
-// A player id from the URL that is not a real player: say so, drop it, no verdict.
-function dropUnknownDraftPlayers() {
-  const shared = activeSharedTrade();
-  // Retain every shared asset, including pieces excluded from the current totals.
-  if (shared) return;
-  const known = (assetId) => {
-    const id = String(assetId || "").replace(/^player:/, "");
-    return Boolean(state.players?.[id] || draftNamesDirectory?.[id] || state.valueBundles?.sf?.values?.[assetId] != null
-      || state.valueNameMap?.[assetId]);
-  };
-  const isPlayer = (item) => /^player:/.test(String(item?.assetId || ""));
-  const bad = [...(state.valueCalc?.left || []), ...(state.valueCalc?.right || [])].filter((item) => isPlayer(item) && !known(item.assetId));
-  if (!bad.length) return;
-  // A missing current value is common on older links. Only a player-directory
-  // lookup can distinguish an unpriced player from a mistyped Sleeper id.
-  if (!draftNamesDirectory) {
-    requestDraftPlayerNames();
-    return;
-  }
-  const ids = new Set(bad.map((item) => item.uid));
-  storeDraft({
-    ...state.valueCalc,
-    left: (state.valueCalc.left || []).filter((item) => !ids.has(item.uid)),
-    right: (state.valueCalc.right || []).filter((item) => !ids.has(item.uid)),
-  });
-  const names = bad.map((item) => String(item.assetId).replace(/^player:/, "")).join(", ");
-  state.droppedPlayerNote = `Player not found (${names}). We removed it from the trade.`;
-  updateUrlState({ mode: "replace" });
-}
-
+// A missing price or name in the slim directory isn't proof of an invalid
+// player. Keep each draft item and show any unpriced pieces in its pane.
 // A background render (prices, player notes) rewrites the calculator. If focus
 // sat on one of its headings, put it back on the new one instead of <body>.
 function renderTradeDraft() {
@@ -4815,7 +4787,6 @@ function paintTradeDraft() {
     if (!valuesLoadFailed && !state.leagueId) void ensureCalcPrices();
     return;
   }
-  dropUnknownDraftPlayers();
   const view = buildDraftView();
   const entry = activeSharedTrade(view.draft);
   host.dataset.sharedView = entry ? "1" : "";
@@ -4842,7 +4813,7 @@ function paintTradeDraft() {
   renderInto(host, createElement(Calculator, {
     shared, freshness, notice, comparison, explanation, incompleteMessage,
     addition: draftAddition?.draft === view.draft && performance.now() < draftAddition.expiresAt ? draftAddition : null,
-    legacy: state.legacyValueLink, dropped: state.droppedPlayerNote,
+    legacy: state.legacyValueLink,
     ready: tradeAdviceReady(view), hasAssets: !isDraftEmpty(view.draft),
     canShare: Boolean(draftShareCode(view)), maxSide: SHARE_MAX_SIDE,
     oversized: [view.draft.left, view.draft.right].some(side => side.length > SHARE_MAX_SIDE),
@@ -5341,7 +5312,6 @@ function draftItemDisplayName(item, names) {
 }
 
 let draftNamesRequested = false;
-let draftNamesDirectory = null;
 let draftNamesSettled = false;
 function requestDraftPlayerNames() {
   if (draftNamesRequested) return;
@@ -5350,7 +5320,6 @@ function requestDraftPlayerNames() {
   void loadPlayersWithCache()
     .then((players) => {
       if (!players || !Object.keys(players).length) return;
-      draftNamesDirectory = players;
       if (epoch !== playerLoadEpoch) return;
       state.players = mergePlayerRecords(state.players, players);
     })
@@ -5370,7 +5339,7 @@ function tradePaneData(side, view) {
     else if (item.name !== name && !Object.isFrozen(item)) item.name = name;
     return {
       uid: item.uid, assetId: item.assetId, name,
-      fallback: draftNamesSettled ? `Sleeper player ${String(item.assetId).replace(/^player:/, "")}` : "",
+      fallback: draftNamesSettled ? "Unknown player" : "",
       playerId: facePlayerId(item), meta: draftItemMeta({ ...item, name }),
       price: price?.estimated ? "No price yet" : formatNumber(price?.value),
       unpriced: price?.estimated,

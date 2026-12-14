@@ -73,7 +73,6 @@ interface ScreenProps {
   addition: Addition | null;
   freshness: Freshness;
   legacy: boolean;
-  dropped: string;
   notice: string;
   search: ComponentProps<typeof TradeSearch>;
   turn?: Turn;
@@ -341,8 +340,7 @@ function Actions({ shared, hasAssets, ready, canShare, oversized, maxSide }: Scr
           )}
           {oversized && (
             <p className="muted small">
-              Dated share links support up to {maxSide} assets per side. Copy the page address to share this
-              offer at current prices.
+              Dated share links support up to {maxSide} assets per side.
             </p>
           )}
           <p className="calc-share-status" role="status" aria-live="polite" />
@@ -588,7 +586,7 @@ export function Calculator(props: ScreenProps) {
         )}
         {props.incompleteMessage && <p role="status">{props.incompleteMessage}</p>}
         {!props.canShare && !props.oversized && missingPick && (
-          <p>Dated links support picks through round 4. Copy the page address to share at current prices.</p>
+          <p>Dated links support picks through round 4.</p>
         )}
       </div>
       <Actions {...props} />
@@ -598,11 +596,6 @@ export function Calculator(props: ScreenProps) {
         ))}
       </div>
       <div id="draft-notice">
-        {props.dropped && (
-          <div className="share-broken" role="alert">
-            <p>{props.dropped}</p>
-          </div>
-        )}
         <DraftNotice notice={props.notice} />
       </div>
       <Details {...props} />

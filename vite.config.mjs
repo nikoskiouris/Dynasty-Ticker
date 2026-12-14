@@ -16,7 +16,6 @@ const publicFiles = [
   "boot-intent.js",
   "_headers",
   "_redirects",
-  "ads.txt",
   "robots.txt",
   "sitemap.xml",
   "site.webmanifest",
