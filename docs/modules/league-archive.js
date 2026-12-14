@@ -1,6 +1,7 @@
 import { mapInChunks, previousLeagueId, sleeperClient, sleeperLeaguePath } from "./sleeper.js";
 import { buildFranchiseIndex } from "./franchise.js";
 import { safeStorage } from "./safe-storage.js";
+import { MAX_HISTORY_SEASONS } from "./constants.js";
 
 export const ARCHIVE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_VERSION = "dt-league-archive-v1";
@@ -123,7 +124,7 @@ export function dedupeArchiveTransactions(rows) {
  * trades:<season|all> (transactions plus draft outcomes needed by those trades).
  * A result is published only for the latest load; cancel aborts queued requests.
  */
-export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } = {}) {
+export function createLeagueArchive({ client = sleeperClient, maxSeasons = MAX_HISTORY_SEASONS } = {}) {
   let epoch = 0;
   let controller = null;
   let snapshot = null;
@@ -160,7 +161,7 @@ export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } =
     const completed = closedSeason(league, options.nflState);
     const keys = { users: "users", rosters: "rosters", drafts: "drafts" };
     if (!options.tradeSeason) Object.assign(keys, { tradedPicks: "traded_picks", winnersBracket: "winners_bracket", losersBracket: "losers_bracket" });
-    const result = { league };
+    const result = { league, missingResources: [] };
     await mapInChunks(Object.entries(keys), 6, async ([key, suffix]) => {
       try {
         result[key] = await resource(sleeperLeaguePath(leagueId, suffix), {
@@ -170,6 +171,7 @@ export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } =
         checkSignal(options.signal);
         options.issue?.({ season: String(league.season), leagueId: String(leagueId), resource: key, message: `${league.season} ${key} unavailable from Sleeper` });
         if (key === "users" || key === "rosters") throw error;
+        result.missingResources.push(key);
         result[key] = [];
       }
     }).then((settled) => {
@@ -182,7 +184,7 @@ export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } =
     return result;
   }
 
-  async function load(leagueId, { scope = "core", currentCore = null, preloadedSeasons = [], nflState = null, refresh = false, onProgress, signal } = {}) {
+  async function load(leagueId, { scope = "core", currentCore = null, preloadedSeasons = [], currentMatchups = null, nflState = null, refresh = false, onProgress, signal } = {}) {
     const tradeSeason = /^trades:(all|\d{4})$/.exec(scope)?.[1];
     const ownEpoch = ++epoch;
     controller?.abort();
@@ -202,6 +204,22 @@ export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } =
       if (row.durable === false) issue({ season: "", resource: "cache", message: "Browser storage unavailable: data is saved only for this visit" });
     };
     const options = { refresh, nflState, tradeSeason, signal: ownController.signal, issue, report };
+    const readStage = (season, label, items, read) => {
+      let loaded = 0;
+      const total = items.length;
+      const progress = () => onProgress?.({ season, loaded, total, message: `Reading ${season} ${label} · ${loaded} of ${total}` });
+      if (total) progress();
+      return mapInChunks(items, 6, async item => {
+        checkSignal(ownController.signal);
+        try {
+          await read(item);
+        } finally {
+          // Announce a chunk at a time, including reads satisfied from the cache.
+          loaded += 1;
+          if (!ownController.signal.aborted && (loaded === total || loaded % 6 === 0)) progress();
+        }
+      });
+    };
     try {
       if (!nflState && scope !== "core") {
         try { nflState = await resource("/state/nfl", { ...options, validate: (row) => Boolean(row?.season) }); }
@@ -210,40 +228,47 @@ export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } =
       }
       let id = String(leagueId);
       const visited = new Set();
-      while (id && (tradeSeason || result.seasons.length < maxSeasons) && !visited.has(id)) {
+      const limit = scope === "recent" ? 2 : maxSeasons;
+      while (id && (tradeSeason || result.seasons.length < limit) && !visited.has(id)) {
         visited.add(id);
         try {
-          // The desk has already loaded the historical league chain. Reuse its
-          // immutable core rows rather than requesting every season a second time.
+          // The desk provides this season and the last one. Discover the rest
+          // here, re-reading any season whose optional data was incomplete.
           const existing = preloadedSeasons.find((entry) =>
-            String(entry?.leagueId || entry?.league?.league_id) === id && entry?.league
+            String(entry?.leagueId || entry?.league?.league_id) === id && entry?.league && !entry.missingResources?.length
           );
           const data = existing || (result.seasons.length === 0 && currentCore
             ? currentCore : await core(id, options));
           checkSignal(ownController.signal);
           const entry = seasonEntry(data, result.seasons.length === 0);
           result.seasons.push(entry);
-          onProgress?.({ season: entry.season, loaded: result.seasons.length, total: tradeSeason ? null : maxSeasons, message: `Loading ${entry.season} season…` });
+          onProgress?.({ season: entry.season, loaded: result.seasons.length, total: tradeSeason ? null : limit, message: `Loading ${entry.season} season…` });
           id = previousLeagueId(data.league.previous_league_id);
         } catch (error) {
           checkSignal(ownController.signal);
           if (!result.seasons.length) throw error;
-          issue({ season: "unknown", leagueId: id, resource: "season", message: `Older league ${id} unavailable from Sleeper; earlier seasons could not be reached` });
+          const oldest = result.seasons.at(-1).season;
+          issue({ season: "unknown", leagueId: id, resource: "season", message: `Showing records back through ${oldest}. Sleeper could not load earlier seasons.` });
           id = "";
           break;
         }
       }
       if (id && visited.has(id)) issue({ season: "", resource: "season", message: "Sleeper's linked seasons loop back to a league already shown." });
-      if (id && !visited.has(id)) issue({ season: "", resource: "historyLimit", message: `Showing the most recent ${maxSeasons} seasons` });
+      if (id && !visited.has(id) && scope !== "recent") issue({ season: "", resource: "historyLimit", message: `Showing the most recent ${maxSeasons} seasons` });
       result.franchiseIndex = buildFranchiseIndex({ currentLeagueId: String(leagueId), currentRosters: result.seasons[0]?.rosters || [], historyEntries: result.seasons, users: result.seasons.flatMap((entry) => entry.users) });
       for (const [index, entry] of result.seasons.entries()) {
         checkSignal(ownController.signal);
         if (scope === "core") continue;
-        onProgress?.({ season: entry.season, loaded: index + 1, total: result.seasons.length, message: `Loading ${entry.season} season… ${index + 1} of ${result.seasons.length}` });
         const common = { ...options, season: entry.season, completed: closedSeason(entry.league, nflState), validate: Array.isArray };
         if (scope === "all" || scope === "standings" && entry.isCurrent) {
           const rows = {};
-          await mapInChunks(archiveWeeks(entry.league, nflState), 6, async (week) => {
+          await readStage(entry.season, "matchups", archiveWeeks(entry.league, nflState), async week => {
+            const live = entry.isCurrent ? await currentMatchups : null;
+            checkSignal(ownController.signal);
+            if (live?.has(week)) {
+              rows[week] = live.get(week);
+              return;
+            }
             try { rows[week] = await resource(sleeperLeaguePath(entry.leagueId, `matchups/${week}`), common); }
             catch { checkSignal(ownController.signal); issue({ season: entry.season, resource: `matchups/${week}`, message: `${entry.season} week ${week} matchups unavailable from Sleeper` }); }
           });
@@ -251,7 +276,7 @@ export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } =
         }
         if (scope === "all" || scope === "recent" && index < 2 || tradeSeason === "all" || tradeSeason === entry.season) {
           const moves = [];
-          await mapInChunks(archiveWeeks(entry.league, nflState, { transactions: true }), 6, async (week) => {
+          await readStage(entry.season, "moves", archiveWeeks(entry.league, nflState, { transactions: true }), async week => {
             try { moves.push(...await resource(sleeperLeaguePath(entry.leagueId, `transactions/${week}`), common)); }
             catch { checkSignal(ownController.signal); issue({ season: entry.season, resource: `transactions/${week}`, message: `${entry.season} week ${week} trades and waiver moves unavailable from Sleeper` }); }
           });
@@ -274,7 +299,7 @@ export function createLeagueArchive({ client = sleeperClient, maxSeasons = 6 } =
           checkSignal(ownController.signal);
           const common = { ...options, season: entry.season, completed: closedSeason(entry.league, nflState), validate: Array.isArray };
           const drafts = [];
-          await mapInChunks(entry.drafts, 6, async (draft) => {
+          await readStage(entry.season, "drafts", entry.drafts, async draft => {
             const draftId = String(draft.draft_id || "");
             if (!draftId) return;
             const path = `/draft/${encodeURIComponent(draftId)}`;

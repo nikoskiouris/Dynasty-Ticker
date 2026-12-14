@@ -48,7 +48,6 @@ import {
   PAGE_LABELS,
   DEFAULT_PAGE,
   DEFAULT_ROOMS,
-  MAX_HISTORY_SEASONS,
   } from "./modules/constants.js";
 import { state, sleeper, PLAYERS_CACHE_KEY } from "./modules/state.js";
 import { createLeagueLoader, shouldBlankDeskForLeagueSwitch } from "./modules/league-load.js";
@@ -951,7 +950,7 @@ function syncPlayersBoardFlag() {
 }
 window.addEventListener("popstate", () => syncPlayersBoardFlag());
 
-// The archive is loaded only when its data is needed. A single in-flight
+// Archive work starts on demand, or at idle after the first paint. One in-flight
 // request owns the UI; changing leagues invalidates stale responses.
 let archiveRequest = null;
 let archiveErrorKey = "";
@@ -993,8 +992,8 @@ function openRequestedArchiveChapter() {
   requestAnimationFrame(() => {
     if (requested !== requestedArchiveChapter || state.activePage !== "league" || getRoom("league") !== "history") return;
     const target = document.getElementById(requested.id);
-    requestedArchiveChapter = null;
     if (!target?.matches(".almanac-chapter")) return;
+    requestedArchiveChapter = null;
     target.open = true;
     claimRouteFocus();
     focusWithoutScroll(target.querySelector("summary"), { focusVisible: roomFocusVisible() });
@@ -1025,7 +1024,7 @@ function ensureLeagueArchive(scope) {
   if (!leagueId) return;
   if (archiveCovers(leagueArchive.snapshot, scope, leagueId)) {
     // A manager switched back to an already visible season during a fetch.
-    if (archiveRequest && archiveRequest.scope !== scope) {
+    if (archiveRequest && archiveRequest.scope !== scope && archiveRequest.scope !== "all") {
       leagueArchive.cancel({ keepSnapshot: true });
       archiveRequest = null;
     }
@@ -1040,6 +1039,7 @@ function ensureLeagueArchive(scope) {
   archiveProgressMessage = scope === "all" ? "Loading league history…" : "Loading league trades…";
   const promise = leagueArchive.load(leagueId, {
     scope, nflState: state.nflState, preloadedSeasons: state.leagueHistory,
+    currentMatchups: state.seasonRowsReady,
     onProgress(progress) {
       if (String(state.leagueId || "") !== leagueId) return;
       archiveProgressMessage = progress.message || archiveProgressMessage;
@@ -1049,7 +1049,11 @@ function ensureLeagueArchive(scope) {
   archiveRequest = { leagueId, scope, promise };
   promise.then((archive) => {
     if (String(state.leagueId || "") !== leagueId || archiveRequest?.promise !== promise) return;
-    if (scope === "all") performance.mark("archive-done");
+    if (scope === "all") {
+      state.leagueHistory = archive.seasons;
+      invalidateSeasonCaches();
+      performance.mark("archive-done");
+    }
     const currentSeason = String(state.league?.season);
     if (archive.transactions[currentSeason]) {
       state.transactions = archive.transactions[currentSeason];
@@ -1216,6 +1220,13 @@ function renderActivePage() {
   renderLeagueHero();
   const page = state.activePage;
   const room = getRoom(page);
+  const savedStatus = document.getElementById("league-room-saved");
+  if (savedStatus) {
+    const note = page === "league" && ["team", "trades"].includes(room)
+      ? savedLeagueNote() || (leagueArchive.snapshot?.stale ? "Some records use saved data." : "") : "";
+    savedStatus.hidden = !note;
+    if (savedStatus.textContent !== note) savedStatus.textContent = note;
+  }
   const activeTeam = page === "league" && room === "team" && weeklyLeagueActive() ? myTeamPageRoster() : null;
   updateStartSit(activeTeam ? { league: state.league, rosterId: activeTeam.rosterId, players: state.players } : null);
   // Keep the requested heading on screen while the shared progress indicator
@@ -1263,7 +1274,7 @@ function renderActivePage() {
     ensureLeagueArchive("all");
     if (state.valuePeaks === undefined) {
       state.valuePeaks = null;
-      fetchPeakValues().then((peaks) => { state.valuePeaks = peaks || {}; renderActivePage(); }).catch(() => { state.valuePeaks = {}; });
+      fetchPeakValues().then((peaks) => { state.valuePeaks = peaks || {}; renderActivePage(); }).catch(() => { state.valuePeaks = {}; requestActivePageRender(); });
     }
     const host = document.querySelector("#league-history-content");
     const archive = leagueArchive.snapshot;
@@ -1276,7 +1287,7 @@ function renderActivePage() {
         players: state.players || {},
         peaks: state.valuePeaks || null,
         showLineup: showLineupAwards,
-        savedNote: savedLeagueNote(),
+        savedNote: savedLeagueNote() || (archive.stale ? "Sleeper is unavailable. Some records use saved data." : ""),
         caveat: marketCaveat(state.league),
       });
       openRequestedArchiveChapter();
@@ -3032,6 +3043,9 @@ function unloadLeague() {
   state.leagueId = "";
   state.leagueName = "";
   state.league = null;
+  state.leagueSavedAt = null;
+  state.seasonSavedAt = null;
+  state.seasonRowsReady = null;
   state.users = [];
   state.rosters = [];
   state.normalizedRosters = [];
@@ -3072,16 +3086,32 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
     invalidatePlayerLoads();
     hideAppPages();
 
-    setStatus("Loading league from Sleeper…", { loading: true });
-    const [coreData, nflState] = await Promise.all([
+    const progress = document.getElementById("league-load-message");
+    const summary = document.getElementById("league-load-saved");
+    const loading = name => `Loading ${name || "your league"} from Sleeper…`;
+    const initialMessage = loading(leagueNameForId(state.userLeagues, leagueId));
+    setStatus(initialMessage, { loading: true });
+    if (progress) progress.textContent = initialMessage;
+    if (summary) summary.textContent = "";
+    let corePending = true;
+    void readDeskSnapshot(`core:${leagueId}`).then(saved => {
+      if (!corePending || !saved?.data?.league || !leagueLoader.isCurrent(token) || !leagueLoader.busy()) return;
+      const { league, rosters } = saved.data;
+      if (progress) progress.textContent = loading(league.name);
+      if (summary) summary.textContent = `${league.season} · ${rosters?.length || league.total_rosters || "—"} teams · ${savedLeagueNote(saved.savedAt)}`;
+    });
+    const [coreData, nfl] = await Promise.all([
       loadLeagueCoreData(leagueId),
       apiGetWithRetry(`/state/nfl`, { timeoutMs: 8000, retries: 1 })
-        .then((row) => { if (row?.season) void saveDeskSnapshot("nfl-state", row); return row; })
-        .catch(async () => (await readDeskSnapshot("nfl-state"))?.data || null),
+        .then((row) => { if (row?.season) void saveDeskSnapshot("nfl-state", row); return { data: row }; })
+        .catch(() => readDeskSnapshot("nfl-state")),
     ]);
     if (!leagueLoader.isCurrent(token)) return;
+    corePending = false;
     performance.mark("core-loaded");
     const { league, users, rosters, tradedPicks, drafts } = coreData;
+    if (progress) progress.textContent = loading(league.name);
+    if (summary) summary.textContent = savedLeagueNote(coreData.savedAt || nfl?.savedAt || null);
     const [leagueHistory, draftLoad] = await Promise.all([
       loadLeagueHistoryContext(leagueId, coreData, token),
       loadCurrentSeasonDraftContext(leagueId, league, rosters, drafts),
@@ -3151,7 +3181,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
     state.historyTransactionLoadError = "";
     resetHistoryCompareState();
     resetSeasonState();
-    state.nflState = nflState;
+    state.nflState = nfl?.data || null;
     state.lensRosterId = null;
     state.selectedTradeId = "";
     state.selectedTradeManagerKey = "";
@@ -3164,7 +3194,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
     state.leagueId = leagueId;
     state.leagueName = league?.name || `League ${leagueId}`;
     state.league = league;
-    state.leagueSavedAt = coreData.savedAt || null;
+    state.leagueSavedAt = coreData.savedAt || nfl?.savedAt || previousEntry?.savedAt || null;
     state.users = users;
     state.rosters = rosters;
     state.tradedPicks = tradedPicks;
@@ -3207,6 +3237,8 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
     if (keepPlace) state.pendingPlace = keepPlace;
     primeValuationData();
     if (!leagueLoader.isCurrent(token)) return;
+    // A direct History visit and Standings share current-week reads.
+    state.seasonRowsReady = loadSeasonWeeks(leagueId, league, token);
     showAppPages();
     void waitForNextPaint().then(() => {
       if (leagueLoader.isCurrent(token) && state.activePage === "league") performance.mark("first-league-paint");
@@ -3223,7 +3255,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
       missingTeam || `Loaded ${state.leagueName}.`,
       missingTeam ? { error: true } : { loading: true },
     );
-    void loadSeasonWeeks(leagueId, league);
+    void state.seasonRowsReady.then(() => prefetchLeagueHistory(token));
 
     const playersEpoch = playerLoadEpoch;
     loadPlayersWithCache()
@@ -3315,6 +3347,7 @@ async function runLeagueLoad(leagueId, token, { fromHistory = false, retrying = 
 function resetSeasonState() {
   state.nflState = null;
   state.seasonWeekRows = new Map();
+  state.seasonRowsReady = null;
   state.seasonLoaded = false;
   state.seasonLoadError = "";
   state.seasonSavedAt = null;
@@ -3327,47 +3360,51 @@ function resetSeasonState() {
 // Matchup chunks update the standings table. They do not reprice picks.
 // A complete roster W-L table publishes the slots on the first paint.
 // Standings and playoff odds need this season's weekly scores.
-async function loadSeasonWeeks(leagueId, league) {
+async function loadSeasonWeeks(leagueId, league, token) {
   // Future weeks carry the schedule the playoff simulation plays out.
   const playoffStart = Number(league?.settings?.playoff_week_start) || 15;
   const lastWeek = Math.min(18, Math.max(playoffStart + 2, Number(state.nflState?.week) || 1));
   const weeks = Array.from({ length: lastWeek }, (_, index) => index + 1);
-  const settled = await mapInChunks(weeks, 4, (week) => (
+  const pending = mapInChunks(weeks, 4, (week) => leagueLoader.isCurrent(token) && (
     apiGetWithRetry(sleeperLeaguePath(leagueId, `matchups/${week}`), { timeoutMs: 15000, retries: 1 })
-      .then((rows) => ({ week, rows: Array.isArray(rows) ? rows : [] }))
+      .then((rows) => ({ week, rows }))
   ));
-  if (String(state.leagueId) !== String(leagueId)) return;
+  const savedKey = `matchups:${leagueId}:${league?.season || ""}`;
+  const saved = await readDeskSnapshot(savedKey);
+  if (!leagueLoader.isCurrent(token)) return;
+  // Publish the last complete set immediately, then replace it with live rows.
+  if (saved?.data) {
+    for (const week of weeks) {
+      if (Array.isArray(saved.data[week])) state.seasonWeekRows.set(week, saved.data[week]);
+    }
+    if (state.seasonWeekRows.size) {
+      state.seasonSavedAt = saved.savedAt;
+      state.seasonLoaded = true;
+      invalidateSeasonCaches();
+      requestActivePageRender();
+    }
+  }
+  const settled = await pending;
+  if (!leagueLoader.isCurrent(token)) return;
   let loaded = 0;
   const fresh = {};
   settled.forEach((result) => {
-    if (result.status !== "fulfilled") return;
+    if (result.status !== "fulfilled" || !Array.isArray(result.value?.rows)) return;
     loaded += 1;
     fresh[result.value.week] = result.value.rows;
     state.seasonWeekRows.set(Number(result.value.week), result.value.rows);
   });
-  const savedKey = `matchups:${leagueId}:${league?.season || ""}`;
-  if (loaded === weeks.length) {
-    void saveDeskSnapshot(savedKey, fresh);
-    state.seasonSavedAt = null;
-  } else {
-    // Sleeper unreachable: fill missing weeks from the last full load, labelled.
-    const saved = await readDeskSnapshot(savedKey);
-    if (String(state.leagueId) !== String(leagueId)) return;
-    let filled = 0;
-    for (const week of weeks) {
-      if (state.seasonWeekRows.has(week) || !Array.isArray(saved?.data?.[week])) continue;
-      state.seasonWeekRows.set(week, saved.data[week]);
-      filled += 1;
-    }
-    loaded += filled;
-    state.seasonSavedAt = filled ? saved.savedAt : null;
-  }
+  if (loaded === weeks.length) void saveDeskSnapshot(savedKey, fresh);
+  // Any remaining weeks came from the snapshot and keep its saved label.
+  if (loaded === state.seasonWeekRows.size) state.seasonSavedAt = null;
+  loaded = state.seasonWeekRows.size;
   state.seasonLoaded = loaded > 0;
   state.seasonLoadError = loaded === weeks.length ? "" : "Some matchup weeks are unavailable from Sleeper.";
   invalidateSeasonCaches();
   settlePickProjection();
   renderSessionSnapshot();
   requestActivePageRender();
+  return new Map(Object.entries(fresh).map(([week, rows]) => [Number(week), rows]));
 }
 
 function settlePickProjection() {
@@ -3472,12 +3509,12 @@ function startStandingsPolling() {
   schedule();
 }
 
-function savedLeagueNote(savedAt = state.leagueSavedAt) {
+function savedLeagueNote(savedAt = state.leagueSavedAt || state.seasonSavedAt) {
   if (!savedAt) return "";
   const date = new Date(savedAt);
   const when = Number.isNaN(date.getTime()) ? "an earlier visit"
     : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  return `Sleeper can't be reached. Showing saved data from ${when}.`;
+  return `Showing saved data from ${when}.`;
 }
 
 async function loadLeagueCoreData(leagueId) {
@@ -3520,6 +3557,7 @@ async function loadLeagueCoreData(leagueId) {
 
   const core = {
     finalCore: byKey.league?.status === "complete" && endpointPlan.slice(1).every(({ key }) => Array.isArray(byKey[key])),
+    missingResources: endpointPlan.filter(({ optional, key }) => optional && !Array.isArray(byKey[key])).map(({ key }) => key),
     league: byKey.league,
     users: byKey.users,
     rosters: byKey.rosters,
@@ -3700,6 +3738,8 @@ function buildLeagueHistoryEntry(leagueId, coreData, isCurrent = false) {
     season: String(coreData?.league?.season || ""),
     isCurrent,
     league: coreData?.league || null,
+    savedAt: coreData?.savedAt,
+    missingResources: coreData?.missingResources || [],
     users: Array.isArray(coreData?.users) ? coreData.users : [],
     rosters: Array.isArray(coreData?.rosters) ? coreData.rosters : [],
     tradedPicks: Array.isArray(coreData?.tradedPicks) ? coreData.tradedPicks : [],
@@ -3711,28 +3751,34 @@ function buildLeagueHistoryEntry(leagueId, coreData, isCurrent = false) {
 
 async function loadLeagueHistoryContext(currentLeagueId, currentCoreData, token) {
   const entries = [buildLeagueHistoryEntry(currentLeagueId, currentCoreData, true)];
-  const seenLeagueIds = new Set([String(currentLeagueId || "")]);
-  let olderLeagueId = previousLeagueId(currentCoreData?.league?.previous_league_id);
-
-  for (let depth = 1; depth < MAX_HISTORY_SEASONS && olderLeagueId; depth += 1) {
-    const historyLeagueId = olderLeagueId;
-    if (!leagueLoader.isCurrent(token) || seenLeagueIds.has(historyLeagueId)) break;
-    seenLeagueIds.add(historyLeagueId);
-
-    try {
-      setStatus(`Loading league archive season ${depth + 1}...`, { loading: true });
-      const saved = await readDeskSnapshot(`core:${historyLeagueId}`);
-      // Only reuse an archived season after all seven endpoints succeeded.
-      const historicalCore = saved?.data?.finalCore ? saved.data : await loadLeagueCoreData(historyLeagueId);
-      entries.push(buildLeagueHistoryEntry(historyLeagueId, historicalCore, false));
-      olderLeagueId = previousLeagueId(historicalCore?.league?.previous_league_id);
-    } catch (err) {
-      console.warn(`Could not load historical league ${historyLeagueId}`, err);
-      break;
-    }
+  // Only last season is needed for current-week priors and roster comparisons.
+  // The archive owns discovery of the rest of the chain, including truncation.
+  const id = previousLeagueId(currentCoreData.league.previous_league_id);
+  if (!id || id === String(currentLeagueId)) return entries;
+  try {
+    const saved = await readDeskSnapshot(`core:${id}`);
+    if (!leagueLoader.isCurrent(token)) return entries;
+    const core = saved?.data?.finalCore ? saved.data : await loadLeagueCoreData(id);
+    entries.push(buildLeagueHistoryEntry(id, core));
+  } catch (err) {
+    console.warn("Previous season unavailable from Sleeper", err);
   }
-
   return entries;
+}
+
+function prefetchLeagueHistory(token) {
+  if (!leagueLoader.isCurrent(token) || state.leagueSavedAt || state.seasonSavedAt || navigator.connection?.saveData) return;
+  const start = () => {
+    if (!leagueLoader.isCurrent(token) || document.hidden || state.activePage !== "league") return;
+    if (["trades", "history"].includes(getRoom("league"))) return;
+    if (archiveRequest) {
+      if (archiveRequest.scope === "recent") archiveRequest.promise.then(() => prefetchLeagueHistory(token), () => {});
+      return;
+    }
+    ensureLeagueArchive("all");
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(start);
+  else setTimeout(start, 500);
 }
 
 function invalidatePlayerLoads() {
@@ -5830,6 +5876,8 @@ function handleWorkspaceClick(event) {
   calcKeyboardClick = event.detail === 0;
   switch (action) {
     case "retry-almanac":
+      leagueArchive.cancel();
+      archiveRequest = null;
       archiveErrorKey = "";
       renderActivePage();
       break;
@@ -8056,6 +8104,7 @@ function hideSleeperUnreachable() {
     return;
   }
   sleeperUnreachable = false;
+  leagueLoadRecovery.clear();
   const panel = document.getElementById("sleeper-down");
   if (panel) {
     panel.hidden = true;

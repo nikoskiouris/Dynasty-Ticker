@@ -78,6 +78,7 @@ function LeagueRooms() {
       aria-label="Sleeper league"
       data-page="league"
     >
+      <p id="league-room-saved" role="status" className="league-saved-note" hidden />
       <section className="room hidden" data-room-panel="hub">
         <h1 id="league-hub-heading" tabIndex={-1}>
           My Leagues
@@ -226,6 +227,7 @@ export function DeskScreens() {
   return (
     <>
       <LeagueErrors />
+      <div id="home-page" className="workspace-page app-page hidden" data-page="home" hidden />
       <PlayerTools />
       <LeagueRooms />
       <LeagueDirectory />

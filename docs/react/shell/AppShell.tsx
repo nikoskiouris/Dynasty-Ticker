@@ -6,6 +6,18 @@ import styles from "./BootStatus.module.css";
 export type Provider = "desk" | "espn" | "tape";
 type StartApp = (provider: Provider, host: HTMLDivElement, showError: (retry: () => void) => void) => void;
 
+function LoadingRows() {
+  return (
+    <div className={styles.skeleton} aria-hidden="true">
+      <div />
+      <div />
+      <div />
+      <div />
+      <div />
+    </div>
+  );
+}
+
 function Workspace({ start }: { start?: StartApp }) {
   const pages = useRef<HTMLDivElement>(null);
   const [provider, setProvider] = useState<Provider | null>(null);
@@ -28,9 +40,10 @@ function Workspace({ start }: { start?: StartApp }) {
         Dynasty Ticker
       </span>
       <header className="workspace-header" id="workspace-header" hidden={provider === "tape"} />
-      <div id="league-load-progress" className="status loading hidden" role="status">
-        <span className="football-loader" aria-hidden="true"></span>
-        Opening league from Sleeper…
+      <div id="league-load-progress" className="hidden" role="status">
+        <strong id="league-load-message">Loading your league from Sleeper…</strong>
+        <p id="league-load-saved" />
+        <LoadingRows />
       </div>
       <div id="desk-load-alert" className="status error desk-load-alert hidden" role="alert">
         <span id="desk-load-alert-text"></span>
@@ -43,9 +56,8 @@ function Workspace({ start }: { start?: StartApp }) {
       </div>
       <div id="public-preview"></div>
       <div id="boot-status" className={styles.status} role="status">
-        <p>
-          <span className="football-loader" aria-hidden="true"></span>Opening Dynasty Ticker…
-        </p>
+        <p>Loading…</p>
+        <LoadingRows />
         <button type="button" hidden>
           Reload page
         </button>

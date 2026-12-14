@@ -80,6 +80,7 @@ export function createState() {
     leagueSavedAt: null,
     seasonSavedAt: null,
     seasonWeekRows: new Map(),
+    seasonRowsReady: null,
     seasonLoaded: false,
     seasonLoadError: "",
     // Draft slots wait until the current season's matchup rows have all arrived.

@@ -38,7 +38,8 @@ function LoadingArchive({ leagueId, leagueName, progress, error, champion }: Loa
             <span>{champion.season} champion</span> {champion.name}
           </p>
         )}
-        <p role="status">{error || progress || "Reading season records from Sleeper…"}</p>
+        <p role={error ? "alert" : "status"}>{error || progress || "Reading season records from Sleeper…"}</p>
+        {!error && <div className="archive-placeholder" aria-hidden="true"><div /><div /><div /></div>}
         {error && (
           <button type="button" data-action="retry-almanac">
             Try again
@@ -54,15 +55,22 @@ function LeagueHistory(props: Props) {
   const standings = useMemo(() => allTimeStandings(archive), [archive]);
   const trends = useMemo(() => leagueTrends(archive), [archive]);
   const profiles = useMemo(() => managerTrophyCases(archive), [archive]);
-  const chapters: Shelf[] = [
+  const issues = archive.issues || [];
+  const unavailable = new Set(issues.filter(issue => !issue.stale).map(issue => issue.resource.split("/")[0]));
+  const brackets = !unavailable.has("winnersBracket") && !unavailable.has("losersBracket");
+  const games = !unavailable.has("nflState") && !unavailable.has("matchups");
+  const moves = !unavailable.has("nflState") && !unavailable.has("transactions");
+  const priced = Object.keys(props.values).length > 0;
+  const drafts = priced && !unavailable.has("draft") && !unavailable.has("drafts");
+  const shelves: Shelf[] = [
     [
       "Seasons & matchups",
       [
-        ["champions", "Champions wall", <Champions archive={archive} />],
-        ["rivalries", "Settle a score", <Rivalries archive={archive} />],
-        ["records", "Record book", <Records archive={archive} />],
-        ["standings", "All-time standings", standings.length > 0 && <AllTime rows={standings} />],
-        ["trends", "League trends", trends.length > 0 && <Trends rows={trends} />],
+        ["champions", "Champions wall", brackets && <Champions archive={archive} />],
+        ["rivalries", "Settle a score", games && brackets && <Rivalries archive={archive} />],
+        ["records", "Record book", games && brackets && <Records archive={archive} />],
+        ["standings", "All-time standings", games && brackets && standings.length > 0 && <AllTime rows={standings} />],
+        ["trends", "League trends", games && moves && trends.length > 0 && <Trends rows={trends} />],
       ],
     ],
     [
@@ -71,24 +79,25 @@ function LeagueHistory(props: Props) {
         [
           "trophies",
           "Manager trophy cases",
-          profiles.length > 0 && (
+          moves && games && brackets && profiles.length > 0 && (
             <TrophyCases profiles={profiles} players={props.players} valueNames={props.valueNames} />
           ),
         ],
-        ["managers", "Manager awards", <ManagerAwards {...props} />],
+        ["managers", "Manager awards", moves && games && brackets && drafts && <ManagerAwards {...props} />],
       ],
     ],
     [
       "Roster moves",
       [
-        ["traded", "Most traded players", <MostTraded {...props} />],
-        ["traders", "Trade awards", <TradeAwards {...props} />],
-        ["draft", "Draft awards", <DraftAwards {...props} />],
-        ["operations", "Lineup and waiver awards", <OperationsAwards {...props} />],
+        ["traded", "Most traded players", moves && priced && props.peaks && <MostTraded {...props} />],
+        ["traders", "Trade awards", moves && drafts && <TradeAwards {...props} />],
+        ["draft", "Draft awards", drafts && <DraftAwards {...props} />],
+        ["operations", "Lineup and waiver awards", games && moves && priced && <OperationsAwards {...props} />],
       ],
     ],
   ];
-  const issues = archive.issues || [];
+  const chapters = shelves.filter(([, rows]) => rows.some(([, , body]) => body));
+  const available = new Set(chapters.flatMap(([, rows]) => rows.filter(([, , body]) => body).map(([id]) => id)));
   const missing = issues.some((issue) => !issue.stale && !["cache", "historyLimit"].includes(issue.resource));
   return (
     <div className="league-history-page" data-archive-league={archive.leagueId}>
@@ -96,7 +105,7 @@ function LeagueHistory(props: Props) {
         <LeagueBack leagueId={archive.leagueId} />
         <label className="history-jump">
           <span className="sr-only">Jump to chapter</span>
-          <select id="history-jump" defaultValue="">
+          <select id="history-jump" defaultValue="" disabled={!chapters.length}>
             <option value="">Jump to chapter</option>
             {chapters.map(([group, rows]) => (
               <optgroup label={group} key={group}>
@@ -113,10 +122,11 @@ function LeagueHistory(props: Props) {
           </select>
         </label>
       </nav>
-      <AlmanacEdition archive={archive} savedNote={savedNote} caveat={caveat} />
+      <AlmanacEdition archive={archive} savedNote={savedNote} caveat={caveat} available={available} />
       {issues.length > 0 && (
         <details className="almanac-coverage">
           <summary>{missing ? "Some Sleeper records are unavailable" : "Archive coverage"}</summary>
+          {missing && <p>Chapters that need missing records are hidden. <button type="button" data-action="retry-almanac">Try again</button></p>}
           <ul>
             {issues.map((issue, i) => (
               <li key={i}>{issue.message || "A Sleeper request failed"}</li>
@@ -127,6 +137,7 @@ function LeagueHistory(props: Props) {
       <section className="almanac-library" aria-labelledby="almanac-library-title">
         <div className="almanac-library-header">
           <h2 id="almanac-library-title">Inside the archive</h2>
+          {!priced && <p role="status">Price-based chapters need player values.</p>}
         </div>
         {chapters.map(([group, rows]) => (
           <section className="almanac-shelf" key={group}>

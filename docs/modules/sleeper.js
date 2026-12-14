@@ -39,7 +39,7 @@ export function createSleeperClient(options = {}) {
     baseUrl = SLEEPER_API_BASE,
     fetchImpl = (...args) => globalThis.fetch(...args),
     maxConcurrent = 3,
-    minIntervalMs = 110,
+    minIntervalMs = 75,
     now = () => Date.now(),
     sleep = defaultSleep,
     yieldFrame = defaultYieldFrame,

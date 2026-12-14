@@ -107,8 +107,10 @@ export function AlmanacEdition({
   archive,
   savedNote,
   caveat,
+  available,
 }: {
   archive: Archive;
+  available: Set<string>;
   savedNote?: string;
   caveat?: string;
 }) {
@@ -121,7 +123,9 @@ export function AlmanacEdition({
         ? `${years[0]} season`
         : "No seasons loaded";
   const name = seasons[0]?.league?.name || "League";
-  const [lead, ...more] = leagueStories(archive).filter((story) => story !== undefined);
+  const [lead, ...more] = leagueStories(archive)
+    .filter((story) => story !== undefined)
+    .filter((story) => !story.section || available.has(story.section));
   const storyCard = (story: Story) => (
     <AlmanacStory key={story.id} story={story} leagueName={name} leagueId={archive.leagueId} />
   );
