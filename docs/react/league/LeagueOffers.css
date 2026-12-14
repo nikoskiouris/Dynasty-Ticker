@@ -1,0 +1,54 @@
+#league-page .league-offers { margin-block: var(--section-gap); }
+#league-page .league-offers h2 { margin-bottom: var(--sp-3); font-size: var(--fs-h2); }
+#league-page .league-offers label { margin-right: var(--sp-2); font-weight: 600; }
+#league-page .league-offers select { max-width: 100%; width: auto; min-height: var(--tap-min); }
+#league-page .league-offer-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+#league-page .league-offer-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow-wrap: anywhere;
+  background: var(--panel);
+}
+#league-page .league-offer-card h3 { margin: 0; font-size: var(--fs-h3); }
+#league-page .league-offer-card p { margin: var(--sp-3) 0; color: var(--muted); font-size: var(--fs-sm); }
+#league-page .league-offer-card .league-offer-gap {
+  font-weight: 600;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-pill);
+  color: var(--band-close-fg);
+  background: var(--band-close-bg);
+}
+#league-page .league-offer-card .league-offer-gap[data-even="true"] { color: var(--band-even-fg); background: var(--band-even-bg); }
+#league-page .league-offer-packages { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; margin: 0; border-block: 1px solid var(--line); }
+#league-page .league-offer-package { display: flex; flex-direction: column; padding: var(--sp-2); }
+#league-page .league-offer-package + .league-offer-package { border-inline-start: 1px solid var(--line); }
+#league-page .league-offer-package dt { margin-bottom: var(--sp-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+#league-page .league-offer-package dd { display: flex; flex: 1; flex-direction: column; margin: 0; }
+#league-page .league-offer-package ul { list-style: none; margin: 0 0 var(--sp-3); padding: 0; }
+#league-page .league-offer-package li { margin: 0; font-weight: 600; }
+#league-page .league-offer-package li + li { margin-top: var(--sp-1); }
+#league-page .league-offer-total { margin-top: auto; font-size: var(--fs-sm); color: var(--muted); }
+#league-page .league-offer-total strong { font-size: var(--fs-body); color: var(--text); }
+#league-page .league-offer-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+#league-page .league-offer-card .league-offer-actions { margin-top: auto; }
+#league-page .league-offer-actions :is(a,button) { min-height: var(--tap-min); }
+#league-page .league-offer-actions a {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding-inline: var(--sp-3);
+  border-radius: var(--r-md);
+  color: var(--on-accent);
+  background: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+#league-page .league-offer-actions a:hover { background: var(--accent-hover); }

@@ -528,6 +528,7 @@ el.meSelect?.addEventListener("change", () => {
 });
 let offerPlayerId = "";
 let offerRosterKey = "";
+let offerCache = null;
 
 function leagueOfferPanel() {
   const mine = findNormalizedRoster(connectedRosterId());
@@ -544,20 +545,33 @@ function leagueOfferPanel() {
   };
   const players = offerAssets(mine, prices).filter(asset => asset.position);
   const selected = players.find(asset => asset.id === offerPlayerId);
-  const offers = selected ? findLeagueOffers({ roster: mine, target: selected, rosters: state.normalizedRosters,
-    board: getLeaguePowerBoard(), prices }) : [];
-  const status = !mine ? "Choose your team above to find offers."
+  let offers = [];
+  if (selected) {
+    // Profiles are replaced on roster, player metadata or valuationCacheVersion changes.
+    const board = getLeaguePowerBoard();
+    const cacheKey = `${key}/${selected.id}/${prices.allowPicks}`;
+    if (offerCache?.key !== cacheKey || offerCache.profiles !== board.profiles) {
+      const matches = findLeagueOffers({ roster: mine, target: selected, rosters: state.normalizedRosters, board, prices });
+      offerCache = { key: cacheKey, profiles: board.profiles, matches };
+    }
+    offers = offerCache.matches;
+  }
+  const status = !mine ? "Tell us which team is yours to see offers."
     : !pricesReady() ? (valuesLoadFailed ? "Player prices unavailable." : "Loading player prices…")
     : !players.length ? "No priced players on this roster." : "";
-  return createElement(LeagueOffers, { players, selected, offers, totalTeams: state.normalizedRosters.length, status });
+  return createElement(LeagueOffers, {
+    players, selected, offers, totalTeams: state.normalizedRosters.length, status,
+    chooseTeam: mine ? undefined : () => {
+      const switcher = document.getElementById("league-switcher");
+      if (switcher) switcher.click();
+      else document.getElementById("hub-team-select")?.focus();
+    },
+    onSelect(id) {
+      offerPlayerId = id;
+      renderActivePage();
+    },
+  });
 }
-
-document.addEventListener("change", event => {
-  if (event.target.id !== "league-offer-player") return;
-  offerPlayerId = event.target.value;
-  renderActivePage();
-  document.getElementById("league-offer-player")?.focus({ preventScroll: true });
-});
 
 // League page team pickers drive the same Manager select.
 document.addEventListener("change", (event) => {
@@ -765,6 +779,7 @@ function navigateTool(href) {
   if (playerId) { openPlayerPage(`player:${playerId}`); return; }
   if (url.pathname === "/" || url.pathname === "/players") { openPlayerBoard({ history: "push" }); return; }
   if (url.pathname === "/trade") {
+    applyTradeRoute(resolveLocation(url.pathname, url.search));
     playersBoardOpen = false; state.ranks.selectedId = "";
     openRoom("trades", "calculator", { history: "push" }); return;
   }

@@ -29,28 +29,33 @@ function starterChange(assets, position, demand, incoming, outgoing) {
   return total(after) - total(room);
 }
 
-function partnerOffer({ target, mine, theirs, partner, profile, context }) {
+const MAX_OFFERS = 4;
+// Pick the closest prices first. Prefer a starter upgrade over picks on ties.
+const fairestFirst = (a, b) => a.more - b.more || Number(b.upgrade) - Number(a.upgrade) || b.need.rank - a.need.rank;
+
+function partnerOffers({ target, mine, theirs, partner, profile, context }) {
   const need = profile.positionSummaries.find(row => row.position === target.position);
-  if (!need || (need.covered && need.rank <= context.totalTeams / 2)) return null;
+  if (!need || (need.covered && need.rank <= context.totalTeams / 2)) return [];
   const demand = position => context.positionPools.get(position)?.demand || 0;
   const partnerGain = starterChange(theirs, target.position, demand(target.position), [target], []);
-  if (partnerGain <= 0) return null;
+  if (partnerGain <= 0) return [];
   const candidates = theirs.filter(asset => asset.position !== target.position &&
     asset.value >= target.value * 0.1 && asset.value <= target.value * (1 + TIER_BANDS.edge / 100) &&
     (!asset.position || starterChange(mine, asset.position, demand(asset.position), [asset], []) > 0));
-  let best = null;
+  const best = [];
   function consider(items) {
-    const { verdict, adjustment } = draftVerdictModel([target.value], items.map(a => a.value));
-    if (verdict.more > TIER_BANDS.edge) return;
+    const { give, get, verdict, adjustment } = draftVerdictModel([target.value], items.map(a => a.value));
+    if (verdict.more == null || verdict.more > TIER_BANDS.edge) return;
     const positions = items.map(a => a.position).filter(Boolean);
     const partnerLoss = -positions.reduce((sum, pos) => sum + starterChange(theirs, pos, demand(pos), [], items), 0);
     if (partnerLoss > partnerGain) return;
-    // Prefer a return that upgrades another position, then the tighter price.
-    const upgrade = positions.length > 0;
-    if (!best || Number(upgrade) > Number(best.upgrade) || (upgrade === best.upgrade && verdict.more < best.more)) {
-      best = { partner: partner.manager.teamName || partner.manager.displayName, items, need, upgrade,
-        more: verdict.more, sendTotal: verdict.left, receiveTotal: verdict.right, adjustment };
-    }
+    best.push({
+      partner: partner.manager.teamName || partner.manager.displayName,
+      send: [target], receive: items, give, get, adjustment, more: verdict.more,
+      youGetMore: verdict.right > verdict.left, need, upgrade: positions.length > 0,
+    });
+    best.sort(fairestFirst);
+    if (best.length > MAX_OFFERS) best.pop();
   }
   for (const [i, asset] of candidates.entries()) {
     consider([asset]);
@@ -69,10 +74,9 @@ export function findLeagueOffers({ roster, target, rosters, board, prices }) {
     if (partner.rosterId === roster.rosterId || partner.manager.userId === "unknown") continue;
     const profile = board.profiles.find(entry => entry.rosterId === partner.rosterId);
     if (!profile) continue;
-    const offer = partnerOffer({
+    found.push(...partnerOffers({
       target, mine, theirs: offerAssets(partner, prices), partner, profile, context: board.context,
-    });
-    if (offer) found.push(offer);
+    }));
   }
-  return found.sort((a, b) => Number(b.upgrade) - Number(a.upgrade) || b.need.rank - a.need.rank || a.more - b.more).slice(0, 2);
+  return found.sort(fairestFirst).slice(0, MAX_OFFERS);
 }
