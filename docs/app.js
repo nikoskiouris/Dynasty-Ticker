@@ -592,6 +592,8 @@ const routeSettleJobs = new Set();
 let leagueOpenedInApp = false;
 let slimDirectory = null;
 let slimDirectoryDate = "";
+let slimGeneratedAt = 0;
+const SLIM_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 let slimDirectoryPromise = null;
 function noteSearchedUser(leagueId) {
   if (searchedUserNoted) return;
@@ -3820,7 +3822,7 @@ function commitPlayerDirectory(players, { failed = false, epoch = playerLoadEpoc
 function loadSlimPlayersFile() {
   if (slimDirectory && Object.keys(slimDirectory).length) return Promise.resolve(slimDirectory);
   if (!slimDirectoryPromise) {
-    slimDirectoryPromise = fetch(NFL_PLAYERS_SLIM_PATH, { cache: "default" })
+    slimDirectoryPromise = fetch(NFL_PLAYERS_SLIM_PATH, { cache: "default", signal: AbortSignal.timeout?.(10000) })
       .then((response) => (response?.ok ? response.json() : null))
       .then((payload) => {
         const players = playersFromSlimFile(payload);
@@ -3830,8 +3832,8 @@ function loadSlimPlayersFile() {
           return players;
         }
         slimDirectory = players;
-        const fetchedAt = Date.parse(payload?.generatedAt);
-        slimDirectoryDate = Number.isFinite(fetchedAt) ? new Date(fetchedAt).toISOString().slice(0, 10) : "";
+        slimGeneratedAt = Date.parse(payload?.generatedAt);
+        slimDirectoryDate = Number.isFinite(slimGeneratedAt) ? new Date(slimGeneratedAt).toISOString().slice(0, 10) : "";
         if (state.leagueId) commitPlayerDirectory(players, { hydrate: false });
         return players;
       })
@@ -3844,74 +3846,23 @@ function loadSlimPlayersFile() {
   return slimDirectoryPromise;
 }
 
-function scheduleQuietPlayerRefresh(epoch, signal) {
-  const timer = setTimeout(() => {
-    if (signal.aborted || epoch !== playerLoadEpoch) return;
-    void refreshPlayersQuietly(epoch, signal);
-  }, 4000);
-  signal.addEventListener?.("abort", () => clearTimeout(timer), { once: true });
-}
-
-async function refreshPlayersQuietly(epoch, signal) {
-  let stateKey = null;
-  let stateFailed = false;
-  try {
-    const nflState = await apiGetWithRetry(`/state/nfl`, { timeoutMs: 8000, retries: 1, signal });
-    stateKey = `${nflState?.season || "na"}-${nflState?.league_season || "na"}-${nflState?.week || "na"}`;
-  } catch (err) {
-    if (err?.name === "AbortError" || signal.aborted || epoch !== playerLoadEpoch) return;
-    stateFailed = true;
-  }
-  if (signal.aborted || epoch !== playerLoadEpoch) return;
-  const fromCache = await loadPlayersCacheEntry(playersCacheAdapters()).catch(() => null);
-  const now = Date.now();
-  const fresh = stateFailed
-    ? playersCacheIsFresh(fromCache, now, { ttlMs: PLAYERS_CACHE_TTL_MS })
-    : playersCacheIsFresh(fromCache, now, { stateKey, ttlMs: PLAYERS_CACHE_TTL_MS });
-  if (fresh) return;
-  try {
-    const raw = await apiGetWithRetry(`/players/nfl`, {
-      timeoutMs: 30000,
-      retries: 1,
-      cache: "default",
-      signal,
-    });
-    if (signal.aborted || epoch !== playerLoadEpoch) return;
-    const slim = slimPlayersMap(raw);
-    try {
-      await savePlayersCacheEntry({ players: slim, savedAt: Date.now(), stateKey }, playersCacheAdapters());
-    } catch (err) {
-      console.warn("Could not save players cache", err);
-    }
-    commitPlayerDirectory(slim, { epoch, hydrate: false });
-  } catch (err) {
-    if (signal.aborted || epoch !== playerLoadEpoch || err?.name === "AbortError") return;
-    console.warn("Could not refresh NFL player metadata", err);
-  }
+function coversLeagueRosters(players) {
+  return state.rosters.every(roster => ["players", "reserve", "taxi", "starters"].every(key =>
+    (roster[key] || []).every(id => !id || id === "0" || Object.hasOwn(players, id))));
 }
 
 async function fetchPlayersForCache(epoch, signal) {
-  const now = Date.now();
-  const fromCache = await loadPlayersCacheEntry(playersCacheAdapters()).catch((err) => {
-    console.warn("Could not read players cache", err);
-    return null;
-  });
-  if (epoch !== playerLoadEpoch || signal.aborted) throw cancelledPlayerLoad();
-
-  // Warm: the 6h slim cache is enough to paint. Revalidate the week key after.
-  if (playersCacheIsFresh(fromCache, now, { ttlMs: PLAYERS_CACHE_TTL_MS })) {
-    if (state.leagueId || bootRoute?.leagueId) scheduleQuietPlayerRefresh(epoch, signal);
-    return slimPlayersMap(fromCache.players);
-  }
-
-  // Home and shared trades paint from the values file. The slim dump is for a league.
-  if (!state.leagueId && !bootRoute?.leagueId) return null;
-
+  // The browser revalidates the small published file. The six-hour local cache
+  // only holds Sleeper's much larger fallback, never a partial roster.
   const slim = await loadSlimPlayersFile();
   if (epoch !== playerLoadEpoch || signal.aborted) throw cancelledPlayerLoad();
-  if (slim && Object.keys(slim).length) {
-    scheduleQuietPlayerRefresh(epoch, signal);
-    return slim;
+  const now = Date.now();
+  if (slim && now - slimGeneratedAt <= SLIM_MAX_AGE_MS && coversLeagueRosters(slim)) return slim;
+
+  const fromCache = await loadPlayersCacheEntry(playersCacheAdapters()).catch(() => null);
+  if (epoch !== playerLoadEpoch || signal.aborted) throw cancelledPlayerLoad();
+  if (playersCacheIsFresh(fromCache, now, { ttlMs: PLAYERS_CACHE_TTL_MS }) && coversLeagueRosters(fromCache.players)) {
+    return slimPlayersMap(fromCache.players);
   }
 
   const raw = await apiGetWithRetry(`/players/nfl`, {
@@ -3956,18 +3907,6 @@ function waitForNextPaint() {
       requestAnimationFrame(resolve);
     });
   });
-}
-
-function getPlayersCache() {
-  try {
-    const raw = localStorage.getItem(PLAYERS_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.players || !parsed?.savedAt) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
 }
 
 function applyMeSelectValue(rosterId) {
@@ -5335,9 +5274,7 @@ function requestDraftPlayerNames() {
   if (draftNamesRequested) return;
   draftNamesRequested = true;
   const epoch = playerLoadEpoch;
-  const job = loadSlimPlayersFile().then(players => players && Object.keys(players).length ? players
-    : apiGetWithRetry(`/players/nfl`, { timeoutMs: 30000, retries: 1, cache: "default" }).then(slimPlayersMap));
-  void job
+  void loadPlayersWithCache()
     .then((players) => {
       if (!players || !Object.keys(players).length) return;
       draftNamesDirectory = players;
@@ -8310,11 +8247,10 @@ async function loadPlayerNoteContext() {
   if (nflState) state.nflState = nflState;
   const currentSeason = String(nflState?.league_season || nflState?.season || new Date().getUTCFullYear());
   const previousSeason = String(nflState?.previous_season || Number(currentSeason) - 1 || new Date().getUTCFullYear() - 1);
-  const cachedEntry = await loadPlayersCacheEntry(playersCacheAdapters()).catch(() => getPlayersCache());
-  const cachedPlayers = cachedEntry?.players || state.players || {};
+  const cachedPlayers = state.players || {};
   const notePlayersEpoch = playerLoadEpoch;
   const [nflPlayers, seasonStats, draftPicks] = await Promise.all([
-    Object.keys(cachedPlayers).length
+    Object.keys(cachedPlayers).length || !state.leagueId
       ? Promise.resolve(cachedPlayers)
       : loadPlayersWithCache().then((players) => {
         if (notePlayersEpoch !== playerLoadEpoch) return state.players || {};

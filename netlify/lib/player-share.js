@@ -6,7 +6,8 @@ import { formatNumber as formatValue } from "../../docs/modules/html.js";
 import { playerAnalysis } from "../../docs/modules/player-analysis.js";
 import { valuationStamp } from "../../docs/modules/value-scale.js";
 import { isPlayerRouteId, pathForPlace, playerSlug } from "../../docs/modules/history-route.js";
-import { PAGE_CACHE, PAGE_CSP, SAFE_HEADERS, SITE_ORIGIN, escapeMarkup, loadValues, markNoindex, readSiteFile } from "./trade-share.js";
+import { SECURITY_HEADERS } from "./security-headers.js";
+import { PAGE_CACHE, PAGE_CDN_CACHE, SITE_ORIGIN, escapeMarkup, loadValues, markNoindex, readSiteFile } from "./trade-share.js";
 
 // The raw id segment: "9488", "player:9488" or a pick ("pick:2027:r1:any").
 export function routeIdFromPath(pathname) {
@@ -45,15 +46,16 @@ export function injectPlayerMeta(html, meta, origin = SITE_ORIGIN) {
   const url = `${origin}${meta.path}`;
   const title = escapeMarkup(meta.title);
   const description = escapeMarkup(meta.description);
+  const content = value => (_, start, end) => start + value + end;
   return String(html)
-    .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${description}$2`)
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${title}$2`)
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${description}$2`)
-    .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${escapeMarkup(url)}$2`)
-    .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${title}$2`)
-    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${description}$2`)
-    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${escapeMarkup(url)}$2`);
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(")/, content(description))
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, content(title))
+    .replace(/(<meta property="og:description" content=")[^"]*(")/, content(description))
+    .replace(/(<meta property="og:url" content=")[^"]*(")/, content(escapeMarkup(url)))
+    .replace(/(<meta name="twitter:title" content=")[^"]*(")/, content(title))
+    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, content(description))
+    .replace(/(<link rel="canonical" href=")[^"]*(")/, content(escapeMarkup(url)));
 }
 
 // Supply the public profile before the interactive rankings mount. Both views
@@ -83,9 +85,8 @@ function playerPreview(payload, id) {
 }
 
 const htmlHeaders = (cache) => ({
-  ...SAFE_HEADERS,
-  "content-security-policy": PAGE_CSP,
-  "referrer-policy": "strict-origin-when-cross-origin",
+  ...SECURITY_HEADERS,
+  ...(cache === PAGE_CACHE && { "netlify-cdn-cache-control": PAGE_CDN_CACHE }),
   "content-type": "text/html; charset=utf-8",
   "cache-control": cache,
 });

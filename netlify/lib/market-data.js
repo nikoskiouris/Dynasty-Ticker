@@ -90,8 +90,10 @@ export function isPublishableMarketFile(rel, data) {
 // Compare only files that belong to the current price model. In particular,
 // a retired archive is unavailable even if its filename matches a valid stamp.
 export function newerCopy(rel, bundledText, storedText) {
-  const bundled = parse(bundledText);
-  const stored = parse(storedText);
+  return selectSource(rel, parse(bundledText), parse(storedText));
+}
+
+function selectSource(rel, bundled, stored) {
   if (!isPublishableMarketFile(rel, stored)) return isPublishableMarketFile(rel, bundled) ? "bundled" : null;
   if (!isPublishableMarketFile(rel, bundled)) return "stored";
   if (rel === RECEIPTS_FILE || rel === SLIM_FILE || rel === "data/player_values.json") {
@@ -116,6 +118,12 @@ export function matchesVerifiedArchive(row, text) {
     createHash("sha256").update(text).digest("hex") === row.sha256;
 }
 
+// Report the age of the data in seconds, not the time since this instance read it.
+function marketTimestamp(data) {
+  if (Array.isArray(data.snapshots)) return data.snapshots.reduce((latest, row) => Math.max(latest, Date.parse(row.asOf)), 0);
+  return Date.parse(data.asOf || data.generatedAt);
+}
+
 const cache = new Map();
 
 export async function readMarketFile(rel, { store = null, now = Date.now(), readBundled = readBundledFile } = {}) {
@@ -127,7 +135,7 @@ export async function readMarketFile(rel, { store = null, now = Date.now(), read
   if (verified) {
     const text = await readBundled(`data/verified-archives/${stamp}.json`);
     if (!matchesVerifiedArchive(verified, text)) return null;
-    const value = { text, source: "verified", etag: `W/"${verified.sha256}"` };
+    const value = { text, source: "verified", timestamp: Date.parse(verified.asOf), etag: `W/"${verified.sha256}"` };
     cache.set(rel, { at: now, value });
     return value;
   }
@@ -135,13 +143,19 @@ export async function readMarketFile(rel, { store = null, now = Date.now(), read
   const previousStored = hit?.value.source === "stored" ? hit.value.text : null;
   const [bundledText, storedText] = await Promise.all([
     readBundled(rel),
-    store ? store.get(rel, { type: "text" }).catch(() => previousStored) : previousStored,
+    store ? store.get(rel, { type: "text" }).catch(() => {
+      console.warn("Market store read failed, using an available cached or bundled copy", rel);
+      return previousStored;
+    }) : previousStored,
   ]);
-  const pick = newerCopy(rel, bundledText, storedText);
+  const bundled = parse(bundledText);
+  const stored = parse(storedText);
+  const pick = selectSource(rel, bundled, stored);
   if (!pick) return null;
   const text = pick === "stored" ? storedText : bundledText;
   const etag = `W/"${createHash("sha256").update(text).digest("base64url")}"`;
-  const value = { text, source: pick, etag };
+  const timestamp = marketTimestamp(pick === "stored" ? stored : bundled);
+  const value = { text, source: pick, timestamp, etag };
   cache.set(rel, { at: now, value });
   return value;
 }
@@ -161,15 +175,19 @@ export function createMarketHandler({ getStore = () => null } = {}) {
     try {
       store = getStore();
     } catch {
-      store = null;
+      console.warn("Market store unavailable, using an available cached or bundled copy", rel);
     }
     const file = await readMarketFile(rel, { store });
     if (!file) return new Response("Not found", { status: 404 });
+    const dated = /^data\/price-history\/\d{12}\.json$/.test(rel);
     const headers = {
       "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=0, must-revalidate",
-      "netlify-cdn-cache-control": "public, max-age=300, stale-while-revalidate=60",
+      "cache-control": dated ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate",
+      "netlify-cdn-cache-control": dated
+        ? "public, max-age=31536000, immutable, durable"
+        : "public, max-age=300, stale-while-revalidate=60, durable",
       "x-market-source": file.source,
+      "x-market-age": String(Math.max(0, Math.floor((Date.now() - file.timestamp) / 1000))),
       etag: file.etag,
     };
     const validators = (req.headers.get("if-none-match") || "").split(",").map(token => token.trim());

@@ -1,3 +1,4 @@
+import { SECURITY_HEADERS } from "./security-headers.js";
 import { isMarketFile, MARKET_STORE, readBundledFile, readMarketFile, verifiedArchives } from "./market-data.js";
 import { getStore as getBlobStore } from "@netlify/blobs";
 import { readFile } from "node:fs/promises";
@@ -31,8 +32,8 @@ export const SITE_ORIGIN = "https://dynastyticker.com";
 export const CARD_DESIGN = "c6";
 export const PAGE_CACHE = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
 export const CARD_CACHE = "public, max-age=31536000, immutable";
-export const PAGE_CSP = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' https://pagead2.googlesyndication.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://sleepercdn.com https://*.sleepercdn.com; connect-src 'self' https://api.sleeper.app https://site.api.espn.com https://lm-api-reads.fantasy.espn.com; form-action 'self'; frame-src 'none'";
-export const SAFE_HEADERS = Object.freeze({ "x-content-type-options": "nosniff", "x-frame-options": "DENY" });
+export const PAGE_CDN_CACHE = "public, max-age=3600, stale-while-revalidate=86400, durable";
+export { SECURITY_HEADERS as SAFE_HEADERS };
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -119,9 +120,9 @@ export function injectShareMeta(html, { summary, today = null, legacy = false, r
   const stripped = String(html)
     .replace(/\s*<meta (?:property="og:[^"]*"|name="twitter:[^"]*")[^>]*>/g, "")
     .replace(/\s*<link rel="canonical"[^>]*>/g, "")
-    .replace(/<title>[^<]*<\/title>/, `<title>${escapeMarkup(title)} | Dynasty Ticker</title>`)
-    .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escapeMarkup(description)}" />`);
-  return stripped.replace("</head>", `    ${tags}\n  </head>`);
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeMarkup(title)} · Dynasty Ticker</title>`)
+    .replace(/<meta name="description" content="[^"]*" \/>/, () => `<meta name="description" content="${escapeMarkup(description)}" />`);
+  return stripped.replace("</head>", () => `    ${tags}\n  </head>`);
 }
 
 let valuesCache = null;
@@ -294,8 +295,7 @@ export function createSharePageHandler(deps = {}) {
       return new Response(markNoindex(html), {
         status: 404,
         headers: {
-          ...SAFE_HEADERS,
-          "content-security-policy": PAGE_CSP,
+          ...SECURITY_HEADERS,
           "content-type": "text/html; charset=utf-8",
           "x-robots-tag": "noindex",
           "cache-control": "public, max-age=300",
@@ -308,8 +308,8 @@ export function createSharePageHandler(deps = {}) {
     return new Response(body, {
       status: 200,
       headers: {
-        ...SAFE_HEADERS,
-        "content-security-policy": PAGE_CSP,
+        ...SECURITY_HEADERS,
+        ...(hit?.summary && { "netlify-cdn-cache-control": PAGE_CDN_CACHE }),
         "content-type": "text/html; charset=utf-8",
         "cache-control": hit?.summary ? PAGE_CACHE : "public, max-age=0, must-revalidate",
       },

@@ -3,6 +3,7 @@ import http from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isAssetLikePath, isSpaPath } from "../docs/modules/history-route.js";
+import { SECURITY_HEADERS } from "../netlify/lib/security-headers.js";
 import { createMarketHandler, isMarketFile } from "../netlify/lib/market-data.js";
 import { createSharePageHandler } from "../netlify/lib/trade-share.js";
 import { createTradeCardHandler } from "../netlify/lib/trade-card.js";
@@ -108,7 +109,7 @@ export function createSiteServer(deps = {}) {
       res.end(classified.status === 400 ? "Bad request" : "Not found");
       return;
     }
-    res.writeHead(classified.status, { "content-type": types[extname(classified.file)] || "application/octet-stream" });
+    res.writeHead(classified.status, { ...SECURITY_HEADERS, "content-type": types[extname(classified.file)] || "application/octet-stream" });
     createReadStream(classified.file).pipe(res);
   });
 }
