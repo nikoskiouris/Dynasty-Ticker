@@ -85,17 +85,17 @@ export function weeklyScoring(league) {
   const weights = Object.entries(settings).filter(([key, weight]) =>
     offensiveStats.has(key) && Number.isFinite(weight) && weight !== 0);
   const rec = settings.rec || 0;
-  const format = rec === 1 ? "PPR" : rec === 0.5 ? "Half PPR" : rec === 0 ? "Non-PPR" : `${rec} PPR`;
-  const premium = settings.bonus_rec_te ? ` · TE ${rec + settings.bonus_rec_te} PPR` : "";
+  const perCatch = value => `${value} ${value === 1 ? "point" : "points"} per catch`;
+  const premium = settings.bonus_rec_te ? ` · TE ${perCatch(rec + settings.bonus_rec_te)}` : "";
   if (!weights.length) {
     return {
-      label: "Full-PPR baseline",
-      note: "Using Sleeper’s full-PPR projections because offensive scoring weights are unavailable.",
+      label: "1 point per catch",
+      note: "Using Sleeper’s projections at 1 point per catch because offensive scoring weights are unavailable.",
       project: row => pointsOrNull(row?.points),
     };
   }
   return {
-    label: `${format}${premium}`,
+    label: `${perCatch(rec)}${premium}`,
     note: "Offensive projections use your league’s passing, rushing, receiving and fumble rates, including position reception premiums. Additional bonuses and IDP stats are excluded. Kickers and team defenses use Sleeper’s baseline.",
     project(row) {
       if (!Number.isFinite(row?.points)) return null;

@@ -9,7 +9,7 @@ export const ROUTE_TAB_LABELS = Object.freeze({
   league: "My Leagues",
 });
 export const ROUTE_ROOM_TITLES = Object.freeze({
-  home: "Home", picker: "My Leagues", hub: "My Leagues", standings: "Standings", trades: "Trade History", history: "Historical Data",
+  home: "Home", picker: "My Leagues", hub: "My Leagues", standings: "Standings", trades: "Trades", history: "League Almanac",
   team: "My Team",
   calculator: "Trade Calculator",
 });
@@ -109,13 +109,14 @@ export function focusViewHeading(root, { focusVisible = false } = {}) {
 
 // One heading per room. Waiting on a selector (not a node) survives re-renders.
 const ROOM_HEADINGS = Object.freeze({
+  "home:home": "#home-heading",
   "leagues:picker": "#leagues-heading",
   "league:hub": "#league-hub-heading",
   "league:standings": "#league-standings-heading",
   "league:trades": "#league-trades-heading",
   "league:history": "#league-history-heading",
   "league:team": "#league-team-heading",
-  "trades:calculator": "#calculator-section .calc-heading h2, #shared-trade-title",
+  "trades:calculator": "#calculator-section h1",
   "trades:find": "#find-heading",
 });
 

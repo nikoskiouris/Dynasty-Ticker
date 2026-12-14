@@ -24,9 +24,9 @@ function Workspace({ start }: { start?: StartApp }) {
 
   return (
     <main className="workspace" id="workspace" tabIndex={-1}>
-      <h1 id="route-title" className="sr-only" hidden={provider === "tape"}>
+      <span id="route-title" className="sr-only" hidden={provider === "tape"}>
         Dynasty Ticker
-      </h1>
+      </span>
       <header className="workspace-header" id="workspace-header" hidden={provider === "tape"} />
       <div id="league-load-progress" className="status loading hidden" role="status">
         <span className="football-loader" aria-hidden="true"></span>

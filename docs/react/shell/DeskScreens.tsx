@@ -97,7 +97,7 @@ function LeagueRooms() {
       </section>
       <section className="room hidden" data-room-panel="trades">
         <h1 id="league-trades-heading" tabIndex={-1}>
-          Trade History
+          Trades
         </h1>
         <div id="league-trades-content">
           <p>Loading trade history…</p>
@@ -105,7 +105,7 @@ function LeagueRooms() {
       </section>
       <section className="room hidden" data-room-panel="history">
         <h1 id="league-history-heading" tabIndex={-1}>
-          Historical Data
+          League Almanac
         </h1>
         <div id="league-history-content">
           <p>Loading league history…</p>
@@ -201,7 +201,7 @@ function LeagueDirectory() {
           <h2 id="league-contents-heading">Sleeper league tools</h2>
           <dl>
             <div>
-              <dt>Lineup</dt>
+              <dt>My Team</dt>
               <dd>Compare projected starters and bench players during the season.</dd>
             </div>
             <div>

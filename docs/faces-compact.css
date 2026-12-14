@@ -37,12 +37,12 @@ button.ranks-shelf-item .player-face {
 
 .player-face > .player-face-initials {
   color: #38423d;
-  font: 700 10px/1 var(--font-ui, sans-serif);
+  font: 700 var(--fs-xs)/1 var(--font-ui, sans-serif);
 }
 
 .rankings-table { --face-size: 30px; }
 .player-detail-header { --face-size: 48px; }
 
-@media (max-width: 600px) {
+@media (width < 620px) {
   .rankings-table { --face-size: 28px; }
 }

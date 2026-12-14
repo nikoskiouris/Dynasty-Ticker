@@ -59,7 +59,7 @@ function Roster({ team, board, imported }: { team: Team; board: Board; imported:
         {note}
       </p>
       <p className={css.source}>
-        Current Dynasty Ticker values for 12-team Superflex PPR{board.asOf && ` · ${board.asOf}`}.
+        Current Dynasty Ticker values for 12-team Superflex · 1 point per catch{board.asOf && ` · ${board.asOf}`}.
       </p>
       <Table label="Roster and dynasty values" headings={["Player", "Position", "Slot", "Value"]}>
         {rows.map(({ player, price }) => (

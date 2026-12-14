@@ -118,7 +118,7 @@ h1 {
   margin-bottom: 0.35rem;
   font-size: var(--fs-h1);
   line-height: var(--lh-tight);
-  font-weight: var(--fw-semi);
+  font-weight: var(--fw-bold);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -127,7 +127,7 @@ h2 {
   margin-bottom: 0.25rem;
   font-size: var(--fs-h2);
   line-height: var(--lh-snug);
-  font-weight: var(--fw-semi);
+  font-weight: var(--fw-bold);
 }
 
 h3 {
@@ -184,35 +184,6 @@ h5 {
   clip: rect(0, 0, 0, 0) !important;
   white-space: nowrap !important;
   border: 0 !important;
-}
-
-/* The landing has its own h1. Phone uses the chrome title. */
-body.launch-open #route-title {
-  display: none !important;
-}
-
-@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
-  #route-title {
-    display: none !important;
-  }
-}
-
-/* Cold /t uses the shared-trade title as its only h1. Keep the route title
-   hidden at every width so it adds no height. */
-body.cold-share #route-title {
-  display: none !important;
-}
-
-[data-room-panel] h2:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
-@media (min-width: 701px) {
-  [data-room-panel] h2:focus-visible {
-    outline-color: transparent;
-    box-shadow: var(--focus);
-  }
 }
 
 [data-room-panel] h2[tabindex="-1"]:focus:not(:focus-visible) {
@@ -419,10 +390,11 @@ button,
 textarea {
   width: 100%;
   min-height: var(--input-h);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
   padding: 0 var(--btn-px);
-  background: var(--panel-soft);
+  font-size: var(--fs-input);
+  background: var(--panel);
   color: var(--text);
   transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
@@ -435,7 +407,7 @@ textarea::placeholder {
 select {
   -webkit-appearance: none;
   appearance: none;
-  background-color: var(--panel-soft);
+  background-color: var(--panel);
   background-image:
     linear-gradient(45deg, transparent 50%, var(--muted) 50%),
     linear-gradient(135deg, var(--muted) 50%, transparent 50%);
@@ -458,22 +430,17 @@ textarea:hover {
   border-color: var(--line-strong);
 }
 
-input:focus-visible,
-select:focus-visible,
-button:focus-visible,
-textarea:focus-visible,
-summary:focus-visible,
-a:focus-visible,
-#open-public-ranks:focus-visible,
-.ranks-chip:focus-visible,
-.ranks-shelf-item:focus-visible,
-.ranks-row:focus-visible,
-.trade-row:focus-visible,
-[role="button"]:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-  border-color: var(--text);
-  box-shadow: none;
+/* Keyboard focus must remain visible over component-specific border colors. */
+:focus-visible {
+  outline: 3px solid var(--focus-color) !important;
+  outline-offset: 2px !important;
+}
+
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--accent);
+  width: 1.25rem;
+  min-height: 1.25rem;
+  border-color: var(--line-strong);
 }
 
 .skip-link {
@@ -499,7 +466,7 @@ button {
   min-height: var(--btn-h);
   padding: 0 var(--btn-px);
   border-color: transparent;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--gradient);
   color: var(--on-accent);
   font-size: var(--btn-fs);
@@ -539,8 +506,8 @@ button.ghost-btn {
   width: auto;
   min-height: var(--chip-h);
   padding: 0 var(--btn-px);
-  border: 1px solid var(--line);
-  background: var(--panel-soft);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
   color: var(--text);
   font-size: var(--fs-sm2);
   font-weight: 700;
@@ -555,7 +522,7 @@ button.ghost-btn:hover {
 
 .rail-module input,
 .rail-module select {
-  border-color: var(--rail-line);
+  border-color: var(--line-strong);
   background-color: var(--rail-input);
   color: var(--rail-text);
 }
@@ -1062,7 +1029,7 @@ body:not(.league-loaded) .workspace-header {
   display: inline-flex;
   gap: 0.2rem;
   padding: 0.2rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-pill);
   background: var(--panel-soft);
 }
@@ -1292,8 +1259,8 @@ body:not(.league-loaded) .workspace-header {
 
 .mini-chip.rose {
   border-color: transparent;
-  background: var(--red-soft);
-  color: var(--red);
+  background: var(--band-lopsided-bg);
+  color: var(--band-lopsided-fg);
 }
 
 .mini-chip.gold {
@@ -1840,7 +1807,7 @@ a.inline-link:hover {
   overflow: visible;
   color: var(--violet);
   font-family: var(--font-body);
-  font-size: 0.62em;
+  font-size: var(--fs-xs);
   font-style: normal;
   font-weight: 650;
   letter-spacing: 0;
@@ -1898,13 +1865,13 @@ a.inline-link:hover {
   font-weight: 700;
 }
 
-@media (min-width: 701px) {
+@media (min-width: 620px) {
   .sheet-row:has(.sheet-slot-superflex) {
     grid-template-columns: max-content minmax(0, 1fr) auto;
   }
 }
 
-@media (max-width: 700px) {
+@media (width < 620px) {
   .sheet-row {
     grid-template-columns: 2.3rem minmax(0, 1fr) auto;
     gap: 0.5rem;
@@ -2465,7 +2432,7 @@ a.inline-link:hover {
   border-radius: 0;
 }
 
-@media (max-width: 620px) {
+@media (width < 620px) {
   .calc-pointer-wide {
     display: none;
   }
@@ -3189,7 +3156,7 @@ a.inline-link:hover {
     text-align: left;
   }
 
-  /* iPad portrait keeps points for; phones (700px) drop it. */
+  /* iPad portrait keeps points for; phones (<620px) drop it. */
   .standings-head,
   .standings-row {
     grid-template-columns: 3.5rem minmax(0, 1.7fr) 3.6rem 4.4rem 3.2rem;
@@ -3225,7 +3192,7 @@ a.inline-link:hover {
   }
 }
 
-@media (max-width: 620px) {
+@media (width < 620px) {
   h1 {
     font-size: var(--fs-h1);
   }
@@ -3256,7 +3223,7 @@ a.inline-link:hover {
 }
 
 /* Phone only. iPad Mini portrait is 744px, so this never restyles tablets or desktops. */
-@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+@media (width < 620px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   html,
   body {
     overflow-x: clip;
@@ -3492,7 +3459,7 @@ a.inline-link:hover {
   color: var(--text);
 }
 
-@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+@media (width < 620px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
 
   .legal-shell {
     width: min(52rem, calc(100% - 1.2rem));
@@ -3660,7 +3627,7 @@ a.inline-link:hover {
 
 /* iOS Safari zooms the page into any form field under 16px when it gets
    focus. The "Viewing" team picker was 13px on phones. */
-@media (max-width: 700px), (pointer: coarse) {
+@media (width < 620px), (pointer: coarse) {
   .lens-picker select {
     font-size: 16px;
   }
@@ -3692,7 +3659,7 @@ a.inline-link:hover {
 }
 
 /* Phone landing: search first, compact rather, no extra cards. */
-@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+@media (width < 620px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   body:not(.league-loaded) .workspace {
     gap: 0;
     padding-top: 0.45rem;
@@ -3897,7 +3864,7 @@ button.ranks-shelf-item .ranks-shelf-name {
   max-width: 100%;
   overflow: hidden;
   color: var(--muted-strong);
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.15;
   text-align: center;
@@ -4019,7 +3986,7 @@ button.ranks-row.you:hover {
 }
 
 /* Phone names wrap at spaces and hyphens. League lines do the same. */
-@media (max-width: 700px) {
+@media (width < 620px) {
   .ranks-who {
     overflow: visible;
   }
@@ -4262,7 +4229,7 @@ button.ranks-row.you:hover {
   gap: 0.45rem;
 }
 
-@media (max-width: 700px) {
+@media (width < 620px) {
   .ranks-card-main {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -4286,7 +4253,7 @@ body.league-loaded .workspace-lede { display: none; }
 
 /* Before a league, an empty rail is a masthead.
    Players keeps a real board. Trade and My League open on the tool. */
-@media (min-width: 701px) {
+@media (min-width: 620px) {
   body:not(.league-loaded) .app-frame {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4430,14 +4397,14 @@ h1,
   margin: 0 0 0.35rem;
   font-size: var(--fs-h1);
   line-height: var(--lh-tight);
-  font-weight: var(--fw-semi);
+  font-weight: var(--fw-bold);
 }
 
 /* --------------------------------------------------------------------------
    Wide desk
    -------------------------------------------------------------------------- */
 
-@media (min-width: 701px) {
+@media (min-width: 620px) {
   .app-frame {
     min-height: 100vh;
   }
@@ -4599,7 +4566,7 @@ h1,
    Logo left. Links in the middle. Pill on the right. Hero in the center.
    -------------------------------------------------------------------------- */
 
-@media (min-width: 701px) {
+@media (min-width: 620px) {
   body:not(.league-loaded) .app-frame {
     display: block;
     background: transparent;
@@ -4682,7 +4649,7 @@ h1,
    League open: same top bar. No side column.
    -------------------------------------------------------------------------- */
 
-@media (min-width: 701px) {
+@media (min-width: 620px) {
   body.league-loaded .app-frame {
     display: block;
   }
@@ -4849,7 +4816,7 @@ details.workspace-panel > summary,
    Same product, stacked. Drawer geometry stays in styles.css.
    -------------------------------------------------------------------------- */
 
-@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+@media (width < 620px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
 
   .ranks {
     grid-template-columns: minmax(0, 1fr);
@@ -4982,7 +4949,7 @@ details.workspace-panel > summary,
 
 /* Wide and mid desktops: wordmark row, then an opaque sticky tab row.
    Tabs no longer sit on top of Find my leagues, Trade, or the team picker. */
-@media (min-width: 701px) {
+@media (min-width: 620px) {
 
   body.league-loaded .workspace,
   body:not(.league-loaded) .workspace {
@@ -5202,7 +5169,7 @@ details.workspace-panel > summary:focus-visible,
   z-index: 1;
 }
 
-@media (max-width: 700px) {
+@media (width < 620px) {
   input,
   select,
   textarea {
@@ -5383,7 +5350,7 @@ button.info {
   box-shadow: none;
   background: radial-gradient(circle, transparent 8px, var(--line-strong) 8.5px, var(--line-strong) 9px, transparent 9.5px);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   font-style: italic;
   line-height: 1;
@@ -5694,7 +5661,7 @@ button.talk-connect {
   min-height: 24px;
   max-height: 24px;
   flex: none;
-  font-size: 9px;
+  font-size: var(--fs-xs);
 }
 .calc-pane .selected-token .token-face-blank { border-radius: 50%; background: var(--panel-tint); }
 .calc-pane .selected-token .player-face-sm > .player-face-photo { width: 24px; height: 24px; }
@@ -5868,7 +5835,7 @@ button.ranks-chip { min-width: var(--tap-min); }
 }
 
 .panel-heading .eyebrow {
-  font-size: 10px;
+  font-size: var(--fs-xs);
 }
 
 .workspace-panel {
@@ -5881,7 +5848,7 @@ button.ranks-chip { min-width: var(--tap-min); }
 }
 
 .tab-copy small {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .power-stat {
@@ -5910,7 +5877,7 @@ button.talk-chip {
   min-height: 36px;
 }
 
-@media (max-width: 700px) {
+@media (width < 620px) {
   .panel-heading h2,
   .calc-heading h2,
   #power-heading,
@@ -5933,14 +5900,18 @@ button.talk-chip {
 
 /* My team roster: one compact row per player. Full names wrap; they never clip. */
 #roster-sheet .sheet-row {
+  position: relative;
   display: grid;
   grid-template-columns: 2.4rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
+  min-height: var(--row-h);
   padding: 0.3rem 0.55rem;
 }
 
+/* Link the complete roster row without duplicating keyboard stops. */
+#roster-sheet .sheet-player .player-link { position: static; }
+#roster-sheet .sheet-player .player-link::before { inset: 0; z-index: 1; }
 #roster-sheet .sheet-player {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
@@ -5981,7 +5952,7 @@ button.talk-chip {
 #roster-sheet .sheet-player > span:not(.player-face) {
   color: var(--muted);
   font-size: var(--fs-xs);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 #roster-sheet .sheet-metrics {
@@ -6038,7 +6009,7 @@ button.talk-chip {
 }
 
 #roster-sheet .sheet-slot {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.02em;
 }
 
@@ -6062,12 +6033,6 @@ button.talk-chip {
   font-weight: 700;
 }
 
-/* ---------------------------------------------------------------------------
-   Navigation (report 2026-10-31): one tab bar at every width.
-   Phone: a fixed three-item bottom bar on every page, no "Sections" drawer.
-   The header chip "team · league ▾" opens the team/league controls.
-   ------------------------------------------------------------------------- */
-
 .no-league-preview { display: grid; gap: 0.75rem; max-width: 36rem; }
 .no-league-points { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.25rem; }
 .no-league-connect { display: grid; gap: 0.35rem; }
@@ -6075,8 +6040,7 @@ button.talk-chip {
 .no-league-row input { flex: 1; min-width: 0; }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; min-height: 0; }
 
-@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
-  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+@media (width < 620px), (max-height: 500px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   .no-league-row { flex-direction: column; }
 }
 .team-verdict { margin-bottom: 0.75rem; }
@@ -6106,7 +6070,7 @@ html[data-player-page] #ranks-section .values-freshness { display: none !importa
 .selected-token-label .player-link:focus-visible { text-decoration: underline; }
 
 /* Phone with a league: no rule under the empty workspace header. */
-@media (max-width: 700px) {
+@media (width < 620px) {
   body.league-loaded .workspace-header {
     padding: 0;
     border-bottom: 0;
@@ -6136,26 +6100,26 @@ body.launch-open .workspace { display:block; }
 .rankings-table-wrap { width:100%; }
 .rankings-table { width:100%; border-collapse:collapse; table-layout:fixed; font-variant-numeric:tabular-nums; }
 .rankings-table th,.rankings-table td { padding:12px 8px; border-bottom:1px solid var(--line,#293441); text-align:left; overflow-wrap:anywhere; }
-.rankings-table thead th { position:sticky; top:0; z-index:2; background:var(--panel,#111b26); font-size:.75rem; }
+.rankings-table thead th { position:sticky; top:0; z-index:2; background:var(--panel,#111b26); font-size:var(--fs-xs); }
 .rankings-table thead th:nth-child(2) { width:31%; }
 .rankings-table .rank-face-col { width:48px; }
 .rankings-table tbody th { font-weight:500; }
 .rank-name-link { text-align:left; font-weight:700; }
 .rank-narrow-label { display:none; }
-.rank-position-tag,.rank-owner { display:block; font-size:.7rem; opacity:.7; margin-top:3px; }
+.rank-position-tag,.rank-owner { display:block; font-size:var(--fs-xs); margin-top:3px; }
 .rank-table-value { font-weight:750; }
-.rank-pick-token { width:32px; height:32px; display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; font-size:.75rem; }
-.rankings-footnote { margin-top:24px; font-size:.8rem; line-height:1.6; color:var(--muted,#a7b2c1); }
+.rank-pick-token { width:32px; height:32px; display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; font-size:var(--fs-xs); }
+.rankings-footnote { margin-top:24px; font-size:var(--fs-xs); line-height:1.6; color:var(--muted,#a7b2c1); }
 @media(max-width:560px) {
- .rankings-table th,.rankings-table td { padding:10px 3px; font-size:.7rem; }
- .rankings-table thead th { font-size:.6rem; }
+ .rankings-table th,.rankings-table td { padding:10px 3px; font-size:var(--fs-xs); }
+ .rankings-table thead th { font-size:var(--fs-xs); }
  .rankings-table .rank-face-col { width:28px; }
  .rankings-table .rank-team-col,.rank-wide-label { display:none; }
  .rank-narrow-label { display:inline; }
  .rankings-table thead th:nth-child(2) { width:33%; }
  /* .player-face-sm pins min/max width at 40px; override all of it or the face spills over the name. */
  .rankings-table .player-face,.rankings-table .player-face > .player-face-photo,.rank-pick-token { width:24px; height:24px; min-width:24px; max-width:24px; min-height:24px; max-height:24px; flex-basis:24px; }
- .rank-name-link { font-size:.72rem; }
+ .rank-name-link { font-size:var(--fs-xs); }
 }
 
 /* Dedicated player page. The rankings toolbar is removed from the visual and keyboard flow. */
@@ -6185,10 +6149,10 @@ body.launch-open .workspace { display:block; }
 @media(max-width:640px) {
  .player-detail-top { position:sticky; top:0; z-index:3; background:var(--panel,#111b26); padding:8px 0; margin-bottom:16px; }
  .player-detail-top .eyebrow { display:none; }
- .player-return { font-size:.75rem; }
+ .player-return { font-size:var(--fs-xs); }
  .player-detail-header { align-items:flex-start; gap:12px; }
  .player-detail-header > .player-face { width:64px; height:64px; }
- .player-detail-header p { font-size:.75rem; }
+ .player-detail-header p { font-size:var(--fs-xs); }
  .player-detail-grid { grid-template-columns:1fr; gap:20px; }
  .player-detail-value { padding:16px; }
  .player-comparables { grid-template-columns:1fr; }
@@ -6210,7 +6174,7 @@ body.launch-open .workspace { display:block; }
 .trade-fairness { grid-column:1 / -1; width:100%; padding:24px 6px 12px; }
 .trade-fairness-track { position:relative; display:flex; justify-content:space-between; border-top:4px solid var(--border,#65758b); padding-top:14px; margin:0 20px; }
 .trade-fairness-marker { position:absolute; top:-11px; width:18px; height:18px; transform:translateX(-50%); border:3px solid var(--panel); border-radius:50%; background:var(--accent,#5b78ff); transition:left .22s ease; }
-.trade-fairness-stop { position:relative; width:0; display:flex; justify-content:center; font-size:clamp(.58rem,1.5vw,.85rem); color:var(--muted,#7c8898); }
+.trade-fairness-stop { position:relative; width:0; display:flex; justify-content:center; font-size:var(--fs-xs); color:var(--muted,#7c8898); }
 .trade-fairness-stop.is-current { font-weight:800; color:var(--text,#e5ecf5); }
 .trade-fairness-sentence { text-align:center; margin-top:18px; }
 .trade-fairness.is-empty { opacity:.5; }
@@ -6222,7 +6186,7 @@ body.launch-open .workspace { display:block; }
 .smart-trade-option[aria-selected=true] { outline:2px solid var(--accent,#5b78ff); outline-offset:-2px; }
 .smart-trade-name { flex:1; min-width:0; overflow-wrap:anywhere; }
 .smart-trade-name small { display:block; }
-.smart-trade-add { flex:0 0 auto; width:auto; min-height:44px; font-size:.75rem; padding:6px; }
+.smart-trade-add { flex:0 0 auto; width:auto; min-height:44px; font-size:var(--fs-xs); padding:6px; }
 /* Trade sides: one header row (team · total · + Add), then compact player rows. */
 .calc-grid { gap: 8px; }
 .calc-pane { padding: 8px 10px; gap: 4px; }
@@ -6298,7 +6262,7 @@ body.launch-open .workspace { display:block; }
 .league-trophy-card summary { cursor: pointer; overflow-wrap: anywhere; }
 .league-trophy-card dl { margin-bottom: 0; }
 .league-trophy-card dl > div { display: flex; flex-direction: column; gap: .15rem; margin-top: .65rem; }
-.league-trophy-card dt { font-size: .8rem; color: var(--muted, #777); }
+.league-trophy-card dt { font-size: var(--fs-xs); color: var(--muted, #777); }
 .league-trophy-card dd { margin: 0; overflow-wrap: anywhere; }
 
 
@@ -6360,7 +6324,7 @@ body.launch-open .workspace { display:block; }
 #roster-sheet .sheet-player:has(> .face-link) > :not(.face-link) { grid-column: 2; }
 
 /* Phones: a BYE / clinched chip goes under the name so the name is not cut to "ben…". */
-@media (max-width: 620px) {
+@media (width < 620px) {
   .odds-team { flex-wrap: wrap; row-gap: 2px; }
   .odds-team .team-identity { flex-basis: 100%; }
   .odds-team .standings-badges:empty { display: none; }
@@ -6449,4 +6413,26 @@ html:not([data-players-board]):not([data-player-page]) body.trades-open .workspa
 .legal-foot { padding-top: 12px; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+}
+
+
+@media (width < 620px) {
+  :is(.site-foot, .legal-foot) a,
+  #league-page :is(.player-link, .league-most-traded a, .ss-link),
+  #ranks-section :is(.player-detail a, .rank-options a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min);
+  }
+  #roster-sheet .sheet-player .player-link { display: inline; min-height: 0; }
+  .site-foot nav { flex-wrap: wrap; }
+  .segmented button, button.ranks-chip, button.talk-chip,
+  #league-page :is(button, summary), #ranks-section :is(button, summary) {
+    min-height: var(--tap-min);
+  }
+  label:has(> input:is([type="checkbox"], [type="radio"])) {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-min);
+  }
 }

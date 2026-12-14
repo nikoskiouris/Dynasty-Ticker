@@ -322,6 +322,7 @@ export function RosterSheet({
       </div>
       <ValuesFreshness status={freshness} />
       {caveat && <p className="muted small calc-market-caveat">{caveat}</p>}
+      <p className="muted small">Badges show the lineup set in Sleeper.</p>
       <div className="sheet-grid">
         <section className="sheet-column">
           {groups.length ? (

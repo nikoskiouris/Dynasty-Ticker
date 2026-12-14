@@ -1,3 +1,4 @@
+import { ExternalLink } from "../ExternalLink";
 import { LeagueSelect } from "./LeagueSelect";
 import { countLabel } from "../../modules/html.js";
 import { isCloseProjection } from "../../modules/start-sit.js";
@@ -172,14 +173,12 @@ function summary(model: Lineup, league: League) {
       <div>
         <h3>{title}</h3>
         <p>{detail}</p>
-        <a
+        <ExternalLink
           id="ss-open-sleeper"
           href={`https://sleeper.com/leagues/${encodeURIComponent(league.league_id)}`}
-          target="_blank"
-          rel="noopener noreferrer"
         >
-          {linkLabel} ↗
-        </a>
+          {linkLabel}
+        </ExternalLink>
       </div>
       {showGain ? (
         <div className="ss-gain">

@@ -1,6 +1,6 @@
 button.analysisLink {
   float: right;
-  min-height: 27px;
+  min-height: 36px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -12,7 +12,7 @@ button.analysisLink {
   text-underline-offset: 3px;
 }
 @media (max-width: 799px) {
-  button.analysisLink { min-height: 36px; }
+  button.analysisLink { min-height: var(--tap-min); }
 }
 .filters {
   display: flex;
@@ -30,43 +30,43 @@ button.analysisLink {
 }
 .filters select {
   width: auto;
-  min-height: 36px;
+  min-height: var(--input-h);
   margin: 0;
   padding-block: 4px;
   padding-inline-start: 8px;
-  border: 1px solid var(--board-rule);
+  border: 1px solid var(--line-strong);
   border-radius: 5px;
   background-color: white;
   color: var(--board-ink);
-  font: 600 13px/1.3 var(--font-ui);
+  font: 600 var(--fs-input)/1.3 var(--font-ui);
 }
 .filters select:focus-visible {
-  outline: 2px solid var(--board-green);
+  outline: 3px solid var(--focus-color);
   outline-offset: 2px;
 }
 .playerName {
   font-weight: 700;
   color: var(--board-ink);
 }
+.mobileMeta { display: none; }
 .playerMeta {
   display: block;
   margin-top: 2px;
   color: var(--board-muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 400;
 }
 .movement {
-  display: block;
-  margin-top: 2px;
+  text-align: right;
   color: var(--board-muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 400;
   white-space: nowrap;
 }
 .movement :global(.value-trend) {
   max-width: 100%;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 .movement :global(.value-spark) {
   flex: 0 1 42px;
@@ -78,5 +78,16 @@ button.analysisLink {
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters label:only-child { grid-column: 1 / -1; }
   .filters label { display: grid; gap: 2px; }
-  .filters select { min-width: 0; width: 100%; font-size: 16px; min-height: 44px; }
+  .filters select { min-width: 0; width: 100%; font-size: 16px; min-height: var(--input-h); }
+}
+
+@media (width < 620px) {
+  .playerMeta, .movement :global(.value-spark) { display: none; }
+  .mobileMeta {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    color: var(--muted);
+  }
 }

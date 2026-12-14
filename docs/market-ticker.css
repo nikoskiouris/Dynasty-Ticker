@@ -10,7 +10,7 @@
 }
 .market-ticker[hidden], .market-ticker [hidden], .market-ticker-actions button[hidden] { display: none; }
 .market-ticker-inner, .market-board-inner {
-  max-width: 956px;
+  max-width: var(--content-max);
   margin-inline: auto;
   padding-inline: var(--shell-left) var(--shell-right);
 }
@@ -19,7 +19,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem;
-  min-height: 52px;
+  min-height: var(--tap-min);
 }
 .market-ticker-heading {
   display: grid;
@@ -52,7 +52,8 @@
 .market-ticker-lap { flex: none; }
 .market-ticker-item {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: var(--tap-min);
   gap: .4rem;
   padding: .625rem .875rem;
   white-space: nowrap;
@@ -61,7 +62,7 @@
 }
 .market-ticker-item small {
   color: var(--tape-muted);
-  font-size: .82rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: .04em;
 }
@@ -85,8 +86,8 @@
   display: inline-grid;
   place-items: center;
   width: auto;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
   margin: 0;
   padding: 0 .4rem;
   border: 0;
@@ -150,25 +151,11 @@
 .market-player strong { overflow-wrap: anywhere; }
 .market-prices { font-size: .93rem; }
 .market-gain { color: var(--accent); text-align: right; font-weight: 700; }
-@media (pointer: coarse) {
-  .market-ticker-actions button { min-width: 44px; min-height: 44px; }
-}
-@media (max-width: 600px) {
-  .market-ticker-inner {
-    grid-template-columns: 1fr auto;
-    gap: 0 .5rem;
-  }
-  .market-ticker-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: center;
-    align-items: baseline;
-    gap: .35rem;
-    min-height: 32px;
-    white-space: normal;
-  }
-  .market-ticker-actions { grid-area: 1 / 2; }
-  .market-ticker-viewport { grid-area: 2 / 1 / 3 / -1; border: 0; border-top: 1px solid var(--tape-rule); }
-  .market-ticker-status { padding-inline: 0; }
-  .market-ticker-item { padding: .45rem .8rem .55rem 0; }
+@media (width < 620px) {
+  .market-ticker-inner { gap: var(--sp-2); }
+  .market-ticker-heading strong { font-size: var(--fs-sm); }
+  .market-ticker-heading small { display: none; }
+  .market-ticker-status { white-space: nowrap; }
+  .market-ticker-item { padding-inline: var(--sp-2); }
+  .market-ticker-actions { gap: 0; }
 }

@@ -1,3 +1,4 @@
+import { ExternalLink } from "../ExternalLink";
 import { offerLinks } from "../tape/links";
 import { useEffect, useState } from "react";
 import { tradeReceiptEvidence } from "../../modules/trade-receipts.js";
@@ -47,9 +48,9 @@ export function Receipts({ offer, basis, players }: ReceiptProps) {
         </summary>
         <div className="receipt-evidence">
           {offerLinks(offer, basis.nameMap).map(({ name, href }) => (
-            <a key={href} className="receipt-tape-link" href={href} target="_blank" rel="noopener noreferrer">
-              Compare this offer with real returns for {name} ↗
-            </a>
+            <ExternalLink key={href} className="receipt-tape-link" href={href}>
+              Compare this offer with real returns for {name}
+            </ExternalLink>
           ))}
           {!result ? (
             <p className="receipt-source" role="status">
@@ -64,22 +65,16 @@ export function Receipts({ offer, basis, players }: ReceiptProps) {
             </p>
           ) : (
             <>
-              <p className="receipt-source">Sleeper · 12-team Superflex PPR · Through {result.date}</p>
+              <p className="receipt-source">Sleeper · 12-team Superflex · 1 point per catch · Through {result.date}</p>
               {result.count > result.rows.length && (
                 <p className="receipt-note">Three closest matches shown.</p>
               )}
               {!result.rows.length && <p className="receipt-empty">No close matches in the past 60 days.</p>}
               {result.rows.map((row) => (
                 <article key={row.url} className="receipt-row">
-                  <a
-                    className="receipt-date"
-                    href={row.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`View trade from ${row.date} in a new tab`}
-                  >
-                    {row.date} ↗
-                  </a>
+                  <ExternalLink className="receipt-date" href={row.url}>
+                    <span className="sr-only">View trade from </span>{row.date}
+                  </ExternalLink>
                   <p>
                     <strong>{row.packages[0]}</strong> <span className="muted">for</span>{" "}
                     <strong>{row.packages[1]}</strong>

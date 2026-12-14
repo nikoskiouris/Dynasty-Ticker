@@ -120,7 +120,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
 function SortHeader({ by, sort, actions }: { by: "rank" | "team"; sort: string; actions: RankingActions }) {
   const rank = by === "rank";
   const active = by === sort;
-  const label = rank ? "Value / 100" : "Team";
+  const label = rank ? "Value" : "Team";
   return (
     <th scope="col" aria-sort={active ? (rank ? "descending" : "ascending") : "none"}>
       <button
@@ -144,7 +144,8 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
   const trend = !pick && row.value > 0 ? playerValueTrend(view.history, row.assetId, "sf") : null;
   const watched = view.watchlist.has(row.assetId);
   const owner = row.owner?.mine ? "On your team" : row.owner?.name;
-  const more = [row.boardRank, !pick && Number.isFinite(row.age) ? `Age ${Number(row.age).toFixed(1)}` : ""]
+  const age = Number.isFinite(row.age) ? Number(row.age).toFixed(1) : "";
+  const more = [row.boardRank, age && `Age ${age}`]
     .filter(Boolean)
     .join(" · ");
   const name = (
@@ -160,6 +161,11 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
       )}
       {owner && <small className="rank-owner">{owner}</small>}
       {more && !pick && <small className={styles.playerMeta}>{more}</small>}
+      {!pick && (
+        <small className={styles.mobileMeta}>
+          {[row.position, row.team || "FA", age].filter(Boolean).join(" · ")}
+        </small>
+      )}
     </span>
   );
   const props = {
@@ -198,16 +204,16 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
       <td>{pick ? row.season : row.team || "FA"}</td>
       <td className="rank-table-value">
         {row.value > 0 ? formatNumber(row.value) : <span aria-label="Value unavailable">—</span>}
-        {!pick && (
-          <span className={styles.movement}>
-            {trend && trend.first > 0 ? (
-              <ValueTrend trend={trend} spark />
-            ) : (
-              <span title="A change needs two comparable player prices">No trend</span>
-            )}
-          </span>
-        )}
       </td>
+      {view.position !== "PICK" && (
+        <td className={styles.movement}>
+          {trend && trend.first > 0 ? (
+            <ValueTrend trend={trend} spark />
+          ) : (
+            <span title="A change needs two comparable player prices">—</span>
+          )}
+        </td>
+      )}
       <td className="rank-watch-cell">
         <button
           type="button"
@@ -255,7 +261,7 @@ function RankTable({ view, actions }: ScreenProps) {
         <table className="rankings-table">
           <caption className="sr-only">Dynasty values on a scale of 0 to 100</caption>
           <colgroup>
-            {["rank", "name", "position", "team", "value", "watchlist"].map((col) => (
+            {["rank", "name", "position", "team", "value", ...(picks ? [] : ["trend"]), "watchlist"].map((col) => (
               <col key={col} className={`col-${col}`} />
             ))}
           </colgroup>
@@ -270,6 +276,7 @@ function RankTable({ view, actions }: ScreenProps) {
                 <SortHeader by="team" sort={view.sort} actions={actions} />
               )}
               <SortHeader by="rank" sort={view.sort} actions={actions} />
+              {!picks && <th scope="col">Trend</th>}
               <th scope="col"><span className="sr-only">Watchlist</span></th>
             </tr>
           </thead>

@@ -6,7 +6,7 @@
 
 #ranks-section .rank-watch {
   display: inline-grid;
-  width: 40px;
+  width: var(--tap-min);
   min-height: 44px;
   margin: 0;
   padding: 0;
@@ -25,7 +25,7 @@
 }
 #ranks-section .rank-watch[aria-pressed=true] { color: var(--board-green); }
 #ranks-section .rank-watch[aria-pressed=true] svg { fill-opacity: 1; }
-#ranks-section .rank-watch:focus-visible { outline: 2px solid var(--board-green); outline-offset: -4px; }
+#ranks-section .rank-watch:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   #ranks-section .rank-watch { transition: background-color 140ms ease, color 140ms ease; }
   #ranks-section .rank-watch svg { transition: fill-opacity 140ms ease; }
@@ -33,11 +33,10 @@
 @media (hover: hover) {
   #ranks-section .rank-watch:hover { color: var(--board-green); background: var(--green-soft); }
 }
-@media (max-width: 620px) {
+@media (width < 620px) {
   #ranks-section .rank-tools { flex-wrap: wrap; }
   #ranks-section .rank-asset-tabs { width: 100%; }
   #ranks-section .rank-asset-tabs button { flex: 1; }
   #ranks-section .rank-search-label { flex-basis: 100%; }
-  #ranks-section .col-watchlist { width: 38px; }
   #ranks-section .rank-watch { width: 100%; }
 }

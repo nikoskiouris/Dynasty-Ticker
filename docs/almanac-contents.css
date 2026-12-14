@@ -31,7 +31,7 @@
 #league-page .almanac-shelf > h3,
 #league-page .almanac-champ > span {
   display: block;
-  font: 700 11px/1.5 var(--font-ui);
+  font: 700 var(--fs-xs)/1.5 var(--font-ui);
   text-transform: uppercase;
   letter-spacing: .1em;
 }

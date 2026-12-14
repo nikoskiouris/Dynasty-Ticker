@@ -79,6 +79,8 @@ function EspnLeague({ leagueId, season, teamId, teamName, onLoaded }: Props) {
   );
   if (page.status === "ready")
     return (
+      <>
+      <h1>{page.league.name}</h1>
       <LeagueViews
         league={page.league}
         importedWeeks={page.importedWeeks}
@@ -87,10 +89,12 @@ function EspnLeague({ leagueId, season, teamId, teamName, onLoaded }: Props) {
         teamName={teamName}
         back={back}
       />
+      </>
     );
   return (
     <>
       {back}
+      <h1>ESPN league</h1>
       {page.status === "loading" && <p role="status">Loading ESPN league…</p>}
       {page.status === "failed" && (
         <>
@@ -112,7 +116,6 @@ export function mountEspnPage(host: HTMLElement, props: Props) {
     host,
     <div id="league-page" className="workspace-page app-page">
       <section className="room">
-        <h1 className="sr-only">ESPN league</h1>
         <div data-espn-host>
           <EspnLeague
             key={JSON.stringify([props.leagueId, props.season, props.teamId, props.teamName])}
