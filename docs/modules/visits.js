@@ -1,3 +1,4 @@
+import { privacySignalOn } from "./analytics.js";
 import { SITE_ORIGIN } from "./site.js";
 
 export const SEARCHED_USER_PATH = "/api/searched-user";
@@ -90,7 +91,7 @@ export async function recordSearchedUser({
   location = globalThis.location,
   retryDelayMs,
 } = {}) {
-  if (typeof fetchFn !== "function") return false;
+  if (privacySignalOn() || typeof fetchFn !== "function") return false;
   if (!shouldTrackVisit({ location })) return false;
   const name = String(username ?? "").trim();
   if (!name) return false;

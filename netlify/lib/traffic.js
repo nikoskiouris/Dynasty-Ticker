@@ -538,11 +538,19 @@ export async function readJsonObject(req, { maxBytes = JSON_BODY_MAX, allowEmpty
   if (Number.isFinite(declared) && declared > limit) return { ok: false, error: "size" };
   let text = "";
   try {
-    text = await req.text();
+    // Enforce the byte limit even when Content-Length is absent. Stop reading
+    // before decoding an oversized chunk or buffering the rest of the upload.
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    for await (const chunk of req.body || []) {
+      bytes += chunk.byteLength;
+      if (bytes > limit) return { ok: false, error: "size" };
+      text += decoder.decode(chunk, { stream: true });
+    }
+    text += decoder.decode();
   } catch {
     return { ok: false, error: "json" };
   }
-  if (text.length > limit) return { ok: false, error: "size" };
   if (!text.trim()) return allowEmpty ? { ok: true, value: {} } : { ok: false, error: "json" };
   try {
     const parsed = JSON.parse(text);
@@ -551,11 +559,6 @@ export async function readJsonObject(req, { maxBytes = JSON_BODY_MAX, allowEmpty
   } catch {
     return { ok: false, error: "json" };
   }
-}
-
-export async function readVisitBody(req) {
-  const parsed = await readJsonObject(req, { allowEmpty: true });
-  return parsed.ok ? parsed.value : {};
 }
 
 async function readTrafficSnapshot(store) {

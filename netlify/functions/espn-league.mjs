@@ -1,11 +1,16 @@
 import { espnLeagueUrl, EspnLeagueError, normalizeEspnLeague } from "../../docs/modules/espn-normalize.js";
+import { createRateLimiter } from "../lib/site-analytics.js";
+import { clientIp } from "../lib/traffic.js";
+
+const rateLimit = createRateLimiter({ max: 40 });
 
 function failure(status, error, headers = {}) {
   return Response.json({ error }, { status, headers: { "cache-control": "no-store", ...headers } });
 }
 
-export default async function espnLeague(request) {
+export default async function espnLeague(request, context) {
   if (request.method !== "GET") return failure(405, "Use GET to read an ESPN league.", { allow: "GET" });
+  if (!rateLimit(clientIp(request, context))) return failure(429, "Too many league requests. Try again later.");
   const params = new URL(request.url).searchParams;
   const leagueId = params.get("leagueId") || "";
   if (!/^\d{1,10}$/.test(leagueId) || Number(leagueId) === 0) return failure(400, "Enter a numeric ESPN football league ID.");

@@ -167,7 +167,8 @@ export function createMarketHandler({ getStore = () => null } = {}) {
     // (/data/player_values.json), not the rewrite target, so read the file
     // from the path. ?file= still works for a direct call.
     const fromPath = url.pathname.replace(/^\/+/, "");
-    const rel = fromPath.startsWith("data/")
+    const publicPath = fromPath.startsWith("data/");
+    const rel = publicPath
       ? fromPath
       : `data/${String(url.searchParams.get("file") || "").replace(/^\/+/, "")}`;
     if (!isMarketFile(rel)) return new Response("Not found", { status: 404 });
@@ -182,6 +183,7 @@ export function createMarketHandler({ getStore = () => null } = {}) {
     const dated = /^data\/price-history\/\d{12}\.json$/.test(rel);
     const headers = {
       "content-type": "application/json; charset=utf-8",
+      "netlify-vary": publicPath ? "query=v" : "query=file|v",
       "cache-control": dated ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate",
       "netlify-cdn-cache-control": dated
         ? "public, max-age=31536000, immutable, durable"

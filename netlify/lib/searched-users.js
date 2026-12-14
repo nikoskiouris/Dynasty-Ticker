@@ -2,8 +2,10 @@ import {
   DEFAULT_ORIGINS,
   isAllowedWrite,
   isBot,
-  readVisitBody,
+  clientIp,
+  readJsonObject,
 } from "./traffic.js";
+import { createRateLimiter, privacyHeadersOn } from "./site-analytics.js";
 
 export const SEARCHED_USERS_STORE = "desk-users";
 export const SEARCHED_USERS_KEY = "searched-users.csv";
@@ -100,6 +102,7 @@ export function applySearchedUser(text, { username, userId = "", now = new Date(
   const stamp = csvStamp(now);
   const row = rows.find((entry) => entry.username === name);
   if (row) {
+    if (now.getTime() - Date.parse(row.lastSeen) < 24 * 60 * 60 * 1000) return text;
     row.lastSeen = stamp;
     row.searches += 1;
     if (!row.firstSeen) row.firstSeen = stamp;
@@ -156,8 +159,9 @@ export function createSearchedUserHandler({
   nowFn = () => new Date(),
   allowedOrigins = DEFAULT_ORIGINS,
   verifyUser = verifySleeperUser,
+  rateLimit = createRateLimiter({ max: 20 }),
 } = {}) {
-  return async function searchedUserHandler(req) {
+  return async function searchedUserHandler(req, context) {
     // Write-only. The list is never served back over HTTP.
     if (req.method !== "POST") {
       return jsonResponse({ error: "method" }, { status: 405, headers: { allow: "POST" } });
@@ -167,11 +171,15 @@ export function createSearchedUserHandler({
       return jsonResponse({ error: "forbidden" }, { status: 403 });
     }
 
+    if (privacyHeadersOn(req)) return jsonResponse({ ok: true });
     if (isBot(req.headers.get("user-agent") || "")) {
       return jsonResponse({ ok: true, skipped: "bot" });
     }
 
-    const body = await readVisitBody(req);
+    if (!rateLimit(clientIp(req, context))) return jsonResponse({ error: "limit" }, { status: 429 });
+    const parsed = await readJsonObject(req, { maxBytes: 512 });
+    if (!parsed.ok) return jsonResponse({ error: parsed.error }, { status: parsed.error === "size" ? 413 : 400 });
+    const body = parsed.value;
     const posted = cleanSleeperUsername(body.username);
     if (!posted) return jsonResponse({ error: "username" }, { status: 400 });
     const verified = await verifyUser(posted, cleanSleeperUserId(body.userId));
@@ -197,6 +205,7 @@ export function createSearchedUserHandler({
       let next;
       try {
         next = applySearchedUser(snapshot.text, { username, userId, now });
+        if (next === snapshot.text) return jsonResponse({ ok: true });
         if (next === null) return jsonResponse({ ok: true, skipped: "full" });
         if (await writeSearchedUsersSnapshot(store, next, snapshot)) return jsonResponse({ ok: true });
       } catch {

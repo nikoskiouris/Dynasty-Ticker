@@ -84,20 +84,21 @@ function playerPreview(payload, id) {
   </article>`;
 }
 
-const htmlHeaders = (cache) => ({
-  ...SECURITY_HEADERS,
-  ...(cache === PAGE_CACHE && { "netlify-cdn-cache-control": PAGE_CDN_CACHE }),
-  "content-type": "text/html; charset=utf-8",
-  "cache-control": cache,
-});
-
 export function createPlayerPageHandler(deps = {}) {
   return async (req) => {
     const url = new URL(req.url);
+    const publicPath = url.pathname.startsWith("/player/");
+    const htmlHeaders = (cache) => ({
+      ...SECURITY_HEADERS,
+      "netlify-vary": publicPath ? "query=v" : "query=id|v",
+      ...(cache === PAGE_CACHE && { "netlify-cdn-cache-control": PAGE_CDN_CACHE }),
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": cache,
+    });
     const origin = deps.origin || SITE_ORIGIN;
     const html = await (deps.readIndex || (() => readSiteFile("shell.html", origin)))();
     // A query string on a public player URL must not override the actual player.
-    const routeId = routeIdFromPath(url.pathname) || url.searchParams.get("id") || "";
+    const routeId = publicPath ? routeIdFromPath(url.pathname) : url.searchParams.get("id") || "";
     const id = sleeperId(routeId);
     // A pick page (/player/pick:2027:r1:any): the plain page, the app titles it.
     if (!id && isPlayerRouteId(routeId)) return new Response(markNoindex(html), { status: 200, headers: htmlHeaders("public, max-age=0, must-revalidate") });

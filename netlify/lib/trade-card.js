@@ -1,3 +1,5 @@
+import { createRateLimiter } from "./site-analytics.js";
+import { clientIp } from "./traffic.js";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
@@ -224,43 +226,65 @@ export async function renderCardPng(svg) {
   }
 }
 
+// Keep larger links usable as HTML without spending a PNG render on them.
+const CARD_MAX_ASSETS = 12;
+
 // /og/t/<code>.png renders PNG (what X, iMessage, Slack, and Facebook need).
 // /og/t/<code>.svg must not return SVG. It 301s to the PNG. A .png that cannot
 // render is a 503, never SVG.
 export function createTradeCardHandler(deps = {}) {
-  return async (req) => {
+  const rateLimit = createRateLimiter({ max: 30 });
+  return async (req, context) => {
     const url = new URL(req.url);
-    // Rewritten as ?file=<code>.png. Direct calls carry it as the last segment.
-    const file = url.searchParams.get("file") ? `/${url.searchParams.get("file")}` : url.pathname;
+    // A public path always wins over ?file=. Direct function calls need a
+    // separate cache key per file, even when two cards share the same version.
+    const publicPath = url.pathname.startsWith("/og/t/");
+    const file = publicPath ? url.pathname : url.searchParams.get("file") || url.pathname;
+    const headers = { ...SAFE_HEADERS, "netlify-vary": publicPath ? "query=v" : "query=file|v" };
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return new Response(null, { status: 405, headers: { ...headers, allow: "GET, HEAD", "cache-control": "no-store" } });
+    }
     if (file.endsWith(".svg")) {
       const pngName = file.slice(file.lastIndexOf("/") + 1).replace(/\.svg$/, ".png");
       return new Response(null, {
         status: 301,
         headers: {
-          ...SAFE_HEADERS,
+          ...headers,
           location: `/og/t/${pngName}`,
           "cache-control": "public, max-age=86400",
         },
       });
     }
     const code = codeFromPath(file, { suffix: ".png" });
-    if (!decodeTradeShare(code)) {
-      return new Response("Not found", { status: 404, headers: { ...SAFE_HEADERS, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=60" } });
+    const decoded = decodeTradeShare(code);
+    if (!decoded) {
+      return new Response("Not found", { status: 404, headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=60" } });
+    }
+    if (decoded.give.length + decoded.get.length > CARD_MAX_ASSETS) {
+      return new Response(null, {
+        status: 302,
+        headers: { ...headers, location: "/og-image.jpg", "cache-control": "public, max-age=86400" },
+      });
+    }
+    if (!rateLimit(clientIp(req, context))) {
+      return new Response("Too many card requests", { status: 429, headers: { ...headers, "cache-control": "no-store" } });
     }
     const hit = await summaryForCode(code, deps).catch(() => null);
     if (!hit?.summary) {
-      return new Response("Trade prices unavailable", { status: 503, headers: { ...SAFE_HEADERS, "cache-control": "no-store" } });
+      return new Response("Trade prices unavailable", { status: 503, headers: { ...headers, "cache-control": "no-store" } });
     }
+    const versioned = url.searchParams.get("v") === `${hit.version}${CARD_DESIGN}`;
+    const pngHeaders = { ...headers, "content-type": "image/png", "cache-control": versioned ? CARD_CACHE : PAGE_CACHE };
+    if (req.method === "HEAD") return new Response(null, { headers: pngHeaders });
     const art = await loadCardArt().catch(() => ({}));
     const svg = renderCardSvg(hit.summary, { ...art, repriced: hit.repriced || hit.historicalPricesOnly });
     // A .png URL only ever serves PNG. X, iMessage and Facebook do not render
     // an SVG og:image, so a missing resvg/wasm must fail loudly, uncached.
     try {
       const png = await (deps.renderPng || renderCardPng)(svg);
-      const versioned = url.searchParams.get("v") === `${hit.version}${CARD_DESIGN}`;
-      return new Response(png, { status: 200, headers: { ...SAFE_HEADERS, "content-type": "image/png", "cache-control": versioned ? CARD_CACHE : PAGE_CACHE } });
+      return new Response(png, { headers: pngHeaders });
     } catch {
-      return new Response("Card renderer unavailable", { status: 503, headers: { ...SAFE_HEADERS, "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+      return new Response("Card renderer unavailable", { status: 503, headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     }
   };
 }
