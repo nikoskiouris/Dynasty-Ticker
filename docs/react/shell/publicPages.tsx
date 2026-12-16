@@ -34,3 +34,5 @@ export function publicPages() {
     },
   ].map(({ content, ...meta }) => ({ ...meta, html: renderToStaticMarkup(content) }));
 }
+
+export { editorialPages } from "./Editorial";
