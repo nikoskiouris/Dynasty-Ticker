@@ -140,6 +140,11 @@ body.compact-app.trades-open #workspace-header { display: none; }
 
 .public-notice { margin: 0; padding: 8px 16px; font: 14px/1.5 var(--font-ui); text-align: center; }
 #public-preview:empty { display: none; }
-#public-preview > h2 { margin: 0 0 12px; font: 700 24px/1.25 var(--font-ui); }
+#public-preview > h1 { margin: 0 0 12px; font: 700 24px/1.25 var(--font-ui); }
 #public-preview > p { max-width: 68ch; margin: 0 0 16px; font: 16px/1.55 var(--font-ui); }
 #public-preview a { color: #146248; text-underline-offset: 3px; }
+
+.legal-prose a { color: var(--green); text-underline-offset: 3px; }
+.legal-prose a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.legal-shell .legal-prose h2 { font-size: 20px; }
+.legal-shell .legal-prose p { font-size: 16px; line-height: 1.6; }

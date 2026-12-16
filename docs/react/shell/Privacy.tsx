@@ -5,7 +5,7 @@ export function Privacy() {
     <div className="legal-shell">
       <main className="legal-card legal-prose">
         <h1>Privacy policy</h1>
-        <p className="muted">Effective December 2, 2026. Updates appear here.</p>
+        <p className="muted">Dynasty Ticker · Effective <time dateTime="2026-12-02">December 2, 2026</time>. Updates appear here.</p>
         <h2>Site data</h2>
         <p>
           We use Sleeper and ESPN data to show leagues and players. Your browser stores league data,
