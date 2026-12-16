@@ -10,7 +10,7 @@
   padding-inline: var(--shell-left) var(--shell-right);
   display: flex;
   align-items: center;
-  gap: 50px;
+  gap: clamp(16px, 3vw, 32px);
   min-height: 54px;
 }
 .brand {
@@ -28,7 +28,7 @@
 .tools {
   display: flex;
   align-self: stretch;
-  gap: 26px;
+  gap: clamp(14px, 2.3vw, 24px);
 }
 .tools a {
   display: flex;
@@ -76,13 +76,13 @@
   .brand { min-height: 44px; font-size: 18px; }
   .tools {
     min-height: 44px;
-    max-width: 360px;
-    gap: 10px;
+    max-width: 460px;
+    gap: 8px;
     justify-content: space-between;
   }
   .tools a { font-size: 12px; white-space: normal; text-align: center; }
 }
-@media (max-width: 344px) {
+@media (max-width: 359px) {
   .tools { gap: 7px; }
   .tools a { letter-spacing: -.025em; }
 }

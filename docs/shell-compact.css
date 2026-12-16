@@ -32,7 +32,8 @@ html body.compact-app #workspace {
 }
 body.compact-app .workspace:focus { outline: none; }
 body.compact-app.trades-open #workspace-header { display: none; }
-.site-foot nav { display: flex; gap: 18px; justify-content: flex-end; padding-block: 18px; }
+.site-foot nav { display: flex; flex-wrap: wrap; gap: 0 16px; justify-content: flex-end; padding-block: 18px; }
+.legal-shell .site-foot nav { padding-inline: 0; }
 .site-foot a { font: 400 12px/1.5 var(--font-ui); color: #58665e; text-decoration: none; }
 @media (max-width: 620px) {
   :root { --shell-gutter: 16px; }

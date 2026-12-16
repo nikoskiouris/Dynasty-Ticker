@@ -1,3 +1,5 @@
+import { SiteFooter } from "./SiteFooter";
+
 export function Privacy() {
   return (
     <div className="legal-shell">
@@ -33,9 +35,7 @@ export function Privacy() {
           leave personal details out of public issues.
         </p>
       </main>
-      <footer className="legal-foot">
-        <a href="/terms">Terms</a>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

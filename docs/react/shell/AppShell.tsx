@@ -1,3 +1,4 @@
+import { SiteFooter } from "./SiteFooter";
 import { useEffect, useRef, useState } from "react";
 import { DeskScreens } from "./DeskScreens";
 import { Masthead } from "./Masthead";
@@ -76,13 +77,7 @@ export function AppShell({ start }: { start?: StartApp }) {
       <div className="app-frame">
         <Workspace start={start} />
       </div>
-      <footer className="site-foot">
-        <nav aria-label="Site information">
-          <a href="/methodology">Methodology</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-        </nav>
-      </footer>
+      <SiteFooter />
     </>
   );
 }
