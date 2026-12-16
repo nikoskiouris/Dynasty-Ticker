@@ -1,3 +1,4 @@
+import { PlayerStudy } from "./AnalysisLinks";
 import { tapeHref } from "../tape/links";
 import { useState, type MouseEvent } from "react";
 import { PlayerComparisonPanel } from "./PlayerComparison";
@@ -287,6 +288,7 @@ export function PlayerProfile({
               ({formatNumber(peer.value)}). {analysis.comparison}
             </p>
           )}
+          <PlayerStudy id={row.playerId} />
           <p className="analysis-source">
             {analysis.date && <><time dateTime={analysis.date}>{analysis.date}</time> UTC · </>}
             <a href="/methodology">How we value players</a>

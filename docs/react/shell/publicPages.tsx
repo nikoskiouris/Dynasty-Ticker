@@ -1,6 +1,7 @@
 // Build-only entry. The calculator and rankings render these same articles
 // after boot, without shipping server rendering code to the browser.
 import { renderToStaticMarkup } from "react-dom/server";
+import { LatestAnalysis } from "../rankings/AnalysisLinks";
 import { MarketNote } from "../rankings/MarketNote";
 import { TradeExample } from "../trade/TradeExample";
 
@@ -13,6 +14,7 @@ export function publicPages() {
       content: <>
         <h2>12-team Superflex PPR rankings</h2>
         <p>One point on our board represents about 3.61 discounted PPR points over a replacement starter. Two players with the same value can help at different times. Open <a href="/player/7547/amon-ra-st-brown">Amon-Ra St. Brown’s profile</a> to compare this season with the next two, or try a <a href="/trade">two-for-one trade</a>.</p>
+        <LatestAnalysis />
         <MarketNote />
       </>,
     },

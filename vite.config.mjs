@@ -2,7 +2,7 @@ import { cp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { publishedPaths } from "./content/manifest.js";
+import { publishedPaths, readingList } from "./content/manifest.js";
 import { renderSitemap } from "./netlify/functions/sitemap.js";
 import { prerenderShell } from "./scripts/prerender-shell.mjs";
 
@@ -30,6 +30,7 @@ const publicFiles = [
 export default defineConfig({
   root: source,
   publicDir: false,
+  define: { __ANALYSIS_LINKS__: JSON.stringify(readingList) },
   plugins: [
     react(),
     prerenderShell(),

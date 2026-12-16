@@ -8,11 +8,13 @@ import { validatePublication } from "../content/manifest.js";
 // Legal pages and the navigation links remain usable before JavaScript starts.
 export function prerenderShell() {
   let root;
+  let define;
   let renderer;
   return {
     name: "dynasty-prerender-shell",
     configResolved(config) {
       root = config.root;
+      define = config.define;
     },
     transformIndexHtml: {
       order: "post",
@@ -23,6 +25,7 @@ export function prerenderShell() {
           context.server ||
           (await (renderer ??= createServer({
             root,
+            define,
             configFile: false,
             appType: "custom",
             server: { middlewareMode: true, ws: false, hmr: false, watch: null },
