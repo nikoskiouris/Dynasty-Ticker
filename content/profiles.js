@@ -1,6 +1,7 @@
 // Pin the component splits, projections and prices together. Price-history
 // files alone cannot reconstruct the allocation of value between seasons.
 const revision = "https://github.com/nikoskiouris/Dynasty-Ticker/blob/596dc49e3834c5c99926e60656ca8f3ec22a115b";
+const injuries = { label: "December 16 Sleeper player and injury directory", href: revision + "/docs/data/nfl_players_slim.json" };
 const board = { label: "December 16 board with Sleeper inputs and value breakdowns", href: revision + "/docs/data/player_values.json" };
 const study = {
   type: "Player study",
@@ -17,6 +18,7 @@ export const profiles = [
     description: "Gibbs led Robinson by 15.16 value points. A contender could justify adding a late 2027 first, but an uncertain draft slot changes the offer.",
     sources: [
       board,
+      injuries,
       { label: "How the calculator credits the best asset", href: revision + "/docs/modules/package-value.js" },
       { label: "Historical rookie pick estimates", href: revision + "/player-values/README.md#rookie-picks" },
     ],
@@ -65,6 +67,8 @@ export const profiles = [
     description: "Both backs cost 12.07 on December 16. The case for buying Jacobs depends on who would leave your lineup and which weeks you can still use.",
     sources: [
       board,
+      injuries,
+      { label: "Reserve adjustment in the forecast", href: revision + "/player-values/inseason.py" },
       { label: "How missing weekly projections affect the forecast", href: revision + "/player-values/research/inseason-forecast.md" },
     ],
     related: [
@@ -91,14 +95,14 @@ export const profiles = [
       {
         heading: "Who comes out of your lineup?",
         paragraphs: [
-          "Subtracting Achane’s forecast from Jacobs’ gives a tempting 41.1 PPR points. You only gain that much if Achane was the player you would have started in every one of those games.",
+          "Subtracting Achane’s forecast from Jacobs’ gives a tempting 41.1 PPR points. But Sleeper listed Achane on injured reserve on December 16. Until he returns, use the active back you would start in his place.",
           "If Breece Hall would have started instead, his 44.5 projected points leave Jacobs a 9.7-point advantage. With D’Andre Swift already penciled in at 54.1, the upgrade shrinks to 0.1. In Swift’s case, keep Achane unless a particular playoff matchup gives you a reason to start Jacobs.",
         ],
       },
       {
         heading: "Check the forecast before moving Achane",
         paragraphs: [
-          "Sleeper supplied four forward game projections for Jacobs and none for Achane on this board. Achane’s estimate relies on the model’s fallback using the available season and scoring data. A missing weekly projection tells you little about whether he can play on a particular Sunday.",
+          "Sleeper supplied four forward game projections for Jacobs and none for Achane on this board. With no covered games, the model uses the scoring pace from prior projections and observed production, reduced to 56% while on injured reserve. That estimate gives no date for a return.",
           "Check the next lineup deadline and any new weekly projection. If Jacobs fills an actual hole in a playoff lineup, the swap can help both managers. If you have already been eliminated, keeping the larger 2027–28 estimate costs you no remaining playoff starts.",
         ],
       },
@@ -160,6 +164,7 @@ export const profiles = [
     description: "NFL draft history accounts for 20.64 of Love’s 22.39 points. See why those numbers can coexist with a modest scoring forecast and what to monitor next.",
     sources: [
       board,
+      injuries,
       { label: "Rookie weights and allocation of the final score", href: revision + "/player-values/dynasty_value.py" },
       { label: "Historical production by draft round and position", href: revision + "/player-values/research/production-evidence.md#rookie-opportunity" },
     ],
@@ -172,7 +177,7 @@ export const profiles = [
       {
         heading: "What does 22.39 buy?",
         paragraphs: [
-          "Love had 53.4 PPR points in six appearances through Arizona’s first 13 games. His remaining forecast of 30.9 fell short of the 37.2 points a replacement back could supply. That left his entire dynasty value tied to the next two seasons.",
+          "Love had 53.4 PPR points in six appearances through Arizona’s first 13 games. His remaining forecast of 30.9 fell short of the 37.2 points a replacement back could supply. That left his entire dynasty value tied to the next two seasons. Sleeper listed him on injured reserve on December 16 despite providing weekly projections. Check activation before penciling him into a lineup.",
           "The model credited only 1.75 value points to his future production estimate based on his own record and comparable players. The other 20.64 came from the history of first-round running backs. A manager buying Love at this price is relying heavily on how earlier prospects developed.",
         ],
         table: {

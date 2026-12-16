@@ -1,6 +1,7 @@
 // The comparisons below use the 20:17 UTC refresh, including the component
 // breakdowns in player_values.json. Keep this revision pinned as prices move.
 const revision = "https://github.com/nikoskiouris/Dynasty-Ticker/blob/596dc49e3834c5c99926e60656ca8f3ec22a115b";
+const injuries = { label: "December 16 Sleeper player and injury directory", href: revision + "/docs/data/nfl_players_slim.json" };
 const board = { label: "December 16 values and season splits", href: revision + "/docs/data/player_values.json" };
 const receipts = { label: "Completed Sleeper trades through November 29", href: revision + "/docs/data/trade-receipts.json" };
 
@@ -14,6 +15,7 @@ export const guides = [
     modelVersion: "dynasty-football-v1",
     sources: [
       board,
+      receipts,
       { label: "Historical rookie selection groups", href: revision + "/player-values/fit_rookie_picks.py" },
       { label: "Pick averages and time discount", href: revision + "/player-values/rookie_picks.py" },
     ],
@@ -26,7 +28,7 @@ export const guides = [
       {
         heading: "Whose first is it?",
         paragraphs: [
-          "Before you send Garrett Wilson for a first, ask which team originally owned the pick. A contender can offer its own first or one it acquired from a struggling team. The manager across the table can be the same in both cases.",
+          "On October 25, 2026, a Sleeper manager traded Garrett Wilson straight up for a 2027 first (transaction 1420199824740954112). Neither side gets a roster-space credit in a straight swap. Before you make the same trade, ask which team originally owned the pick. A contender can offer its own first or one it acquired from a struggling team. The manager across the table can be the same in both cases.",
           "Look up how your league sets its rookie order. If it uses potential points for non-playoff teams, check those standings. If playoff finishes decide the last few slots, see which outcomes are still possible for the original team. Keep the slot unknown until you can rule something out.",
         ],
       },
@@ -73,6 +75,7 @@ export const guides = [
     sources: [
       board,
       receipts,
+      injuries,
       { label: "Roster-space calculation", href: revision + "/docs/modules/package-value.js" },
       { label: "Trade verdict thresholds", href: revision + "/docs/modules/value-calc.js" },
     ],
@@ -107,7 +110,7 @@ export const guides = [
       {
         heading: "Decide whether the extra spot helps you",
         paragraphs: [
-          "Stroud moves from Close to Even against the pair. If you lack a second starting quarterback in Superflex, lean toward Stroud. He carried 5.62 value points for the rest of 2026. Price and Wilson each had zero projected advantage over the model’s replacement starter for that stretch. They could still score fantasy points or improve a thinner lineup.",
+          "Stroud moves from Close to Even against the pair. If you lack a second starting quarterback in Superflex, lean toward Stroud. He carried 5.62 value points for the rest of 2026. Price and Wilson each had zero projected advantage over the model’s replacement starter for that stretch. Sleeper listed both on injured reserve on December 16. Check for activation before counting on either for a start.",
           "Pickens moves from Even to Close. If you can replace Pickens at receiver and Fannin takes over a weak tight end spot, the pair deserves a closer look. If Fannin would sit and Lemon would force a cut, keep Pickens and ask for a pick in place of the bench player.",
           "Use the credit as a prompt to name the roster move. If you have an empty spot and both arrivals improve your lineup, put more weight on the listed totals. If a useful player has to go, check whether you could trade him separately before agreeing. Counting his full price as a loss on top of the credit can charge you twice for the same constraint.",
         ],

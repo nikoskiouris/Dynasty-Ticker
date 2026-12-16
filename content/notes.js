@@ -65,6 +65,7 @@ export const notes = [
     sources: [
       { label: "November 29 Trade Tape receipts", href: `${nov29}/docs/data/trade-receipts.json` },
       { label: "November 29 names and values at 19:58 UTC", href: `${nov29}/docs/data/player_values.json` },
+      { label: "Trade Tape collection window", href: `${nov29}/scripts/refresh_trade_receipts.py` },
       { label: "Sleeper league and trade selection rules", href: `${nov29}/player-values/research/sleeper_exchanges.py` },
     ],
     related: [
