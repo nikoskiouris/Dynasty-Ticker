@@ -8,7 +8,7 @@ import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
-import { LatestAnalysis } from "./AnalysisLinks";
+import { LatestAnalysis } from "../shell/AnalysisLinks";
 import { MarketNote } from "./MarketNote";
 import styles from "./Rankings.module.css";
 import "../../rankings-watchlist.css";

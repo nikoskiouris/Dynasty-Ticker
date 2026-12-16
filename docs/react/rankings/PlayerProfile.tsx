@@ -1,4 +1,4 @@
-import { PlayerStudy } from "./AnalysisLinks";
+import { PlayerStudy } from "../shell/AnalysisLinks";
 import { tapeHref } from "../tape/links";
 import { useState, type MouseEvent } from "react";
 import { PlayerComparisonPanel } from "./PlayerComparison";

@@ -2,6 +2,11 @@
 declare const __ANALYSIS_LINKS__: { path: string; title: string; playerId?: string }[];
 const links = __ANALYSIS_LINKS__;
 
+export function AnalysisLink({ slug, children }: { slug: string; children: string }) {
+  const item = links.find(item => item.path === "/analysis/" + slug);
+  return item ? <a href={item.path}>{children}</a> : null;
+}
+
 export function LatestAnalysis() {
   if (!links.length) return null;
   return (

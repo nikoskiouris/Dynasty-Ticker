@@ -135,9 +135,15 @@ export const publishedPaths = [...pages, ...articles].map(entry => entry.path);
 
 // The interactive rankings only need link text. Keep story bodies, editorial
 // notes and all unpublished entries out of client bundles.
-export const readingList = articles.map(({ title, path, type, playerId }) => ({ title, path, type, playerId }));
+export const readingList = articles.map(({ title, path, playerId }) => ({ title, path, playerId }));
 
 export function validatePublication() {
+  if (authors.niko.status === "published" && (!authors.niko.name.trim() || !authors.niko.bio.trim())) {
+    throw new Error("A personal byline needs an approved name and bio");
+  }
+  if (privateContact.status === "published" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(privateContact.email)) {
+    throw new Error("Contact needs a valid public support address");
+  }
   const slugs = new Set(manifest.articles.map(story => story.slug));
   if (slugs.size !== manifest.articles.length || order.some(slug => !slugs.has(slug))) {
     throw new Error("Duplicate or missing analysis slug in publication record");
@@ -146,7 +152,7 @@ export function validatePublication() {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(story.slug) || !story.title || !story.description ||
         !story.sections?.length || !story.sources?.length || !story.related?.length ||
         !story.published || !story.updated || story.updated < story.published ||
-        (story.next && !articles.some(item => item.slug === story.next))) {
+        (story.next && !slugs.has(story.next))) {
       throw new Error("Incomplete publication or invalid next article for " + story.slug);
     }
   }

@@ -1,3 +1,4 @@
+import { AnalysisLink } from "../shell/AnalysisLinks";
 // Historical example from price-history/202612130253.json. Keep the explanation
 // tied to this board even as the calculator moves on to newer prices.
 export function TradeExample() {
@@ -17,6 +18,7 @@ export function TradeExample() {
           If you have one starting spot open, Gibbs concentrates more value in that spot.
           If both backs would start, the pair could fill two holes in your lineup.
         </p>
+        <AnalysisLink slug="jahmyr-gibbs-for-walker-and-mccaffrey">See how the lead changed on December 16</AnalysisLink>
         <a href="/trade?give=8151,4034&amp;get=9221">Try this trade at today’s prices</a>
       </div>
       <div className="trade-example-math">
