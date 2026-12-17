@@ -1,3 +1,4 @@
+import { SiteFooter } from "./SiteFooter";
 import { useEffect, useRef, useState } from "react";
 import { DeskScreens } from "./DeskScreens";
 import { Masthead } from "./Masthead";
@@ -24,9 +25,13 @@ function Workspace({ start }: { start?: StartApp }) {
 
   return (
     <main className="workspace" id="workspace" tabIndex={-1}>
-      <h1 id="route-title" className="sr-only" hidden={provider === "tape"}>
-        Dynasty Ticker
-      </h1>
+      {/* The prerendered article owns the initial heading. Mount tool controls
+          when the provider is known, before the start effect reads the DOM. */}
+      {provider && (
+        <h1 id="route-title" className="sr-only" hidden={provider === "tape"}>
+          Dynasty Ticker
+        </h1>
+      )}
       <header className="workspace-header" id="workspace-header" hidden={provider === "tape"} />
       <div id="league-load-progress" className="status loading hidden" role="status">
         <span className="football-loader" aria-hidden="true"></span>
@@ -59,7 +64,7 @@ function Workspace({ start }: { start?: StartApp }) {
         </section>
       )}
       <div id="ui-pages" ref={pages} hidden={Boolean(retry)}>
-        {(!provider || provider === "desk") && <DeskScreens />}
+        {provider === "desk" && <DeskScreens />}
       </div>
     </main>
   );
@@ -76,13 +81,7 @@ export function AppShell({ start }: { start?: StartApp }) {
       <div className="app-frame">
         <Workspace start={start} />
       </div>
-      <footer className="site-foot">
-        <nav aria-label="Site information">
-          <a href="/methodology">Methodology</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-        </nav>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

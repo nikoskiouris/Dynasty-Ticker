@@ -670,7 +670,7 @@ document.addEventListener("click", event => {
   if (!link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const href = link.getAttribute("href");
   // Standalone documents are outside the desk router.
-  if (!href?.startsWith("/") || link.dataset.tool === "tape" || href === "/methodology") return;
+  if (!href?.startsWith("/") || link.dataset.tool === "tape" || href === "/analysis" || href === "/methodology") return;
   event.preventDefault();
   const before = routePlaceNow();
   navigateTool(href);

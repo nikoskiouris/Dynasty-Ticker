@@ -1,9 +1,12 @@
+import { privateContact } from "../../../content/manifest.js";
+import { SiteFooter } from "./SiteFooter";
+
 export function Privacy() {
   return (
     <div className="legal-shell">
       <main className="legal-card legal-prose">
         <h1>Privacy policy</h1>
-        <p className="muted">Effective December 2, 2026. Updates appear here.</p>
+        <p className="muted">Dynasty Ticker · Effective <time dateTime="2026-12-02">December 2, 2026</time>. Updates appear here.</p>
         <h2>Site data</h2>
         <p>
           We use Sleeper and ESPN data to show leagues and players. Your browser stores league data,
@@ -27,15 +30,17 @@ export function Privacy() {
           Opt out of personalized ads through <a href="https://myadcenter.google.com/">Google My Ad Center</a>{" "}
           or, for participating partners, <a href="https://optout.aboutads.info/">AdChoices</a>.
         </p>
+        <h2>Privacy requests</h2>
         <p>
           For access, correction or deletion,{" "}
-          <a href="https://github.com/nikoskiouris/Dynasty-Ticker/issues">contact Dynasty Ticker</a>. Please
-          leave personal details out of public issues.
+          {privateContact.status === "published" ? (
+            <>email <a href={"mailto:" + privateContact.email}>{privateContact.email}</a></>
+          ) : (
+            <a href="/contact">contact Dynasty Ticker</a>
+          )}. Please leave personal details out of public issues.
         </p>
       </main>
-      <footer className="legal-foot">
-        <a href="/terms">Terms</a>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

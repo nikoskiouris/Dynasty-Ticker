@@ -1,3 +1,6 @@
+import { SiteFooter } from "./SiteFooter";
+
+
 export function NotFound() {
   return (
     <div className="legal-shell">
@@ -9,6 +12,7 @@ export function NotFound() {
           </a>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

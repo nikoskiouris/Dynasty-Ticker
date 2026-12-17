@@ -1,3 +1,4 @@
+import { AnalysisLink } from "../shell/AnalysisLinks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber } from "../../modules/html.js";
 import { filterRankRows, readRankWatchlist } from "../../modules/ranks.js";
@@ -140,6 +141,7 @@ function Explorer({ tape }: { tape: Tape }) {
           <p>Two-team trades from {new Set(tape.trades.map(t => t.league)).size} dynasty leagues in the last 60 days. We omit trades involving FAAB or unidentified players. Pick slots are unknown. Each trade counts once per asset.</p>
           <p>Bars show what came back when the selected asset was traded alone. Totals use DT values from {fullDate.format(new Date(tape.boardDate))}, before roster-space credit. Only fully priced trades appear on the chart.</p>
           <p>These examples don’t set DT values or predict what a manager will accept.</p>
+          <AnalysisLink slug="reading-trade-tape">How to compare an offer with past returns</AnalysisLink>
         </details>
       </div>
     </header>
