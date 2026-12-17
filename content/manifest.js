@@ -8,17 +8,18 @@ import { trades } from "./trades.js";
 export const authors = {
   publisher: { status: "published", type: "Organization", name: "Dynasty Ticker", path: "/about" },
   niko: {
-    status: "draft",
-    name: "", // TODO Niko: supply and approve your public byline.
-    bio: "", // TODO Niko: supply a factual public bio before publishing any personal work.
+    status: "published",
+    name: "Niko Skiouris",
+    role: "Creator of Dynasty Ticker",
+    bio: "Niko Skiouris created Dynasty Ticker to help dynasty fantasy football managers make more informed trade and roster decisions. His approach combines historical NFL production, player projections and completed fantasy trades to help managers understand player value and evaluate offers.",
     type: "Person",
     path: "/about",
   },
 };
 
 export const privateContact = {
-  status: "draft",
-  email: "", // TODO Niko: supply a monitored support/privacy address approved for public display.
+  status: "published",
+  email: "nikoskiouris@gmail.com",
 };
 
 const issueTracker = "https://github.com/nikoskiouris/Dynasty-Ticker/issues";
@@ -48,7 +49,7 @@ const sitePages = [
         heading: "How to check our work",
         paragraphs: [
           "The board refreshes daily. Each analysis keeps the date of its original data and links to the evidence behind the calculation. A link into the calculator uses current prices, so you can see whether the same offer still works after the board moves.",
-          "We publish under the Dynasty Ticker name. For a suspected mistake, send the page, data date and calculation through Contact. Corrections belong on the original page with a revised date. A change in today’s board alone leaves a dated example intact.",
+          "If you spot a mistake, use the Contact page to send us the page link, the date on the board and the calculation in question. Corrections belong on the original page with a revised date. A change in today’s board alone leaves a dated example intact.",
         ],
       },
     ],
@@ -62,25 +63,28 @@ const sitePages = [
     slug: "contact",
     type: "ContactPage",
     title: "Contact Dynasty Ticker",
-    description: "Report a pricing error, suggest a correction or flag a broken feature. Our issue tracker is public, so leave out personal and league details.",
+    description: "Get help with a trade calculation, suggest a correction, report a broken feature or make a privacy request.",
     sections: [
+      {
+        heading: "Support and privacy requests",
+        paragraphs: [
+          "For help with a calculation or a request to access, correct or delete your data, tell us which page you used and what you need. Please leave out passwords and private league links.",
+        ],
+        links: [
+          ...(privateContact.status === "published" ? [{ label: privateContact.email, href: "mailto:" + privateContact.email }] : []),
+          { label: "Read the privacy policy", href: "/privacy" },
+        ],
+      },
       {
         heading: "Report a problem",
         paragraphs: [
-          "Search the public GitHub issues for an existing report first. To open a new issue you’ll need a GitHub account. Include the player or pick, the date on the board, what you expected and what appeared. For a broken page, include your browser and device.",
-          "For an article correction, give the headline and the passage in question. A link to a public source or the steps you used to check the math will help us reproduce it.",
+          "You can also use GitHub for public reports. Keep usernames, league IDs, screenshots with personal details and private links out of public issues.",
+          "For a pricing issue, include the player or pick and the date on the board. For an article correction, give the headline and the passage in question. A link to a public source or the steps you used to check the math will help us reproduce it.",
         ],
         links: [
           { label: "Search public issues", href: issueTracker },
           { label: "Open a public issue on GitHub", href: issueTracker + "/new" },
         ],
-      },
-      {
-        heading: "Privacy requests",
-        paragraphs: [
-          "Keep usernames, league IDs, screenshots with personal details and private links out of public issues. If you need help with access, correction or deletion, ask for a private way to follow up without posting the data itself.",
-        ],
-        links: [{ label: "Read the privacy policy", href: "/privacy" }],
       },
     ],
     sources: [],
@@ -90,7 +94,7 @@ const sitePages = [
 
 // Explicit opt-in. New writing stays out of HTML, links and the sitemap until
 // it has a publication record. Dates here belong to the article, not the board.
-const firstEdition = { status: "published", authorId: "publisher", published: "2026-12-16", updated: "2026-12-16" };
+const firstEdition = { status: "published", authorId: "niko", published: "2026-12-16", updated: "2026-12-16" };
 const publication = {
   "pricing-a-2027-first": { ...firstEdition, next: "2027-first-trade-tape" },
   "2027-first-trade-tape": { ...firstEdition, next: "reading-trade-tape" },
@@ -113,7 +117,7 @@ const publication = {
 export const manifest = {
   version: 1,
   pages: sitePages.map(page => ({
-    ...page, ...firstEdition, path: "/" + page.slug,
+    ...firstEdition, authorId: "publisher", ...page, path: "/" + page.slug,
   })),
   articles: [...guides, ...notes, ...trades, ...profiles].map(story => ({
     ...story,

@@ -12,4 +12,4 @@ The site reads `manifest.js` at build time. The writing lives alongside it in gu
 
 Revisit the affected guide when the model, pick bands, trade filters or source coverage change. For a factual correction, keep the original source and publication date, explain the change in the article and advance its update date. A new market window deserves a new comparison. The daily price refresh leaves every published example intact.
 
-The first edition uses the Dynasty Ticker organization byline. Niko’s personal entry and support address have separate approval switches in the manifest. Only use an address intended for public display. Never include a reader’s private data in a public issue.
+The first edition credits Niko Skiouris on the articles and Dynasty Ticker as publisher. The approved bio and the support address have separate publication settings in the manifest. Only use an address intended for public display. Never include a reader’s private data in a public issue.

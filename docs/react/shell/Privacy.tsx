@@ -1,3 +1,4 @@
+import { privateContact } from "../../../content/manifest.js";
 import { SiteFooter } from "./SiteFooter";
 
 export function Privacy() {
@@ -29,10 +30,14 @@ export function Privacy() {
           Opt out of personalized ads through <a href="https://myadcenter.google.com/">Google My Ad Center</a>{" "}
           or, for participating partners, <a href="https://optout.aboutads.info/">AdChoices</a>.
         </p>
+        <h2>Privacy requests</h2>
         <p>
           For access, correction or deletion,{" "}
-          <a href="https://github.com/nikoskiouris/Dynasty-Ticker/issues">contact Dynasty Ticker</a>. Please
-          leave personal details out of public issues.
+          {privateContact.status === "published" ? (
+            <>email <a href={"mailto:" + privateContact.email}>{privateContact.email}</a></>
+          ) : (
+            <a href="/contact">contact Dynasty Ticker</a>
+          )}. Please leave personal details out of public issues.
         </p>
       </main>
       <SiteFooter />

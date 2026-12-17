@@ -1,7 +1,7 @@
 // This entry is loaded by Vite's build-time renderer only. The complete reading
 // experience, including navigation and tabular data, is in the response HTML.
 import { renderToStaticMarkup } from "react-dom/server";
-import { articles, authors, pages, privateContact } from "../../../content/manifest.js";
+import { articles, authors, pages } from "../../../content/manifest.js";
 import { Masthead } from "./Masthead";
 import { SiteFooter } from "./SiteFooter";
 
@@ -89,6 +89,12 @@ function Body({ entry, story }: { entry: Entry; story: boolean }) {
   const next = articles.find(item => item.slug === entry.next);
   return (
     <>
+      {entry.type === "AboutPage" && authors.niko.status === "published" && (
+        <section>
+          <h2>{authors.niko.name} — {authors.niko.role}</h2>
+          <p>{authors.niko.bio}</p>
+        </section>
+      )}
       {entry.sections?.map(({ heading, paragraphs, table, links }) => (
         <section key={heading}>
           <h2>{heading}</h2>
@@ -97,12 +103,6 @@ function Body({ entry, story }: { entry: Entry; story: boolean }) {
           {links && <Links items={links} />}
         </section>
       ))}
-      {entry.type === "AboutPage" && authors.niko.status === "published" && (
-        <section><h2>{authors.niko.name}</h2><p>{authors.niko.bio}</p></section>
-      )}
-      {entry.type === "ContactPage" && privateContact.status === "published" && (
-        <p>Email <a href={"mailto:" + privateContact.email}>{privateContact.email}</a> for private support.</p>
-      )}
       <section className="references" id="links">
         {entry.related.length > 0 && <>
           <h2>{story ? "Check today’s prices" : "More from Dynasty Ticker"}</h2>
