@@ -2,6 +2,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import http from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { publishedPaths } from "../content/manifest.js";
 import { isAssetLikePath, isSpaPath } from "../docs/modules/history-route.js";
 import { createMarketHandler, isMarketFile } from "../netlify/lib/market-data.js";
 import { createSharePageHandler } from "../netlify/lib/trade-share.js";
@@ -59,12 +60,19 @@ export function classifyRequest(pathname) {
   if (/^\/t\/[^/]+\/?$/.test(clean)) return { status: 200, file: fileAt("/shell.html"), fn: "trade-page" };
   if (/^\/og\/t\/[^/]+$/.test(clean)) return { status: 200, file: null, fn: "trade-card" };
   if (/^\/player\/[^/]+(\/[^/]+)?\/?$/.test(clean) && !isAssetLikePath(clean)) return { status: 200, file: fileAt("/shell.html"), fn: "player-page" };
+  // Match the exact editorial rewrites in dist/_redirects. Netlify normalizes
+  // trailing slashes. Never fall through to a 200 shell for a missing story.
+  const path = clean.replace(/\/$/, "");
+  if (publishedPaths.includes(path)) {
+    const file = fileAt(path + ".html");
+    if (file) return { status: 200, file };
+  }
   // Netlify's pretty URLs serve /privacy from privacy.html. The footer links
   // /privacy and /terms, so the local server does the same.
   const staticFile = clean === "/" ? null : (fileAt(clean) || (/^\/[a-z0-9-]+$/i.test(clean) ? fileAt(`${clean}.html`) : null));
   if (staticFile) return { status: 200, file: staticFile };
   if (clean === "/") return { status: 200, file: fileAt("/index.html") };
-  if (/^\/(players|trade|tape|methodology|leagues)\/$/.test(clean)) {
+  if (/^\/(players|trade|tape|methodology|leagues|privacy|terms)\/$/.test(clean)) {
     return { status: 200, file: fileAt(clean.slice(0, -1) + ".html") };
   }
   if (isSpaPath(clean)) return { status: 200, file: fileAt("/leagues.html") };

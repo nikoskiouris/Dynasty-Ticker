@@ -6,10 +6,11 @@ const tools = [
   { id: "rankings", href: "/players", label: "Rankings" },
   { id: "trade", href: "/trade", label: "Trade calculator" },
   { id: "tape", href: "/tape", label: "Trade Tape" },
+  { id: "analysis", href: "/analysis", label: "Analysis" },
   { id: "leagues", href: "/leagues", label: "My Leagues" },
 ] as const;
 
-export function Masthead({ ticker = false }: { ticker?: boolean }) {
+export function Masthead({ ticker = false, analysis = false }: { ticker?: boolean; analysis?: boolean }) {
   const active = useSyncExternalStore(subscribeToNavigation, getCurrentTool, () => null);
   return (
     <header className={`site-masthead ${styles.masthead}`}>
@@ -23,7 +24,7 @@ export function Masthead({ ticker = false }: { ticker?: boolean }) {
               key={tool.id}
               href={tool.href}
               data-tool={tool.id}
-              aria-current={active === tool.id ? "page" : undefined}
+              aria-current={(analysis ? "analysis" : active) === tool.id ? "page" : undefined}
             >
               {tool.label}
             </a>

@@ -8,6 +8,7 @@ import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
+import { LatestAnalysis } from "../shell/AnalysisLinks";
 import { MarketNote } from "./MarketNote";
 import styles from "./Rankings.module.css";
 import "../../rankings-watchlist.css";
@@ -355,6 +356,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
       {!view.card && !view.missing && (
         <>
           <h2 className="sr-only" id="rankings-heading">Player rankings</h2>
+          {showAnalysis && <LatestAnalysis />}
           <RankToolbar view={view} actions={actions} />
           {showAnalysis && (
             <button

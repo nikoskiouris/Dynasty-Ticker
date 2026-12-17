@@ -248,6 +248,8 @@
   to = "/leagues.html"
   status = 200
 
+# The build adds exact /analysis, published /analysis/<slug>, /about and
+# /contact rules to dist/_redirects. Unpublished URLs must reach this 404.
 [[redirects]]
   from = "/*"
   to = "/404.html"

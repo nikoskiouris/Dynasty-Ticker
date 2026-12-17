@@ -2,6 +2,7 @@
 // canonical and og:/twitter: tags, so link previews (iMessage, Slack, Discord,
 // X) and crawlers that skip JS see the player instead of the home page.
 // The app sets the same title and canonical once it runs.
+import { readingList } from "../../content/manifest.js";
 import { formatNumber as formatValue } from "../../docs/modules/html.js";
 import { playerAnalysis } from "../../docs/modules/player-analysis.js";
 import { valuationStamp } from "../../docs/modules/value-scale.js";
@@ -70,6 +71,7 @@ function playerPreview(payload, id) {
   if (!analysis) return "";
   const { date, peer, outlook, comparison } = analysis;
   const peerUrl = peer && pathForPlace({ playerId: peer.playerId, playerName: peer.name });
+  const study = readingList.find(item => item.playerId === id);
   const e = escapeMarkup;
   return `<article class="player-analysis">
     <h1>${e(row.name)}</h1>
@@ -78,6 +80,7 @@ function playerPreview(payload, id) {
     <h2>Where the value comes from</h2>
     <p>${e(outlook)}</p>
     ${peer ? `<p>The closest ${e(row.position)} by value is <a href="${e(peerUrl)}">${e(peer.name)}</a> (${e(formatValue(peer.value))}). ${e(comparison)}</p>` : ""}
+    ${study ? `<p>Player study · <a href="${e(study.path)}">${e(study.title)}</a></p>` : ""}
     <p class="analysis-source">${date ? `<time datetime="${e(date)}">${e(date)}</time> UTC · ` : ""}<a href="/methodology">How we value players</a></p>
   </article>`;
 }

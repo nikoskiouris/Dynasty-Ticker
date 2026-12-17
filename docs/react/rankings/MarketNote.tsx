@@ -1,3 +1,4 @@
+import { AnalysisLink } from "../shell/AnalysisLinks";
 // Dated editorial example. Both price and factor splits come from
 // docs/data/player_values.json at 95a8f1c and b505947, independent of today's board.
 export function MarketNote() {
@@ -19,6 +20,7 @@ export function MarketNote() {
           to his 58.5 PPR points over those five games, you’d capture little of that gain. A rebuilding team
           had even less reason to pay the higher price.
         </p>
+        <p><AnalysisLink slug="josh-jacobs-december-move">Compare Jacobs with Etienne and Charbonnet</AnalysisLink></p>
         <a href="/methodology#players">How we value a starting lineup</a>
       </div>
     </article>
