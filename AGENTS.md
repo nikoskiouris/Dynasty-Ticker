@@ -55,7 +55,8 @@ What follows from that:
 These apply to every agent (Cursor, Claude Code, or any other). How to record: `.cursor/skills/ship-with-demo/SKILL.md`.
 
 - Manually verify changes yourself without creating or running automated test suites.
-- Every change ships with a demo video that shows what changed and how it works, including changes with nothing on screen (docs, tests, scripts, data jobs): show the diff, the terminal, or the page that proves the result. After you put up or update a PR, show the owner the video. Embed it in the PR when your tools can upload it; otherwise send it in the final reply.
+- Use the Capture plugin for every PR. Show the changed behavior, or the diff and terminal output for docs, scripts, and data changes. Refresh the demo when a PR update changes what it shows.
+- Include the video in the PR description and share it with the owner. If uploading is unavailable, name the local export in the PR and deliver it in the final reply.
 - A demo video is not usability evidence (see Proving a change).
 - Claude Code sessions save demos under `pr-artifacts/`; Cursor uses `/opt/cursor/artifacts/`. Name the file in the PR either way.
 - A launch video, only when the owner asks for one, follows `.cursor/skills/brag/SKILL.md`.
