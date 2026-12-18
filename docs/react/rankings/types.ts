@@ -9,11 +9,13 @@ export interface Projection {
   remainingGames?: number;
   actualPpr?: number;
   gamesPlayed?: number;
+  teamGames?: number;
   recentPpr?: number;
   recentTeamGames?: number;
 }
 
 interface PlayerModel {
+  team?: string;
   experience?: number;
   projection?: Projection;
   draftPick?: number;
@@ -64,6 +66,7 @@ export interface RankView {
   failed: boolean;
   missing: boolean;
   emptyLabel: string;
+  suggestion?: RankRow | null;
   query: string;
   sort: string;
   position: string;

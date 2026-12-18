@@ -10,27 +10,32 @@ export function hasPlayerAnalysis(row) {
     && cents(factors.lineup + factors.future + factors.draft) === cents(row.value);
 }
 
+// A season projection is a separate input. Its feed has no reliable count
+// of appearances. Only average points over the matching recorded window.
+export function pointsPerGame(total, games) {
+  return Number.isFinite(total) && Number.isInteger(games) && games > 0 ? total / games : undefined;
+}
+
 function outlook(row, replacement) {
-  const { name, model, position, value } = row;
+  const { model, position } = row;
   const { lineup, future, draft } = model.factors;
-  const projection = model.projection?.remainingPpr;
+  const { remainingPpr, remainingGames } = model.projection || {};
+  const forecast = pointsPerGame(remainingPpr, remainingGames);
   const lines = [];
-  if (Number.isFinite(projection) && model.projection.remainingGames > 0) {
-    const baseline = Number.isFinite(replacement)
-      ? `, compared with ${number(Math.round(replacement * 10) / 10)} for a replacement ${position}`
+  if (forecast !== undefined) {
+    const baseline = pointsPerGame(replacement, remainingGames);
+    const comparison = baseline !== undefined
+      ? `, compared with ${number(baseline)} at ${position} replacement level`
       : "";
-    lines.push(`We project ${number(projection)} PPR points for ${name} over the rest of this season${baseline}.`);
+    lines.push(`We project ${number(forecast)} PPR points per remaining team game${comparison}.`);
   }
-  if (lineup && (future || draft)) {
-    lines.push(`Of the ${points(value)} for ${name}, this season contributes ${number(lineup)} and the next two seasons contribute ${number(future + draft)}.`);
-  } else if (lineup) {
-    lines.push(`The model attributes the full score of ${number(value)} to the projected lineup advantage this season.`);
+  const now = cents(lineup);
+  const later = cents(future + draft);
+  if (now === later) {
+    lines.push("This season and the next two contribute equally to his value.");
   } else {
-    lines.push(`The next two seasons account for the full score of ${number(value)}. The model gives ${name} no credit for a lineup advantage this season.`);
-  }
-  if (draft) {
-    const pick = model.draftPick > 0 ? ` (pick ${model.draftPick})` : "";
-    lines.push(`His NFL draft position${pick} accounts for ${points(draft)}. That estimate carries less weight as he plays more games.`);
+    const share = now && later ? "Most" : "All";
+    lines.push(`${share} of his value comes from ${now > later ? "this season" : "the next two seasons"}.`);
   }
   return lines.join(" ");
 }
@@ -43,20 +48,20 @@ function compare(row, peer) {
   const now = cents(higher.model.factors.lineup) - cents(lower.model.factors.lineup);
   const later = gap - now;
   if (!gap && !now) {
-    const first = row.model.projection?.remainingPpr;
-    const second = peer.model.projection?.remainingPpr;
-    if (Number.isFinite(first) && Number.isFinite(second) && first !== second) {
-      return `They have the same dynasty value. For a short-term fill-in, compare their rest-of-season forecasts of ${number(first)} PPR points for ${row.name} and ${number(second)} for ${peer.name}.`;
+    const [first, second] = [row, peer].map(({ model: { projection: p } }) =>
+      pointsPerGame(p?.remainingPpr, p?.remainingGames));
+    if (first !== undefined && second !== undefined && number(first) !== number(second)) {
+      return `Same dynasty value. We project ${number(first)} PPR points per team game for ${row.name} and ${number(second)} for ${peer.name}.`;
     }
     return "Both carry the same value this season and the same combined value over the next two.";
   }
   const lead = gap ? `${higher.name} leads by ${points(gap / 100)} overall.` : "Their overall values match.";
   if (now < 0 || later < 0) {
     const [first, second] = now < 0 ? [lower, higher] : [higher, lower];
-    return `${lead} For a playoff push, ${first.name} has the edge this season by ${points(Math.abs(now) / 100)}. ${second.name} leads by ${number(Math.abs(later) / 100)} over the next two.`;
+    return `${first.name} leads by ${points(Math.abs(now) / 100)} this season. ${second.name} leads by ${number(Math.abs(later) / 100)} over the next two.`;
   }
   if (!now || !later) return `${lead} The entire difference comes from ${now ? "this season" : "the next two seasons"}.`;
-  return `${lead} The gap is ${number(now / 100)} this season and ${number(later / 100)} across the next two seasons.`;
+  return `${higher.name} leads by ${points(now / 100)} this season and ${number(later / 100)} over the next two.`;
 }
 
 // The initial document and interactive rankings use this same board analysis.

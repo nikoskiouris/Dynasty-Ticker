@@ -72,7 +72,7 @@ export function classifyRequest(pathname) {
   const staticFile = clean === "/" ? null : (fileAt(clean) || (/^\/[a-z0-9-]+$/i.test(clean) ? fileAt(`${clean}.html`) : null));
   if (staticFile) return { status: 200, file: staticFile };
   if (clean === "/") return { status: 200, file: fileAt("/index.html") };
-  if (/^\/(players|trade|tape|methodology|leagues|privacy|terms)\/$/.test(clean)) {
+  if (/^\/(players|trade|tape|start-sit|methodology|leagues|privacy|terms)\/$/.test(clean)) {
     return { status: 200, file: fileAt(clean.slice(0, -1) + ".html") };
   }
   if (isSpaPath(clean)) return { status: 200, file: fileAt("/leagues.html") };

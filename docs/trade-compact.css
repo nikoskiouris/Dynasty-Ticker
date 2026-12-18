@@ -39,8 +39,27 @@
   font: 400 13px/1.4 var(--font-ui);
 }
 #calculator-shell .talk-form { gap: 6px; }
+#calculator-shell .quick-offer { min-width: 0; border-block: 1px solid var(--board-rule); }
+#calculator-shell .quick-offer .talk-log:not(:empty) { margin-top: 12px; }
+#calculator-shell .quick-offer .talk-chip { max-width: 100%; height: auto; white-space: normal; }
+#calculator-shell .offer-preview { display: grid; gap: 8px; }
+#calculator-shell .offer-preview .calc-actions { margin: 0; }
+#calculator-shell .offer-preview .offer-apply, #calculator-shell .apply-adjustment {
+  min-height: var(--tap-min);
+  max-width: 100%;
+  padding: 5px 12px;
+  border: 1px solid var(--board-green);
+  border-radius: 5px;
+  background: var(--board-green);
+  color: white;
+  font: 600 13px/1.35 var(--font-ui);
+}
 #trade-talk-label { margin: 0; color: var(--board-muted); font: 500 13px/1.4 var(--font-ui); }
 #calculator-shell .talk-row { display: flex; align-items: stretch; gap: 8px; }
+#calculator-shell .talk-row input { min-width: 0; padding-inline: 10px; }
+@media (max-width: 500px) {
+  #calculator-shell .talk-row { flex-direction: column; }
+}
 #calculator-shell .talk-row .talk-send {
   position: static;
   width: auto;
@@ -52,17 +71,29 @@
   color: white;
   font: 600 13px/1.3 var(--font-ui);
 }
+#calculator-shell .smart-trade-search { padding: 10px; }
+#calculator-shell .trade-search-status {
+  display: block;
+  margin-top: 8px;
+  color: var(--board-muted);
+  font: 500 13px/1.4 var(--font-ui);
+}
 #calculator-shell .smart-trade-list {
-  margin: 0;
+  margin: 6px 0 0;
   border: 1px solid var(--board-rule);
   border-radius: 5px;
   background: var(--panel);
 }
 #calculator-shell .smart-trade-option {
-  min-height: 46px;
+  width: 100%;
+  min-height: 50px;
   gap: 8px;
-  padding: 4px 10px;
-  border-color: var(--board-rule);
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--board-rule);
+  border-radius: 0;
+  background: var(--panel);
+  text-align: left;
 }
 #calculator-shell .smart-trade-option:last-child { border-bottom: 0; }
 #calculator-shell .smart-trade-option:hover { background: var(--board-tint); }
@@ -70,15 +101,10 @@
 #calculator-shell .smart-trade-name { color: var(--board-ink); font: 700 var(--board-name-size)/1.2 var(--font-ui); }
 #calculator-shell .smart-trade-name small { margin-top: 2px; color: var(--board-muted); font: 400 11px/1.25 var(--font-ui); }
 #calculator-shell .smart-trade-add {
-  min-width: 54px;
-  width: auto;
-  min-height: 36px;
-  padding: 2px 8px;
-  border: 1px solid var(--board-rule);
-  border-radius: 5px;
-  background: var(--panel);
+  min-height: 0;
+  padding: 0;
   color: var(--board-green);
-  font: 600 12px/1.3 var(--font-ui);
+  font: 650 13px/1.3 var(--font-ui);
 }
 #calculator-shell .calc-pane {
   gap: 0;
@@ -102,7 +128,7 @@
   color: var(--board-header-ink);
 }
 #calculator-shell .draft-pane-title h3 { margin: 0; color: inherit; font: 700 14px/1.25 var(--font-ui); }
-#calculator-shell .draft-pane-title small, #calculator-shell .draft-value-label {
+#calculator-shell .draft-value-label {
   font: 600 11px/1.25 var(--font-ui);
 }
 #calculator-shell .draft-value-label { margin-right: 39px; }
@@ -154,8 +180,8 @@
     transition: background-color 220ms ease-out;
   }
 }
-#calculator-shell .pick-slot-control { display: inline-flex; align-items: center; gap: 7px; margin: 3px 12px 3px 0; font: 550 13px/1.4 var(--font-ui); }
-#calculator-shell .pick-slot-control select { width: auto; min-height: 36px; padding: 3px 8px; }
+#calculator-shell .pick-slot-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 3px 12px 3px 0; font: 550 13px/1.4 var(--font-ui); }
+#calculator-shell .pick-slot-control select { width: auto; min-height: 36px; padding: 3px 32px 3px 8px; }
 #calculator-shell .trade-fairness-track { margin: 15px 25px 12px; border-color: var(--line-strong); }
 #calculator-shell .trade-fairness-marker { z-index: 1; background: var(--green); }
 #calculator-shell .trade-fairness-stop {
@@ -193,19 +219,7 @@
   font: 600 13px/1.3 var(--font-ui);
 }
 #calculator-shell .calc-actions .trade-advice-btn, #calculator-shell .calc-actions .shared-edit-btn { background: var(--green); color: white; border-radius: 4px; }
-#calculator-shell .draft-add-focus {
-  align-self: flex-start;
-  width: auto;
-  min-height: 38px;
-  margin: 0;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--board-green);
-  font: 600 13px/1.3 var(--font-ui);
-}
-#calculator-shell .calc-actions button:hover, #calculator-shell .draft-add-focus:hover { background: var(--panel-soft); color: var(--text); }
+#calculator-shell .calc-actions button:hover { background: var(--panel-soft); color: var(--text); }
 #calculator-shell .calc-actions .shared-edit-btn { min-height: var(--tap-min); }
 #calculator-shell .calc-actions .shared-new-link {
   display: inline-flex;
@@ -226,7 +240,7 @@
 .trade-advice-panel h2 { font: 700 21px/1.2 var(--font-ui); }
 .trade-advice-section { border-top: 1px solid var(--board-rule); }
 @media (max-width: 620px), (pointer: coarse) {
-  #calculator-shell :is(.draft-add-focus, .smart-trade-add, .selected-token .selected-token-remove, .calc-actions button) { min-height: var(--tap-min); }
+  #calculator-shell :is(.selected-token .selected-token-remove, .calc-actions button) { min-height: var(--tap-min); }
 }
 @media (max-width: 600px) {
   #calculator-shell { gap: 12px; }

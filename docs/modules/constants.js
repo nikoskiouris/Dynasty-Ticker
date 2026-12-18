@@ -4,39 +4,41 @@ export const SLEEPER_AVATAR_BASE = "https://sleepercdn.com/avatars/thumbs/";
 // key has not changed, so a Sunday designation does not sit until next week.
 export const PLAYERS_CACHE_TTL_MS = 1000 * 60 * 60 * 6;
 export const SIM_ITERATIONS = 4000;
-// Three tabs: Check a trade, Find a trade, My team.
-// Check a trade and Find a trade are two rooms of the trades page; the player
-// board lives under Check a trade. Old page and room names stay as aliases so
-// existing links still open.
-export const PAGE_IDS = ["home", "trades", "leagues", "league"];
+// The rankings and calculator share the trades page. Legacy rooms stay as aliases.
+export const PAGE_IDS = ["home", "trades", "leagues", "league", "start-sit"];
 export const DEFAULT_PAGE = "home";
 export const HOME_ROOM = "team";
 export const PAGE_LABELS = {
   home: "Home",
+  "start-sit": "Start/Sit",
   leagues: "My Leagues",
   trades: "Trade Calculator",
   league: "My Leagues",
 };
 export const PAGE_HINTS = {
   home: "Choose a tool",
+  "start-sit": "Choose a weekly starter",
   leagues: "Choose your Sleeper league",
   trades: "Is this trade fair?",
   league: "Roster, standings, and playoff odds",
 };
 export const PAGE_ROOMS = {
   home: ["home"],
+  "start-sit": ["comparison"],
   leagues: ["picker"],
   trades: ["calculator"],
   league: ["hub", "standings", "team", "trades", "history"],
 };
 export const DEFAULT_ROOMS = {
   home: "home",
+  "start-sit": "comparison",
   leagues: "picker",
   trades: "calculator",
   league: "hub",
 };
 export const ROOM_LABELS = {
   home: { home: "Home" },
+  "start-sit": { comparison: "Start/Sit" },
   leagues: { picker: "My Leagues" },
   trades: {
     calculator: "Trade Calculator",

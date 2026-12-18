@@ -17,6 +17,10 @@ export const DEFAULT_DESCRIPTION =
   "Trade Calculator, Player Rankings and tools for your Sleeper league. Values optimized for 12-team Superflex PPR dynasty.";
 
 export const PAGE_META = {
+  "start-sit": {
+    title: PAGE_LABELS["start-sit"],
+    description: "Compare weekly PPR floors and ceilings to choose a starter for your matchup.",
+  },
   leagues: {
     title: PAGE_LABELS.leagues,
     description: "Find your Sleeper league by username or league ID to check lineups, standings, trades and history.",

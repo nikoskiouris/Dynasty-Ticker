@@ -18,7 +18,7 @@ export default async function sitemap() {
 
 // The bundled fallback and the daily function use identical canonical rules.
 export function renderSitemap(board) {
-  const pages = ["/players", "/trade", "/methodology", "/tape", "/privacy", "/terms", ...publishedPaths];
+  const pages = ["/players", "/trade", "/methodology", "/tape", "/start-sit", "/privacy", "/terms", ...publishedPaths];
   for (const [assetId, model] of Object.entries(board.players)) {
     const id = /^player:([1-9]\d{0,11})$/.exec(assetId)?.[1];
     if (!id || !hasPlayerAnalysis({ model, value: board.sf[assetId] })) continue;

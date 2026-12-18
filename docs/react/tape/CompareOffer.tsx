@@ -18,7 +18,8 @@ export function readOffer(offer: string | null, asset: RankRow, tape: Tape) {
   return rows;
 }
 
-export function CompareOffer({ tape, asset, rows, update }: {
+export function CompareOffer({ tape, asset, rows, update, team }: {
+  team: 1 | 2;
   tape: Tape; asset: RankRow; rows: RankRow[]; update: (rows: RankRow[]) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -40,14 +41,15 @@ export function CompareOffer({ tape, asset, rows, update }: {
       </button>
       {rows.length > 0 && <>
         <button onClick={() => { update([]); setQuery(""); }}>Clear offer</button>
-        <a href={dealHref([[asset], rows])} target="_blank" rel="noopener noreferrer">Open in calculator ↗</a>
+        <a href={dealHref(team === 2 ? [rows, [asset]] : [[asset], rows])}>Open in calculator →</a>
       </>}
     </div>
+    {rows.length > 0 && <p>Team {team} receives {asset.name}. Team {3 - team} receives {rows.map(r => r.name).join(" + ")}.</p>}
     {editing && <div className={s.editor}>
       {rows.map((row, i) => <button className={s.chip} key={i} aria-label={"Remove " + row.name}
         onClick={() => update(rows.filter((_, j) => i !== j))}>{row.name} ×</button>)}
       {rows.length < SHARE_MAX_SIDE && <>
-        <input autoFocus type="search" ref={input} value={query} onChange={e => setQuery(e.target.value)}
+        <input id="tape-offer" autoFocus type="search" ref={input} value={query} onChange={e => setQuery(e.target.value)}
           aria-label={"Add to offer for " + asset.name} placeholder="Add a player or pick"
           onKeyDown={e => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing && matches.length) add(matches[0]);

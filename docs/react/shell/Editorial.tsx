@@ -117,7 +117,7 @@ function Body({ entry, story }: { entry: Entry; story: boolean }) {
       {story && (
         <nav className="jump" aria-label="Research tools">
           <a href="/players">Rankings</a>
-          <a href="/trade">Trade calculator</a>
+          <a href="/trade">Trade Calculator</a>
           <a href="/tape">Trade Tape</a>
           <a href="/methodology">Methodology</a>
         </nav>
