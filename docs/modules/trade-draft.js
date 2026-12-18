@@ -322,9 +322,9 @@ export function evenUpTradePick({ giveValues = [], getValues = [], picks = [] } 
 
 // The restore strip is only for an explicit clear. Later edits keep the same
 // sentence, which stays true, and never claim the board is still empty.
-export function draftNoticeText({ note = "", saved = null, voice = null } = {}) {
+export function draftNoticeText({ note = "", saved = null, voice = null, displayName } = {}) {
   if (!saved || isDraftEmpty(saved)) return "";
-  const summary = draftSummaryLine(saved);
+  const summary = draftSummaryLine(saved, displayName);
   const claimsClear = /cleared both sides/i.test(String(note || ""));
   if (claimsClear) {
     if (voice) {
@@ -341,8 +341,8 @@ export function draftNoticeText({ note = "", saved = null, voice = null } = {}) 
   return summary ? `${lead} Saved: ${summary}.` : lead;
 }
 
-export function draftSummaryLine(draft) {
-  const names = (items) => (items || []).map((item) => item.name).filter(Boolean);
+export function draftSummaryLine(draft, displayName = item => item.name) {
+  const names = (items) => (items || []).map(displayName).filter(Boolean);
   const give = names(draft?.left);
   const get = names(draft?.right);
   if (!give.length && !get.length) return "";

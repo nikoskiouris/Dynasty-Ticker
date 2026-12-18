@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { formatNumber } from "../../modules/html.js";
+import { pointsPerGame } from "../../modules/player-analysis.js";
 import { filterRankRows } from "../../modules/ranks.js";
 import { playerValueTrend } from "../../modules/value-scale.js";
 import { PlayerFace } from "../PlayerFace";
@@ -76,11 +77,22 @@ function Matchup({
         },
       });
     }
-    metrics.push({
-      label: `${season} projected PPR`,
-      read: (player) =>
-        numberCell(player.model?.projection?.season === season ? player.model.projection.seasonPpr : null),
-    });
+    metrics.push(
+      {
+        label: `${season} PPR per appearance`,
+        read: (player) => {
+          const p = player.model?.projection;
+          return numberCell(p?.season === season ? pointsPerGame(p.actualPpr, p.gamesPlayed) : null);
+        },
+      },
+      {
+        label: `Remaining PPR per team game${seasons.length > 1 ? ` (${season})` : ""}`,
+        read: (player) => {
+          const p = player.model?.projection;
+          return numberCell(p?.season === season ? pointsPerGame(p.remainingPpr, p.remainingGames) : null);
+        },
+      }
+    );
   }
   const canTrade = first.value > 0 && second.value > 0;
   return (
@@ -109,8 +121,8 @@ function Matchup({
       </table>
       <p className={styles.note}>
         {seasons.length
-          ? "PPR projections from Sleeper."
-          : "Sleeper projections are unavailable for both players."}
+          ? "Sleeper supplies scoring and weekly projections. Dynasty Ticker forecasts the remaining games."
+          : "Scoring and projections are unavailable for both players."}
       </p>
       <button
         type="button"
@@ -156,6 +168,7 @@ export function PlayerComparisonPanel({
       <label className={styles.search}>
         Compare with
         <input
+          name="compare-player"
           type="search"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}

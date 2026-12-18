@@ -21,6 +21,7 @@ FIXED = [
     ("/players", "daily", "1.0"),
     ("/methodology", "monthly", None),
     ("/tape", "daily", None),
+    ("/start-sit", "weekly", None),
 ]
 
 

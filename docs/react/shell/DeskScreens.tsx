@@ -186,7 +186,7 @@ function LeagueDirectory() {
             My <em>Leagues</em>
           </h1>
           <p className="almanac-cover-deck">
-            Open a league to see roster values, weekly matchups, and standings.
+            See rosters, matchups and standings. Use <a href="/start-sit">Start/Sit</a> without a league.
           </p>
         </div>
       </header>
@@ -202,7 +202,7 @@ function LeagueDirectory() {
           <dl>
             <div>
               <dt>Lineup</dt>
-              <dd>Compare projected starters and bench players during the season.</dd>
+              <dd>Check weekly start/sit decisions for your Sleeper roster.</dd>
             </div>
             <div>
               <dt>Standings</dt>
@@ -230,6 +230,15 @@ export function DeskScreens() {
       <PlayerTools />
       <LeagueRooms />
       <LeagueDirectory />
+      <section
+        id="start-sit-page"
+        className="workspace-page app-page hidden"
+        data-page="start-sit"
+        aria-labelledby="start-sit-heading"
+        hidden
+      >
+        <div id="start-sit-content" />
+      </section>
     </>
   );
 }

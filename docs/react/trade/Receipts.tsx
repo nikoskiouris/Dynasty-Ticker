@@ -47,8 +47,8 @@ export function Receipts({ offer, basis, players }: ReceiptProps) {
         </summary>
         <div className="receipt-evidence">
           {offerLinks(offer, basis.nameMap).map(({ name, href }) => (
-            <a key={href} className="receipt-tape-link" href={href} target="_blank" rel="noopener noreferrer">
-              Compare this offer with real returns for {name} ↗
+            <a key={href} className="receipt-tape-link" href={href}>
+              Compare this offer with real returns for {name} →
             </a>
           ))}
           {!result ? (

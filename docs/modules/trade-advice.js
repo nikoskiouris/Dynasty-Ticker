@@ -1,4 +1,5 @@
 import { formatNumber } from "./html.js";
+import { pointsPerGame } from "./player-analysis.js";
 import { draftVerdictModel } from "./trade-draft.js";
 import { formatGenericPickAssetLabel, parsePickAssetId } from "./values.js";
 import { verdictLineNamed } from "./verdict-copy.js";
@@ -56,16 +57,20 @@ function lineupAdvice({ draft, players, replacements, receivers }) {
     for (const { assetId, name } of incoming) {
       const player = players?.[assetId];
       const { season, remainingGames, remainingPpr } = player?.projection || {};
-      if (!season || !name || !(remainingGames > 0) || !Number.isFinite(remainingPpr)) continue;
+      const ppg = pointsPerGame(remainingPpr, remainingGames);
+      if (!season || !name || ppg === undefined) continue;
+      // Replacement is a position-wide total. Express the gap over this
+      // player's schedule even when other clubs have a different bye.
       const baseline = replacements?.[player.position];
-      const margin = Number.isFinite(baseline) ? remainingPpr - baseline : null;
-      forecasts.push({ name, position: player.position, receiver: receivers[side], season, remainingGames, remainingPpr, margin });
+      const margin = Number.isFinite(baseline) ? (remainingPpr - baseline) / remainingGames : null;
+      forecasts.push({ name, position: player.position, receiver: receivers[side], season, remainingGames, ppg, margin });
     }
-    forecasts.sort((a, b) => (b.margin ?? -Infinity) - (a.margin ?? -Infinity) || b.remainingPpr - a.remainingPpr);
+    forecasts.sort((a, b) => (b.margin ?? -Infinity) - (a.margin ?? -Infinity) || b.ppg - a.ppg);
     clipped ||= forecasts.length > 2;
     rows.push(...forecasts.slice(0, 2));
   }
-  if (clipped) notes.push("Showing the top two available projections per team by margin over replacement.");
+  if (rows.length) notes.push("Both columns use the player’s remaining team games. The gap is against replacement at his position.");
+  if (clipped) notes.push("Showing each side’s top two by gap.");
   const extra = counts.left - counts.right;
   if (extra) {
     const side = extra > 0 ? "left" : "right";
@@ -73,7 +78,7 @@ function lineupAdvice({ draft, players, replacements, receivers }) {
     notes.push(`${receivers[side]} takes on ${slots} extra roster ${slots === 1 ? "spot" : "spots"}.`);
   }
   if (!rows.length && !notes.length) return null;
-  return { id: "lineup", title: rows.length ? "Rest-of-season projections" : "Roster spots", rows, lines: [], note: notes.join(" ") };
+  return { id: "lineup", title: rows.length ? "Dynasty Ticker · Rest of season" : "Roster spots", rows, lines: [], note: notes.join(" ") };
 }
 
 export function buildTradeAdvice({ verdictLine = "", fair, alreadyClose, evenUp, lighter = "the side receiving less", context } = {}) {

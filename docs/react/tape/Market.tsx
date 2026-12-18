@@ -9,7 +9,7 @@ import { Portrait } from "./Portrait";
 import s from "./Tape.module.css";
 
 type Select = (row: RankRow) => void;
-type Props = { asset: RankRow; tape: Tape; offer: string | null; select: Select; updateOffer: (rows: RankRow[]) => void };
+type Props = { team: 1 | 2; asset: RankRow; tape: Tape; offer: string | null; select: Select; updateOffer: (rows: RankRow[]) => void };
 const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const names = (rows: RankRow[]) => rows.map(row => row.name).join(" + ");
 const total = (rows: RankRow[]) => rows.every(row => row.value > 0)
@@ -125,7 +125,7 @@ function ReturnChart({ asset, bars, selected, pin, offer }: {
   </>;
 }
 
-export function Market({ asset, tape, offer, select, updateOffer }: Props) {
+export function Market({ asset, tape, team, offer, select, updateOffer }: Props) {
   const [mode, setMode] = useState("All");
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(6);
@@ -171,7 +171,7 @@ export function Market({ asset, tape, offer, select, updateOffer }: Props) {
         : <p className={s.empty}>{!deals.length ? "No trades for this asset in the sample."
           : "No fully priced solo trades to chart. See the completed deals below."}</p>}
       {offer !== null && (!offerPoint || !bars.length) && <p className={s.empty}>This offer can’t be compared with the available trades.</p>}
-      {bars.length > 0 && <CompareOffer tape={tape} asset={asset} rows={rows} update={updateOffer} />}
+      {(bars.length > 0 || rows.length > 0) && <CompareOffer team={team} tape={tape} asset={asset} rows={rows} update={updateOffer} />}
     </section>
     {deals.length > 0 && <>
       <div className={s.controls}>
@@ -179,7 +179,7 @@ export function Market({ asset, tape, offer, select, updateOffer }: Props) {
           {tabs.map(([label, count]) => <button key={label} aria-pressed={mode === label}
             onClick={() => change(label, filter)}>{label} <span>{count}</span></button>)}
         </div>
-        <select aria-label="Filter by assets in return" value={filter} onChange={e => change(mode, e.target.value)}>
+        <select id="tape-return-type" aria-label="Filter by assets in return" value={filter} onChange={e => change(mode, e.target.value)}>
           <option value="">All returns</option>
           {["QB", "RB", "WR", "TE", "PICK"].map(type =>
             <option value={type} key={type}>With {type === "PICK" ? "picks" : type}</option>)}

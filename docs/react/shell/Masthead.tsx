@@ -4,10 +4,11 @@ import styles from "./Masthead.module.css";
 
 const tools = [
   { id: "rankings", href: "/players", label: "Rankings" },
-  { id: "trade", href: "/trade", label: "Trade calculator" },
-  { id: "tape", href: "/tape", label: "Trade Tape" },
+  { id: "trade", href: "/trade", label: "Trade calculator", short: "Trade" },
+  { id: "tape", href: "/tape", label: "Trade Tape", short: "Tape" },
   { id: "analysis", href: "/analysis", label: "Analysis" },
-  { id: "leagues", href: "/leagues", label: "My Leagues" },
+  { id: "leagues", href: "/leagues", label: "My Leagues", short: "Leagues" },
+  { id: "start-sit", href: "/start-sit", label: "Start/Sit" },
 ] as const;
 
 export function Masthead({ ticker = false, analysis = false }: { ticker?: boolean; analysis?: boolean }) {
@@ -26,7 +27,10 @@ export function Masthead({ ticker = false, analysis = false }: { ticker?: boolea
               data-tool={tool.id}
               aria-current={(analysis ? "analysis" : active) === tool.id ? "page" : undefined}
             >
-              {tool.label}
+              {"short" in tool ? <>
+                <span className={styles.full}>{tool.label}</span>
+                <span className={styles.short}>{tool.short}</span>
+              </> : tool.label}
             </a>
           ))}
         </nav>

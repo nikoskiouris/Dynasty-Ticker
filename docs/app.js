@@ -1,4 +1,5 @@
 import { createElement, Fragment } from "react";
+import { StartSitScreen } from "./react/start-sit/StartSitScreen";
 import { renderInto, unmountFrom } from "./react/render";
 import { TeamHeader, PowerDashboard, TeamHighlights, RosterDirectory, RosterSheet } from "./react/league/Team";
 import { LeagueBack, LeaguePicker, ManagerOptions } from "./react/league/LeaguePicker";
@@ -19,7 +20,6 @@ import { leagueArchive, readDeskSnapshot, saveDeskSnapshot } from "./modules/lea
 import { buildTradeAdvice } from "./modules/trade-advice.js";
 import { closeTradeAdvice, onTradeAdviceBack, openTradeAdvice, tradeAdviceOpen } from "./react/trade/Advice";
 import { BrokenShare, Calculator, TradeLoading } from "./react/trade/Calculator";
-import { tradeSearch } from "./react/trade/TradeSearch";
 import { draftAssetKey, recordTalkEdit, reduceDraft, talkDraftKey, undoTalkEdit } from "./modules/draft-reducer.ts";
 import { tradeLogView, showTradeDateGrade } from "./modules/trade-log.js";
 import { restoreRivalryComparison } from "./react/almanac/Rivalries.tsx";
@@ -145,7 +145,6 @@ import {
 } from "./modules/value-calc.js";
 import {
   TRADE_TALK_MAX,
-  TRADE_EXAMPLE,
   applyTradeTalk,
   parseTradeTalk,
   priceNeighbors,
@@ -260,6 +259,8 @@ import { renderRankings, renderRankAssetDialog } from "./react/rankings/Rankings
 import {
   buildRankBoard,
   RANK_PAGE_SIZE,
+  RANK_POSITIONS,
+  RANK_SORTS,
   RANK_WATCH_PREFIX,
   readRankWatchlist,
   rankView,
@@ -498,7 +499,6 @@ document.addEventListener("input", (event) => {
 el.leagueId?.addEventListener("input", () => setFieldError(el.leagueId, el.leagueIdError, ""));
 el.workspace?.addEventListener("click", handleWorkspaceClick);
 el.workspace?.addEventListener("keydown", handleWorkspaceKeydown);
-el.workspace?.addEventListener("pointerdown", handleWorkspacePointerDown);
 el.workspace?.addEventListener("change", handleWorkspaceChange);
 el.workspace?.addEventListener("focusout", () => {
   // Focus lands after focusout; a tap on another field keeps the render held.
@@ -571,7 +571,6 @@ document.addEventListener("submit", (event) => {
   requestFindLeagues();
 });
 
-let selectedTradeSearchSide = "";
 let valuesLoadFailed = false;
 let leagueMissing = false;
 let sleeperUnreachable = false;
@@ -609,6 +608,15 @@ setAnalyticsAdapter(createBeaconAdapter());
 // Capture chapter links before league boot normalizes the address.
 let requestedArchiveChapter = archiveChapterFromUrl(window.location);
 let tradeHistoryLocation = tradeHistoryFromUrl(window.location);
+const RANK_LIST_KEY = "dynasty_ticker_rank_list_v1";
+window.addEventListener("pagehide", () => {
+  const { query, playerPosition, sort } = state.ranks;
+  try {
+    safeStorage("sessionStorage")?.setItem(RANK_LIST_KEY, JSON.stringify({
+      position: activeRankPosition(), query, playerPosition, sort,
+    }));
+  } catch { /* Browsing still works without storage. */ }
+});
 bootFromUrl();
 if (bootRoute?.leagueId) void loadSlimPlayersFile();
 coldPlayerHeading = bootRoute?.name === "player";
@@ -666,7 +674,7 @@ document.addEventListener("click", (event) => {
   focusable?.focus?.({ preventScroll: true });
 });
 document.addEventListener("click", event => {
-  const link = event.target.closest(".site-masthead a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
+  const link = event.target.closest(".site-masthead a, #leagues-page .almanac-cover a, #leagues-page-content a, #league-hub-content a, #league-page a[href^=\"/l/\"]:not([target])");
   if (!link || (link.target && link.target !== "_self") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const href = link.getAttribute("href");
   // Standalone documents are outside the desk router.
@@ -725,7 +733,7 @@ const runQueuedFind = releaseBootGate(document);
 if (runQueuedFind) scheduleBootFind(() => requestFindLeagues());
 
 // ---------------------------------------------------------------------------
-// Desk navigation: three pages, each with a row of rooms
+// Desk navigation
 // ---------------------------------------------------------------------------
 
 function navigateTool(href) {
@@ -751,6 +759,10 @@ function navigateTool(href) {
   const playerId = playerIdFromPathname(url.pathname);
   if (playerId) { openPlayerPage(`player:${playerId}`); return; }
   if (url.pathname === "/" || url.pathname === "/players") { openPlayerBoard({ history: "push" }); return; }
+  if (url.pathname === "/start-sit") {
+    playersBoardOpen = false; state.ranks.selectedId = "";
+    openRoom("start-sit", "comparison", { history: "push" }); return;
+  }
   if (url.pathname === "/trade") {
     playersBoardOpen = false; state.ranks.selectedId = "";
     openRoom("trades", "calculator", { history: "push" }); return;
@@ -872,6 +884,9 @@ function setActivePage(page, { history = "replace", scroll = "preserve", prepare
     setRoom("trades", "calculator");
   }
   if (history === "push" && !prepared) prepareDeskPush();
+  if (state.activePage === "start-sit" && nextPage !== "start-sit") {
+    unmountFrom(document.getElementById("start-sit-content"));
+  }
   state.activePage = nextPage;
 
   PAGE_IDS.forEach((pageId) => {
@@ -911,7 +926,7 @@ function syncPlayersBoardFlag() {
   const leagueTool = state.activePage === "leagues" || state.activePage === "league" || leagueMissing || sleeperUnreachable;
   const rankingsTool = playersBoardOpen || Boolean(state.ranks?.selectedId);
   syncSiteNavigation({
-    tool: leagueTool ? "leagues" : rankingsTool ? "rankings" : "trade",
+    tool: leagueTool ? "leagues" : state.activePage === "start-sit" ? "start-sit" : rankingsTool ? "rankings" : "trade",
   });
   document.documentElement.toggleAttribute("data-players-board", playersBoardOpen || /^\/players\/?$/.test(window.location.pathname));
   // /player/<id> is the player page: the card alone, no calculator or board list.
@@ -1190,6 +1205,10 @@ function renderActivePage() {
   // is visible. Room data and archive requests need the loaded league.
   if (page === "league" && !state.league && leagueLoader.busy()) return;
   if (livePoller && !(page === "league" && room === "standings")) stopLivePolling();
+  if (page === "start-sit") {
+    renderInto(document.getElementById("start-sit-content"), createElement(StartSitScreen));
+    return;
+  }
   if (page === "leagues") { renderLeagueRecent(document.querySelector("#leagues-page-content")); return; }
   if (page === "league" && room === "hub") {
     const archive = leagueArchive.snapshot;
@@ -1468,8 +1487,12 @@ function renderRankHost(host) {
       },
       position: (next = state.ranks.playerPosition) => {
         clearTimeout(ranksSearchTimer);
-        if (next === "WATCHLIST" && !state.ranks.showWatchlist) state.ranks.query = "";
-        if (next !== activeRankPosition()) state.ranks.shown = RANK_PAGE_SIZE;
+        const current = activeRankPosition();
+        if (next !== current) {
+          // Explicit tab changes start a fresh search. Keep the name when filtering players by position.
+          if ([current, next].some(position => position === "PICK" || position === "WATCHLIST")) state.ranks.query = "";
+          state.ranks.shown = RANK_PAGE_SIZE;
+        }
         setRankPosition(next);
         renderRankSurfaces();
         updateUrlState({ mode: "replace" });
@@ -1619,8 +1642,8 @@ function renderTradesRoom(room) {
 // take themselves out of the page, and focus fell to <body>: a keyboard or
 // screen-reader user started over from the top. Put it somewhere close.
 // Keyboard only (Enter/Space give a click with detail 0): a tap never pulls
-// up the phone keyboard by focusing the talk box.
-const FIRST_CALC_SEARCH = "#trade-talk-input";
+// up the phone keyboard by focusing a search field.
+const FIRST_CALC_SEARCH = "#trade-search-right";
 let calcKeyboardClick = false;
 function refocusCalc(preferred, fallbackSelector) {
   if (!calcKeyboardClick) return;
@@ -1638,6 +1661,20 @@ function restoreLeagueManager(leagueId, requestedRosterId) {
   const savedRoster = last?.provider === "sleeper" && last.leagueId === String(leagueId) ? last.rosterId : null;
   state.pendingMeRosterId = savedRoster || null;
   state.pendingLensRosterId = requestedRosterId || null;
+}
+
+// Trade Tape and Analysis are separate documents. Keep the list in this
+// tab only, without putting a search or the watchlist in a shared link.
+function restoreRankList() {
+  if (!document.referrer.startsWith(location.origin + "/")) return;
+  try {
+    const saved = JSON.parse(safeStorage("sessionStorage")?.getItem(RANK_LIST_KEY) || "null");
+    if (!saved || !RANK_POSITIONS.includes(saved.playerPosition)) return;
+    state.ranks.playerPosition = saved.playerPosition;
+    if (saved.position === "WATCHLIST" || RANK_POSITIONS.includes(saved.position)) setRankPosition(saved.position);
+    if (RANK_SORTS.includes(saved.sort)) state.ranks.sort = saved.sort;
+    if (typeof saved.query === "string") state.ranks.query = saved.query.slice(0, 120);
+  } catch { /* Missing or inaccessible state starts a fresh list. */ }
 }
 
 function bootFromUrl() {
@@ -1685,7 +1722,9 @@ function bootFromUrl() {
   if ((route.name === "trade") && (route.give.length || route.get.length || route.badShare || route.say)) {
     applyTradeRoute(route);
   }
-  if (route.name === "players") setRankPosition(rankPositionFromSearch(window.location.search) || "ALL");
+  const explicitPosition = rankPositionFromSearch(window.location.search);
+  if (route.name === "players" && explicitPosition) setRankPosition(explicitPosition);
+  else if (route.name !== "home") restoreRankList();
   const leagueId = route.leagueId || parsed.leagueId;
   if (leagueId) {
     // /players?league=…: the league loads first, then lands on the calculator
@@ -2331,7 +2370,6 @@ function playerPageDescription(name) {
 
 function applyTradeRoute(route) {
   counterofferOriginalKey = null;
-  selectedTradeSearchSide = "";
   state.badShareLink = Boolean(route?.badShare);
   state.droppedPlayerNote = "";
   // Back from a just-shared /t/<code> lands on /trade and should stay there.
@@ -2628,6 +2666,7 @@ function goSiteHome({ history = "push" } = {}) {
 
 
 function guestRouteHeading() {
+  if (state.activePage === "start-sit") return ROUTE_TAB_LABELS["start-sit"];
   const path = String(window.location.pathname || "/").replace(/\/+$/, "") || "/";
   // The page's hidden h1 names the page on screen (the redesign's names).
   const player = state.ranks?.selectedId ? routedPlayerName() : "";
@@ -2666,7 +2705,7 @@ function renderSessionSnapshot() {
 function renderLeagueHero() {
   const host = document.getElementById("workspace-header");
   if (!host) return;
-  if (state.leagueSwitching || !state.leagueId || !state.league) {
+  if (state.activePage === "start-sit" || state.leagueSwitching || !state.leagueId || !state.league) {
     paintLeagueHero(host, { loading: state.leagueSwitching });
     return;
   }
@@ -4635,7 +4674,6 @@ function setDraft(next, { keepNotice = false, fromTalk = false } = {}) {
 }
 
 function replaceDraft(next, note, { fromTalk = false } = {}) {
-  selectedTradeSearchSide = "";
   const current = state.valueCalc;
   setDraftReplaced(!isDraftEmpty(current) && draftAssetKey(current) !== draftAssetKey(next)
     ? { draft: current, note }
@@ -4806,7 +4844,10 @@ function paintTradeDraft() {
   const explanation = comparison && !comparison.incomplete
     ? tradeValueExplanation(view.model, comparison.packages.find(pkg => pkg.side === "left").rows,
       comparison.packages.find(pkg => pkg.side === "right").rows) : "";
-  const notice = draftNoticeText({ note: draftReplaced?.note || "", saved: draftReplaced?.draft, current: view.draft });
+  const notice = draftNoticeText({
+    note: draftReplaced?.note, saved: draftReplaced?.draft,
+    displayName: item => draftItemDisplayName(item, view.basis.nameMap) || "Unlisted player",
+  });
   renderInto(host, createElement(Calculator, {
     shared, freshness, notice, comparison, explanation, incompleteMessage,
     addition: draftAddition?.draft === view.draft && performance.now() < draftAddition.expiresAt ? draftAddition : null,
@@ -4816,11 +4857,12 @@ function paintTradeDraft() {
     oversized: [view.draft.left, view.draft.right].some(side => side.length > SHARE_MAX_SIDE),
     turn: tradeTalkLog[0], connected: Boolean(state.leagueId), credit: view.model.adjustment,
     panes: entry ? [] : ["right", "left"].map(side => tradePaneData(side, view)),
-    search: { placeholder: tradeSearchPlaceholder(), maxLength: TRADE_TALK_MAX,
-      receivingSide: tradeSearchSide(), suggest: query => smartTradeMatches(query, view), onTyping: cancelPendingTalkChoice },
+    search: { empty: isDraftEmpty(view.draft), suggest: query => smartTradeMatches(query, view), onAdd: pickSmartTradeAsset },
+    offer: { maxLength: TRADE_TALK_MAX, onTyping: clearTradeReply },
     scale: explanation ? tradeFairness(verdict) : null, verdictLabel: verdictCopy(verdict).label,
     awaitingSide: draftReceivingTeam(view.draft.right.length ? "left" : "right", view),
     slots: comparison ? draftPickSlots(view) : [],
+    adjustment: !entry && evenUp ? tradeAdjustment(view, evenUp) : null,
     counter: evenUp ? evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), labels) : "",
     receipts: { offer: [view.draft.left, view.draft.right].map(side => side.map(item => item.assetId)),
       basis: view.basis, players: state.valueBundles.players },
@@ -4863,16 +4905,6 @@ window.addEventListener("resize", () => syncTradeStickyTop(), { passive: true })
 // prices and verdict are the calculator's own.
 // ---------------------------------------------------------------------------
 
-function tradeSearchSide() {
-  if (selectedTradeSearchSide) return selectedTradeSearchSide;
-  return state.valueCalc.right.length && !state.valueCalc.left.length ? "left" : "right";
-}
-
-function tradeSearchPlaceholder() {
-  if (!selectedTradeSearchSide) return TRADE_EXAMPLE;
-  return `Player or pick for ${tradeSearchSide() === "left" ? "Team 2" : "Team 1"}`;
-}
-
 // "Browse" a team: with the box empty, the list shows that team's roster
 // (priced players and picks, by value), minus pieces already in the trade.
 function partnerRosterRows(view) {
@@ -4899,21 +4931,20 @@ function smartTradeMatches(query, view) {
   return { rows, matches: matches.length };
 }
 
-function cancelPendingTalkChoice() {
-  if (tradeTalkLog[0]?.pendingPlan) {
-    tradeTalkLog = [];
-    patchTradeTalkLog();
-  }
+// A reply (including a rejected offer or preview) belongs to the exact
+// sentence submitted. Editing it leaves committed changes undoable.
+function clearTradeReply() {
+  if (!tradeTalkLog.length) return;
+  tradeTalkLog = [];
+  showTalkToast([]);
+  patchTradeTalkLog();
 }
 
-function pickSmartTradeAsset(target) {
-  if (!target?.dataset?.assetId) return;
-  const added = addDraftAsset(target.dataset.side, { assetId: target.dataset.assetId, name: target.dataset.name, assetType: target.dataset.kind, leagueId: target.dataset.leagueId || "" });
-  if (!added) return;
+function pickSmartTradeAsset(side, asset) {
+  if (!addDraftAsset(side, asset)) return false;
   patchTradeDraft();
-  announceDraftEdit(`Added ${target.dataset.name} to ${draftReceivingTeam(target.dataset.side, buildDraftView())}.`);
-  const input = document.getElementById("trade-talk-input");
-  if (input) { input.value = ""; tradeSearch.current?.refresh(); input.focus({ preventScroll: true }); }
+  announceDraftEdit(`Added ${asset.name} to ${draftReceivingTeam(side, buildDraftView())}.`);
+  return true;
 }
 
 // Remove, Clear, Swap and Restore change the trade silently for a screen
@@ -5018,8 +5049,8 @@ function tradeTalkContext(view) {
       : [],
     meRosterId: me ? me.rosterId : null,
     partnerRosterId: view.context?.partnerRosterId ?? draft.partnerRosterId ?? null,
-    // A typed piece with no side lands where Enter on a search match would.
-    defaultSide: tradeSearchSide(),
+    // A single piece without a team fills the empty side, starting with Team 1.
+    defaultSide: draft.right.length && !draft.left.length ? "left" : "right",
     removedSides: Object.fromEntries(removedSides),
     season: nextRookieDraftSeason(),
     connected: basis.connected,
@@ -5027,13 +5058,18 @@ function tradeTalkContext(view) {
   };
 }
 
-function runTradeTalk(text, pendingPlan = null) {
+function runTradeTalk(text, pendingPlan = null, { confirmed = false } = {}) {
   const say = String(text || "").trim().slice(0, TRADE_TALK_MAX);
   if (!say) return;
   if (!draftValuesReady()) {
     pendingTradeTalk = say;
     renderTradeDraft();
     return;
+  }
+  const input = document.getElementById("trade-talk-input");
+  if (input) {
+    input.closest("details").open = true;
+    input.value = "";
   }
   if (TRADE_TALK_UNDO.test(say.toLowerCase().replace(/[.!?]+$/, "").trim())) {
     undoTradeTalk(say);
@@ -5043,6 +5079,19 @@ function runTradeTalk(text, pendingPlan = null) {
   const ctx = tradeTalkContext(view);
   const plan = pendingPlan || parseTradeTalk(say, ctx);
   const result = applyTradeTalk(state.valueCalc, plan);
+  // Validate the complete offer first. Keep both the current draft and the
+  // undo history intact until the manager confirms the resolved sides.
+  if (plan.intent === "trade" && !result.held && !confirmed) {
+    if (input) input.value = say;
+    tradeTalkLog = [{
+      say, pendingPlan: plan,
+      preview: ["right", "left"].map(side => ({
+        side, assets: result.draft[side].map(item => item.name),
+      })),
+    }];
+    patchTradeTalkLog();
+    return;
+  }
   // "What could I get for Bijan?" never replaces the trade being built. It
   // lists returns priced near him.
   if (!result.held && plan.intent === "shop" && plan.adds.length && !isDraftEmpty(state.valueCalc)) {
@@ -5162,11 +5211,30 @@ function runTradeTalk(text, pendingPlan = null) {
   patchTradeDraft();
   patchTradeTalkLog();
   showTalkToast(sticky ? [] : lines);
-  const input = document.getElementById("trade-talk-input");
-  if (input) {
-    input.value = result.held ? say : "";
-    tradeSearch.current?.dismiss();
+  if (input && result.held) input.value = say;
+  if (confirmed && !result.held) {
+    if (input && !sticky) input.closest("details").open = false;
+    focusDraftVerdict();
   }
+}
+
+function focusDraftVerdict() {
+  const heading = el.calculatorShell?.querySelector(".editor-verdict h3");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "nearest" });
+}
+
+function reviewTradeOffer(apply) {
+  const turn = tradeTalkLog[0];
+  if (!turn?.preview) return;
+  const plan = turn.pendingPlan;
+  if (apply) runTradeTalk(turn.say, plan, { confirmed: true });
+  else runTradeTalk(turn.say, {
+    ...plan,
+    adds: plan.adds.map(add => ({ ...add, side: add.side === "right" ? "left" : "right" })),
+  });
 }
 
 function chooseTradeTalkAsset(target) {
@@ -5220,9 +5288,7 @@ function handleTradeTalkSubmit(event) {
   if (!form || !el.workspace?.contains(form)) return false;
   event.preventDefault();
   const input = form.querySelector("#trade-talk-input");
-  const say = input?.value || "";
-  if (input) { input.value = ""; tradeSearch.current?.refresh(); }
-  runTradeTalk(say);
+  runTradeTalk(input?.value);
   return true;
 }
 
@@ -5245,13 +5311,11 @@ function tradeAdviceReady(view) {
   return !view.missingPrices && view.draft.left.length > 0 && view.draft.right.length > 0;
 }
 
-function tradeAdviceSections(view) {
+// The inline action and advice drawer must choose the same rescored asset.
+function tradeAdjustment(view, options) {
   const { verdict } = view.model;
-  const teamNames = { Give: `${draftReceivingTeam("left", view)} receives`, Get: `${draftReceivingTeam("right", view)} receives` };
-  const copy = verdictCopy(verdict);
-  const more = copy.more;
-  const fair = more != null && more <= EVEN_UP_OFFER_ABOVE;
-  const options = fair ? null : findEvenUpOptions(view);
+  const { more } = verdictCopy(verdict);
+  if (more != null && more <= EVEN_UP_OFFER_ABOVE) return null;
   // The button adds the best single option: one that closes, else the nearest.
   const found = options ? options.map((option) => option.choice).sort((x, y) => (Number(Boolean(y.closes)) - Number(Boolean(x.closes))) || (x.miss - y.miss))[0] : null;
   // A pick that barely moves the gap is not advice: offer it only when it
@@ -5260,9 +5324,20 @@ function tradeAdviceSections(view) {
   const choice = helps ? found : null;
   // findEvenUpPick adds to the Give (left) column when that side is short.
   const side = verdict.gap > 0 ? "left" : "right";
-  const short = draftSideLabel(side, view);
+  return choice ? { side, assetId: choice.assetId, name: choice.name, verdict: choice.verdict } : null;
+}
+
+function tradeAdviceSections(view) {
+  const { verdict } = view.model;
+  const teamNames = { Give: `${draftReceivingTeam("left", view)} receives`, Get: `${draftReceivingTeam("right", view)} receives` };
+  const copy = verdictCopy(verdict);
+  const more = copy.more;
+  const fair = more != null && more <= EVEN_UP_OFFER_ABOVE;
+  const options = fair ? null : findEvenUpOptions(view);
+  const choice = tradeAdjustment(view, options);
+  const short = draftSideLabel(verdict.gap > 0 ? "left" : "right", view);
   const evenUp = choice ? {
-    side, sideLabel: short, assetId: choice.assetId, name: choice.name,
+    side: choice.side, sideLabel: short, assetId: choice.assetId, name: choice.name,
     outcome: verdictLineNamed(choice.verdict, teamNames),
   } : null;
   return buildTradeAdvice({ verdictLine: verdictLineNamed(verdict, teamNames), fair, evenUp,
@@ -5289,7 +5364,13 @@ document.addEventListener("click", (event) => {
     case "trade-advice-apply":
       if (addDraftAsset(target.dataset.side === "right" ? "right" : "left", {
         assetId: target.dataset.assetId, name: target.dataset.name,
-      })) patchTradeDraft(); // repaints the panel with the new verdict
+      })) {
+        patchTradeDraft();
+        if (!tradeAdviceOpen()) {
+          announceDraftEdit(`Added ${target.dataset.name} to ${draftReceivingTeam(target.dataset.side, view)}.`);
+          focusDraftVerdict();
+        }
+      }
       break;
     default:
       break;
@@ -5369,7 +5450,7 @@ function tradePaneData(side, view) {
   const adjustment = !view.missingPrices && view.model.adjustment;
   const extra = adjustment && adjustment.side === side ? roundPrice(adjustment.amount) : 0;
   const listed = side === "left" ? view.give : view.get;
-  return { side, tokens, lead: draftSideLead(side, view), team: draftReceivingTeam(side, view),
+  return { side, tokens, team: draftReceivingTeam(side, view),
     extraLabel: STAR_PREMIUM_KEY, extra: extra ? formatNumber(extra) : "",
     total: !tokens.length ? "" : missing ? "Unavailable" : formatNumber(listed + extra) };
 }
@@ -5488,9 +5569,12 @@ function draftPickSlots(view) {
   }));
   return slots.map(({ side, item, choices, label }) => {
     const onBoth = slots.some(slot => slot.side !== side && slot.label === label);
-    const context = onBoth ? ` · ${draftReceivingTeam(side, view)}` : "";
-    return { side, uid: item.uid, assetId: item.assetId, choices, label: `${label} range${context}`,
-      ariaLabel: `${label} range for ${draftSideLabel(side, view)}` };
+    const copies = slots.filter(slot => slot.side === side && slot.label === label);
+    const index = copies.length > 1 ? ` (${copies.findIndex(slot => slot.item === item) + 1} of ${copies.length})` : "";
+    const team = draftReceivingTeam(side, view);
+    const range = `${label} range${index}`;
+    return { side, uid: item.uid, assetId: item.assetId, choices, label: onBoth ? `${range} · ${team}` : range,
+      ariaLabel: `${range} for ${team}` };
   });
 }
 
@@ -5709,7 +5793,6 @@ function startComparisonTrade(teamOnePlayerId, teamTwoPlayerId) {
   prepareDeskPush();
   state.ranks.selectedId = "";
   playersBoardOpen = false;
-  selectedTradeSearchSide = "";
   state.sentShare = null;
   state.sharedTrade = null;
   state.badShareLink = false;
@@ -5732,7 +5815,6 @@ function addDraftFromPlayers(assetId, side) {
   prepareDeskPush();
   draftPushNext = true;
   state.ranks.selectedId = "";
-  selectedTradeSearchSide = "";
   playersBoardOpen = false;
   const added = addDraftAsset(side, { assetId, name: row.name, assetType: row.kind });
   draftPushNext = false;
@@ -5800,15 +5882,6 @@ function handleWorkspaceKeydown(event) {
   target.click();
 }
 
-function handleWorkspacePointerDown(event) {
-  if (event.target?.closest?.("[data-action=smart-add]")) { event.preventDefault(); return; }
-  // Keep the list in place until the side button receives its click.
-  if (event.target?.closest?.("[data-action=smart-focus]") && document.activeElement?.id === "trade-talk-input") {
-    event.preventDefault();
-    return;
-  }
-}
-
 // After a keyboard press re-renders the button away, move focus to what
 // replaced it once it is on screen (renders can be queued). Gives up after
 // ~1.5s, and never steals focus the user has already moved.
@@ -5867,21 +5940,12 @@ function handleWorkspaceClick(event) {
     case "copy-almanac-receipt":
       void copyAlmanacReceipt(target);
       break;
-    case "smart-focus": {
-      selectedTradeSearchSide = target.dataset.side === "left" ? "left" : "right";
-      const input = document.getElementById("trade-talk-input");
-      if (input) {
-        paintTradeDraft();
-        if (document.activeElement === input) tradeSearch.current?.refresh();
-        else input.focus();
-      }
+    case "offer-swap":
+    case "offer-apply":
+      reviewTradeOffer(action === "offer-apply");
       break;
-    }
     case "talk-choose":
       chooseTradeTalkAsset(target);
-      break;
-    case "smart-add":
-      pickSmartTradeAsset(target);
       break;
     case "go": {
       openRoom(target.dataset.page, target.dataset.room);
@@ -5993,7 +6057,7 @@ function handleWorkspaceClick(event) {
       // The row (and its × button) is gone: land on the row that took its
       // place, else the one above, else that side's search box.
       const left = [...(el.calculatorShell?.querySelectorAll(`[data-action="value-remove"][data-side="${side}"]`) || [])];
-      refocusCalc(left[index] || left[index - 1] || el.calculatorShell?.querySelector(`[data-action="smart-focus"][data-side="${side}"]`), FIRST_CALC_SEARCH);
+      refocusCalc(left[index] || left[index - 1] || document.getElementById(`trade-search-${side}`), FIRST_CALC_SEARCH);
       break;
     }
     case "trade-share": {
@@ -6002,17 +6066,14 @@ function handleWorkspaceClick(event) {
     }
     case "shared-edit": {
       startSharedCounteroffer();
-      // Open the same pieces in the full calculator (search, talk box, + Add,
-      // Swap, Clear). The shared view had no search box, so "editing" there
-      // could only remove pieces and + Add focused nothing. The share is
-      // dropped first so the URL becomes /trade?give=…&get=… and Back
-      // returns to the /t link.
+      // Keep both receiving sides. Drop the share before pushing /trade so
+      // Back returns to the original /t link.
       state.sharedTrade = null;
       state.sentShare = null;
       writeStoredDraft(state.valueCalc);
       renderTradeDraft();
       updateUrlState({ mode: "push", force: true });
-      document.getElementById("trade-talk-input")?.focus({ preventScroll: true });
+      el.calculatorShell?.querySelector(FIRST_CALC_SEARCH)?.focus({ preventScroll: true });
       break;
     }
     case "shared-check-own": {
@@ -6026,7 +6087,7 @@ function handleWorkspaceClick(event) {
       storeDraft(reduceDraft(state.valueCalc, { type: "clear" }));
       renderTradeDraft();
       updateUrlState({ mode: "push", force: true });
-      document.getElementById("trade-talk-input")?.focus();
+      el.calculatorShell?.querySelector(FIRST_CALC_SEARCH)?.focus();
       break;
     }
     case "value-clear": {
@@ -6035,10 +6096,7 @@ function handleWorkspaceClick(event) {
       replaceDraft(reduceDraft(state.valueCalc, { type: "clear" }), "Cleared both sides.");
       patchTradeDraft();
       const search = document.getElementById("trade-talk-input");
-      if (search) {
-        search.value = "";
-        tradeSearch.current?.refresh();
-      }
+      if (search) search.value = "";
       announceDraftEdit("Cleared both sides. Restore draft brings it back.");
       // The button is gone with the trade. Restore draft is the likely next key.
       refocusCalc(el.calculatorShell?.querySelector('[data-action="draft-restore"]'), FIRST_CALC_SEARCH);
@@ -6135,12 +6193,7 @@ function handleWorkspaceChange(event) {
       setDraft({ ...state.valueCalc, partnerRosterId: Number.isFinite(partner) && partner > 0 ? partner : null });
       patchTradeDraft();
       // Show the chosen team's roster in the add box.
-      const input = document.getElementById("trade-talk-input");
-      if (input && partner > 0) {
-        input.value = "";
-        input.focus({ preventScroll: true });
-        tradeSearch.current?.refresh();
-      }
+      if (partner > 0) el.calculatorShell?.querySelector(FIRST_CALC_SEARCH)?.focus({ preventScroll: true });
       break;
     }
     default:

@@ -25,6 +25,15 @@ export function publicPages() {
       content: <><h1>Dynasty trade calculator</h1><TradeExample /></>,
     },
     {
+      path: "/start-sit",
+      title: "Weekly Start/Sit | Dynasty Ticker",
+      description: "Compare weekly full-PPR estimates for your lineup and choose between upside and a safer floor. No league connection required.",
+      content: <>
+        <h1>Who should I start this week?</h1>
+        <p>Add players who can fill the same lineup spot. Choose an outlook to give more weight to upside when you need a big week or to a safer floor when you’re favored.</p>
+      </>,
+    },
+    {
       path: "/tape",
       title: "Trade Tape | Dynasty Ticker",
       description: "Look up completed Sleeper trades and compare the returns for a player or rookie pick at current dynasty values.",

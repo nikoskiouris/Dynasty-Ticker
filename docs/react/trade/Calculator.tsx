@@ -22,7 +22,6 @@ interface Token {
 interface Pane {
   side: Side;
   team: string;
-  lead: string;
   tokens: Token[];
   total: string;
   extra: string;
@@ -73,8 +72,9 @@ interface ScreenProps {
   legacy: boolean;
   dropped: string;
   notice: string;
-  search: ComponentProps<typeof TradeSearch>;
-  turn?: Turn;
+  search: Omit<ComponentProps<typeof TradeSearch>, "side" | "team">;
+  offer: { maxLength: number; onTyping(): void };
+  turn?: Turn | { preview: { side: Side; assets: string[] }[] };
   connected: boolean;
   panes: Pane[];
   ready: boolean;
@@ -90,6 +90,7 @@ interface ScreenProps {
   scale: { stop: number; label: string } | null;
   slots: Slot[];
   counter: string;
+  adjustment?: { side: Side; assetId: string; name: string } | null;
   receipts: ReceiptProps;
   shared: null | { code: string; dated: boolean; notes: string[]; history: string[]; historicalDate: string };
   credit?: { side: Side; amount: number } | null;
@@ -141,23 +142,19 @@ function DraftNotice({ notice, compact = false }: { notice: string; compact?: bo
     )
   );
 }
-function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }: Pane & { added?: Set<string> }) {
+function DraftPane({
+  side, team, tokens, total, extra, extraLabel, added, search,
+}: Pane & { added?: Set<string>; search: ScreenProps["search"] }) {
   const received = tokens.some(item => added?.has(item.uid));
   return (
     <section className={`calc-pane ${side === "left" ? "team-a" : "team-b"}`} data-draft-side={side}>
       <header className="calc-pane-head">
         <div className="draft-pane-title">
-          {lead ? (
-            <>
-              <small>{team} receives</small>
-              <h3>{lead} side</h3>
-            </>
-          ) : (
-            <h3>{team} receives</h3>
-          )}
+          <h3>{team} receives</h3>
         </div>
         {tokens.length > 0 && <span className="draft-value-label">Value</span>}
       </header>
+      <TradeSearch side={side} team={team} {...search} />
       <div className="calc-selected">
         {tokens.map((item) => (
           <span key={item.uid} className="selected-token" data-added={added?.has(item.uid) || undefined} data-uid={item.uid}>
@@ -219,20 +216,32 @@ function DraftPane({ side, team, lead, tokens, total, extra, extraLabel, added }
           </p>
         )}
       </div>
-      <button
-        type="button"
-        className="ghost-btn draft-add-focus"
-        data-action="smart-focus"
-        data-side={side}
-        aria-label={`Add player or pick to ${team}`}
-      >
-        + Add player or pick
-      </button>
     </section>
   );
 }
-function TalkLog({ turn, connected }: Pick<ScreenProps, "turn" | "connected">) {
+function TalkLog({ turn, connected, hasAssets }: Pick<ScreenProps, "turn" | "connected" | "hasAssets">) {
   if (!turn) return null;
+  if ("preview" in turn) {
+    return (
+      <section className="offer-preview" aria-label="Trade preview">
+        <strong>{hasAssets ? "Preview · Applying replaces your current trade" : "Trade preview"}</strong>
+        <div className="shared-packages">
+          {turn.preview.map(({ side, assets }) => (
+            <div key={side} className="shared-package">
+              <h3 className="shared-package-label">{teamName(side)} receives</h3>
+              <ul className="shared-assets">
+                {assets.map((name, i) => <li key={i} className="shared-asset">{name}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="calc-actions">
+          <button type="button" className="ghost-btn" data-action="offer-swap">Swap preview</button>
+          <button type="button" className="offer-apply" data-action="offer-apply">Apply trade</button>
+        </div>
+      </section>
+    );
+  }
   const lines = turn.sticky && turn.lines.length > 0;
   const connect = turn.connectLine && !connected;
   if (!lines && !connect && !turn.groups.length) return null;
@@ -440,6 +449,7 @@ function Details(props: ScreenProps) {
             <label className="pick-slot-control" key={slot.uid}>
               <span>{slot.label}</span>
               <select
+                id={`pick-range-${slot.side}-${slot.uid}`}
                 data-change="pick-slot"
                 data-side={slot.side}
                 data-uid={slot.uid}
@@ -457,7 +467,23 @@ function Details(props: ScreenProps) {
           ))}
       </Detail>
       <Detail id="counter" title="How to even it up">
-        {counter && <p>{counter}</p>}
+        {counter && (
+          <>
+            <p>{counter}</p>
+            {props.adjustment && (
+              <button
+                type="button"
+                className="ghost-btn apply-adjustment"
+                data-action="trade-advice-apply"
+                data-side={props.adjustment.side}
+                data-asset-id={props.adjustment.assetId}
+                data-name={props.adjustment.name}
+              >
+                Add {props.adjustment.name} to {teamName(props.adjustment.side)}
+              </button>
+            )}
+          </>
+        )}
       </Detail>
       {shared && (
         <Detail id="history" title="Prices when shared">
@@ -629,13 +655,39 @@ export function Calculator(props: ScreenProps) {
           ))
         )}
       </div>
-      <TradeSearch {...props.search} />
-      <div id="talk-log" className="talk-log" aria-live="polite">
-        <TalkLog turn={props.turn} connected={props.connected} />
-      </div>
+      <details className="shared-detail quick-offer">
+        <summary>Type a trade in one line</summary>
+        <form className="talk-form" data-trade-talk="">
+          <label id="trade-talk-label" htmlFor="trade-talk-input">
+            In “Gibbs for Nabers”, Team 1 gets Nabers. Type “undo” to reverse a typed change.
+          </label>
+          <div className="talk-row">
+            <input
+              id="trade-talk-input"
+              aria-label="One-line trade or command"
+              aria-describedby="trade-talk-label"
+              name="say"
+              type="text"
+              placeholder="Gibbs for Nabers"
+              maxLength={props.offer.maxLength}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              onInput={props.offer.onTyping}
+            />
+            <button type="submit" className="talk-send">Check offer</button>
+          </div>
+        </form>
+        <div id="talk-log" className="talk-log" aria-live="polite">
+          <TalkLog turn={props.turn} connected={props.connected} hasAssets={props.hasAssets} />
+        </div>
+      </details>
+      <p id="talk-toast" className="sr-only" role="status" hidden />
       <div className={`calc-grid ${styles.grid}`}>
         {props.panes.map((pane) => (
-          <DraftPane key={pane.side} {...pane} added={added} />
+          <DraftPane key={pane.side} {...pane} search={props.search} added={added} />
         ))}
       </div>
       <div id="draft-notice">
@@ -648,7 +700,12 @@ export function Calculator(props: ScreenProps) {
       </div>
       <Actions {...props} />
       <Details {...props} />
-      {!props.hasAssets && <TradeExample />}
+      {!props.hasAssets && (
+        <details className="shared-detail">
+          <summary>Example trade · Gibbs for two running backs</summary>
+          <TradeExample />
+        </details>
+      )}
       <details className="shared-trade-about">
         <summary>How values work</summary>
         <p>
