@@ -4,7 +4,7 @@ import styles from "./Masthead.module.css";
 
 const tools = [
   { id: "rankings", href: "/players", label: "Rankings" },
-  { id: "trade", href: "/trade", label: "Trade calculator", short: "Trade" },
+  { id: "trade", href: "/trade", label: "Trade Calculator", short: "Trade" },
   { id: "tape", href: "/tape", label: "Trade Tape", short: "Tape" },
   { id: "analysis", href: "/analysis", label: "Analysis" },
   { id: "leagues", href: "/leagues", label: "My Leagues", short: "Leagues" },
