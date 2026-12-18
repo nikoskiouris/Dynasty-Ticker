@@ -1,4 +1,4 @@
-import { playerAliasName } from "./player-aliases.js";
+import { editDistance, playerAliasName } from "./player-aliases.js";
 import { tierForValue } from "./value-scale.js";
 import { ordinal } from "./standings.js";
 import { isInactivePlayerAsset, parsePickAssetId, upcomingDraftSeason } from "./values.js";
@@ -253,6 +253,15 @@ function nextFirstRow(rows) {
   return firsts[0] || null;
 }
 
+// Only offer a link on an empty result, with one unambiguous full name one edit away.
+function suggestPlayer(rows, query, position) {
+  const name = foldRankQuery(query);
+  if (name.length < 7 || position === "WATCHLIST" || position === "PICK") return null;
+  const near = rows.filter(row => row.kind === "player" && (position === "ALL" || row.position === position)
+    && editDistance(name, foldRankQuery(row.name), 1) === 1);
+  return near.length === 1 ? near[0] : null;
+}
+
 export function rankView({
   rows = [],
   query = "",
@@ -318,6 +327,7 @@ export function rankView({
     // A /player/<id> link to a player we have no price for.
     missing: Boolean(selectedId) && !selected && rows.length > 0 && !loading,
     emptyLabel,
+    suggestion: !visible.length && !selectedId ? suggestPlayer(rows, query, position) : null,
     leagueOpen: Boolean(leagueOpen),
     leagueId,
     history,

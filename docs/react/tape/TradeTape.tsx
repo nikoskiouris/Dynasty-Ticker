@@ -67,7 +67,7 @@ function Directory({ index, selected, select }: { index: Index; selected?: RankR
         <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" strokeWidth="1.7">
           <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
         </svg>
-        <input ref={search} type="search" placeholder="Player or pick" aria-label="Search players or picks"
+        <input id="tape-asset" ref={search} type="search" placeholder="Player or pick" aria-label="Search players or picks"
           value={query} onFocus={() => setOpen(true)} onChange={e => { change(e.target.value); setOpen(true); }}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return;
@@ -107,6 +107,7 @@ function Explorer({ tape }: { tape: Tape }) {
   const index = useMemo(() => sampleIndex(tape), [tape]);
   const [params, setParams] = useState(() => new URLSearchParams(location.search));
   const selected = tape.assets.get(params.get("asset") ?? index.featured.assetId);
+  const team = params.get("team") === "2" ? 2 : 1;
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const back = () => setParams(new URLSearchParams(location.search));
@@ -125,7 +126,7 @@ function Explorer({ tape }: { tape: Tape }) {
   }
   function updateOffer(rows: RankRow[]) {
     if (!selected) return;
-    history.replaceState(null, "", tapeHref(selected.assetId, rows.map(row => row.assetId)));
+    history.replaceState(null, "", tapeHref(selected.assetId, rows.map(row => row.assetId), team));
     setParams(new URLSearchParams(location.search));
   }
   return <>
@@ -149,7 +150,7 @@ function Explorer({ tape }: { tape: Tape }) {
       <Directory index={index} selected={selected} select={select} />
       <div className={s.panel} ref={panel} tabIndex={-1}>
         {selected
-          ? <Market key={selected.assetId} updateOffer={updateOffer} tape={tape} asset={selected} offer={params.get("offer")} select={select} />
+          ? <Market key={selected.assetId} updateOffer={updateOffer} team={team} tape={tape} asset={selected} offer={params.get("offer")} select={select} />
           : <p role="status">This asset isn’t on the current board. Search for a player or pick.</p>}
       </div>
     </div>

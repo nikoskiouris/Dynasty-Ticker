@@ -1,5 +1,5 @@
 import { reduceDraft } from "./draft-reducer.ts";
-import { PLAYER_ALIASES } from "./player-aliases.js";
+import { editDistance, PLAYER_ALIASES } from "./player-aliases.js";
 import { formatGenericPickAssetLabel, parsePickAssetId } from "./values.js";
 import {
   expandPickSlotQuery,
@@ -36,24 +36,6 @@ export function normalizePlayerName(text) {
     .split(" ")
     .filter((word) => word && !NAME_SUFFIXES.has(word))
     .join(" ");
-}
-
-function editDistance(a, b, cap = 3) {
-  if (a === b) return 0;
-  if (Math.abs(a.length - b.length) > cap) return cap + 1;
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i += 1) {
-    const row = [i];
-    let best = row[0];
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
-      if (row[j] < best) best = row[j];
-    }
-    if (best > cap) return cap + 1;
-    prev = row;
-  }
-  return prev[b.length];
 }
 
 function indexPlayers(rows) {
@@ -894,9 +876,8 @@ export function parseTradeTalk(message, ctx = {}) {
   return finish(plan);
 }
 
-// Apply a plan to the draft. A piece with no side (no verb, no owner) goes
-// where Enter in the search box puts one: plan.defaultSide, Team 1 receives
-// unless the visitor switched the search to the other team.
+// Stage a full edit without mutating the live draft. The caller supplies the
+// default receiving side for shorthand with no verb or owner.
 export function applyTradeTalk(draft, plan) {
   const original = draft || emptyValueCalcState();
   let next = original;

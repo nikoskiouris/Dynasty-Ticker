@@ -124,6 +124,7 @@ const ROUTE_TEMPLATES = [
   [/^\/players\/?$/, "/players"],
   [/^\/trade\/?$/, "/trade"],
   [/^\/tape\/?$/, "/tape"],
+  [/^\/start-sit\/?$/, "/start-sit"],
   [/^\/connect\/?$/, "/connect"],
   [/^\/leagues\/?$/, "/leagues"],
   [/^\/l\/[^/]+\/?$/, "/l/:id"],

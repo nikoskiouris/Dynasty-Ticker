@@ -183,6 +183,11 @@
   status = 200
 
 [[redirects]]
+  from = "/start-sit"
+  to = "/start-sit.html"
+  status = 200
+
+[[redirects]]
   from = "/connect"
   to = "/leagues.html"
   status = 200
@@ -200,6 +205,11 @@
 [[redirects]]
   from = "/tape/"
   to = "/tape.html"
+  status = 200
+
+[[redirects]]
+  from = "/start-sit/"
+  to = "/start-sit.html"
   status = 200
 
 [[redirects]]

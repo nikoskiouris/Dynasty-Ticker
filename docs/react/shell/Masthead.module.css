@@ -69,6 +69,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.short { display: none; }
+@media (max-width: 920px) {
+  .inner { gap: 16px; }
+  .tools { gap: 14px; }
+}
 @media (max-width: 799px) {
   .inner { display: grid; grid-template-columns: auto 1fr; gap: 0; }
   .guide { grid-area: 1 / 2; font-size: 12px; }
@@ -76,13 +81,17 @@
   .brand { min-height: 44px; font-size: 18px; }
   .tools {
     min-height: 44px;
-    max-width: 460px;
+    max-width: 550px;
     gap: 8px;
     justify-content: space-between;
   }
   .tools a { font-size: 12px; white-space: normal; text-align: center; }
 }
+@media (max-width: 499px) {
+  .full { display: none; }
+  .short { display: inline; }
+}
 @media (max-width: 359px) {
-  .tools { gap: 7px; }
+  .tools { gap: 4px; }
   .tools a { letter-spacing: -.025em; }
 }

@@ -281,6 +281,13 @@
   #ranks-section .rank-pager button { min-height: 38px; }
   #ranks-section button.rank-sort-btn { min-height: 32px; }
 }
+/* The name already includes position rank, and picks include their round.
+   Give that space back to the name before a phone wraps it mid-word. */
+@media (max-width: 379px) {
+  #ranks-section .rankings-table .col-position,
+  #ranks-section .rankings-table tr > :nth-child(3) { display: none; }
+  #ranks-section .rankings-table .rank-name-link .player-face { display: none; }
+}
 #ranks-section [data-player-connect-slot]:not(:empty) { border-top: 1px solid var(--board-rule); padding-top: 12px; margin-top: 14px; }
 #ranks-section .player-connect { max-width: 440px; }
 #ranks-section .player-connect input { border: 1px solid var(--board-rule); box-shadow: none; }

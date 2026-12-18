@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { renderInto } from "../render";
-import { formatNumber } from "../../modules/html.js";
+import { formatNumber, formatSignedNumber } from "../../modules/html.js";
 import type { Side } from "../../modules/draft-reducer";
 
 interface Projection {
@@ -9,7 +9,7 @@ interface Projection {
   position: string;
   remainingGames: number;
   season: number;
-  remainingPpr: number;
+  ppg: number;
   margin: number | null;
 }
 interface AdviceSection {
@@ -22,37 +22,29 @@ interface AdviceSection {
   action?: { assetId: string; name: string; side: Side; label: string };
 }
 function Projections({ rows }: { rows: Projection[] }) {
-  const ppr = (value: number) => formatNumber(Math.round(value * 10) / 10);
   return (
     <table className="advice-forecasts">
       <thead>
         <tr>
           <th scope="col">Player</th>
-          <th scope="col">PPR pts</th>
-          <th scope="col">
-            vs. position
-            <br />
-            replacement
-          </th>
+          <th scope="col">PPR/game</th>
+          <th scope="col">Gap/game</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => {
-          const margin = row.margin == null ? null : Math.round(row.margin * 10) / 10;
-          return (
-            <tr key={row.name}>
-              <th scope="row">
-                {row.name}
-                <small>
-                  {row.receiver} · {row.position} · {row.remainingGames}{" "}
-                  {row.remainingGames === 1 ? "game" : "games"} in {row.season}
-                </small>
-              </th>
-              <td>{ppr(row.remainingPpr)}</td>
-              <td>{margin == null ? "—" : `${margin > 0 ? "+" : ""}${ppr(margin)}`}</td>
-            </tr>
-          );
-        })}
+        {rows.map((row) => (
+          <tr key={row.name}>
+            <th scope="row">
+              {row.name}
+              <small>
+                {row.receiver} · {row.position} · {row.remainingGames}{" "}
+                {row.remainingGames === 1 ? "game" : "games"} left in {row.season}
+              </small>
+            </th>
+            <td>{formatNumber(row.ppg)}</td>
+            <td>{row.margin == null ? "—" : formatSignedNumber(row.margin)}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );

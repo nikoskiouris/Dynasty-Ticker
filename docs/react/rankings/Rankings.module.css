@@ -44,6 +44,13 @@ button.analysisLink {
   outline: 2px solid var(--board-green);
   outline-offset: 2px;
 }
+.suggestion {
+  display: inline-block;
+  padding-block: 8px;
+  color: var(--board-green);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
 .playerName {
   font-weight: 700;
   color: var(--board-ink);
@@ -79,4 +86,7 @@ button.analysisLink {
   .filters label:only-child { grid-column: 1 / -1; }
   .filters label { display: grid; gap: 2px; }
   .filters select { min-width: 0; width: 100%; font-size: 16px; min-height: 44px; }
+}
+@media (max-width: 359px) {
+  .filters select { font-size: 13px; padding-inline: 6px 25px; }
 }
