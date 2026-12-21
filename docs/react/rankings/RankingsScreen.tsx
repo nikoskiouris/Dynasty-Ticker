@@ -1,3 +1,4 @@
+import { tapeHref } from "../tape/links";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatNumber } from "../../modules/html.js";
 import { pathForPlace } from "../../modules/history-route.js";
@@ -7,6 +8,8 @@ import { ValuesFreshness, ValueTrend } from "../PlayerValue";
 import { PlayerFace } from "../PlayerFace";
 import { renderInto } from "../render";
 import { PlayerProfile, openRankLink } from "./PlayerProfile";
+import { LatestAnalysis } from "../shell/AnalysisLinks";
+import { MarketNote } from "./MarketNote";
 import styles from "./Rankings.module.css";
 import "../../rankings-watchlist.css";
 import type { RankView, RankRow, RankingActions } from "./types";
@@ -54,7 +57,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
   }, []);
   useLayoutEffect(() => {
     if (input.current && input.current.value !== view.query) input.current.value = view.query;
-  }, [view.query]);
+  }, [view.query, picks, watching]);
   return (
     <div ref={toolbar} className="ranks-toolbar" data-ranks-toolbar="">
       <div className="rank-tools">
@@ -69,10 +72,10 @@ function RankToolbar({ view, actions }: ScreenProps) {
             Watchlist
           </button>
         </div>
-        <label className="rank-search-label">
-          <span aria-hidden="true" className={styles.searchIcon} />
+        <label className="rank-search-label board-search-field">
           <input
             ref={input}
+            id="rankings-search"
             className="ranks-search"
             type="search"
             aria-label="Search players, picks or an NFL team"
@@ -95,7 +98,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
         <div className={styles.filters}>
           {!watching && <label>
             <span>Position</span>
-            <select value={view.position} onChange={(event) => actions.position(event.currentTarget.value)}>
+            <select id="rankings-position" value={view.position} onChange={(event) => actions.position(event.currentTarget.value)}>
               {RANK_POSITIONS.filter(position => position !== "PICK").map(position => (
                 <option key={position} value={position}>{rankPositionLabel(position)}</option>
               ))}
@@ -103,7 +106,7 @@ function RankToolbar({ view, actions }: ScreenProps) {
           </label>}
           <label>
             <span>Sort by</span>
-            <select value={view.sort} onChange={(event) => actions.sort(event.currentTarget.value)}>
+            <select id="rankings-sort" value={view.sort} onChange={(event) => actions.sort(event.currentTarget.value)}>
               {sortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
@@ -143,7 +146,7 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
   const trend = !pick && row.value > 0 ? playerValueTrend(view.history, row.assetId, "sf") : null;
   const watched = view.watchlist.has(row.assetId);
   const owner = row.owner?.mine ? "On your team" : row.owner?.name;
-  const more = [row.boardRank, !pick && Number.isFinite(row.age) ? `Age ${Number(row.age).toFixed(1)}` : ""]
+  const more = [row.boardRank || row.position, !pick && Number.isFinite(row.age) ? `Age ${Number(row.age).toFixed(1)}` : ""]
     .filter(Boolean)
     .join(" · ");
   const name = (
@@ -235,10 +238,25 @@ function AssetRow({ row, view, actions }: ScreenProps & { row: RankRow }) {
 }
 
 function RankTable({ view, actions }: ScreenProps) {
+  const suggestion = view.suggestion;
   if (!view.rows.length)
     return (
       <p className="ranks-empty" role="status">
         {view.emptyLabel || "Nothing in this filter."}
+        {suggestion && (
+          <>
+            {" "}Did you mean{" "}
+            <a
+              className={styles.suggestion}
+              data-action="rank-open"
+              data-asset-id={suggestion.assetId}
+              href={pathForPlace({ playerId: suggestion.playerId, playerName: suggestion.name, leagueId: view.leagueId })}
+              onClick={(event) => openRankLink(event, suggestion, actions)}
+            >
+              {suggestion.name}
+            </a>?
+          </>
+        )}
       </p>
     );
   const picks = view.position === "PICK";
@@ -328,6 +346,7 @@ function PlayerOwnership() {
 }
 
 function RankingsScreen({ view, actions }: ScreenProps) {
+  const showAnalysis = !view.card && !view.missing && view.position === "ALL" && !view.query.trim();
   if (view.failed)
     return (
       <div className="ranks" data-ranks-root="">
@@ -353,7 +372,21 @@ function RankingsScreen({ view, actions }: ScreenProps) {
       {!view.card && !view.missing && (
         <>
           <h2 className="sr-only" id="rankings-heading">Player rankings</h2>
+          {showAnalysis && <LatestAnalysis />}
           <RankToolbar view={view} actions={actions} />
+          {showAnalysis && (
+            <button
+              type="button"
+              className={styles.analysisLink}
+              onClick={() => {
+                const note = document.getElementById("market-note");
+                note?.focus({ preventScroll: true });
+                note?.scrollIntoView();
+              }}
+            >
+              What moved and why ↓
+            </button>
+          )}
           <details className="rank-options">
             <summary>How values work</summary>
             <p className="ranks-note muted">{view.note}</p>
@@ -361,6 +394,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
               Arrows show the change between available player prices in the last {TREND_WINDOW_DAYS} days.
             </p>}
             <ValuesFreshness status={view.updated} />
+            <a href="/methodology">Read our valuation methodology</a>
           </details>
         </>
       )}
@@ -380,6 +414,7 @@ function RankingsScreen({ view, actions }: ScreenProps) {
         )}
       </div>
       {view.card && !view.leagueOpen && <PlayerOwnership />}
+      {showAnalysis && <MarketNote />}
     </div>
   );
 }
@@ -409,6 +444,9 @@ function AssetDialogContent({ row, view }: { row: RankRow; view: DialogView }) {
           Dynasty value <strong>{formatNumber(row.value)} / 100</strong>
         </p>
         {spread && <p>{spread}</p>}
+        <a className="rank-tape-link" href={tapeHref(row.assetId.replace(/:(early|mid|late)$/, ":any"))}>
+          View trades for this round →
+        </a>
         <button type="button" onClick={view.chooseTeam}>
           Add to trade
         </button>

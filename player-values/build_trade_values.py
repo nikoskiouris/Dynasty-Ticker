@@ -11,12 +11,28 @@ from tempfile import NamedTemporaryFile
 
 from dynasty_value import VALUE_SCALE, value_board
 from espn_player_ids import attach_espn_ids
+from inseason import FORWARD_SHARE, empirical_pace
 from rookie_picks import rookie_pick_board
 from value_inputs import DATA, ROOT, collect
 
 sys.path.insert(0, str(ROOT / "scripts"))
 from check_market_files import MODEL_VERSION, check_player_values
 from update_nfl_draft_picks import atomic_write_text
+
+
+def weekly_inputs(inputs):
+    """Keep unpriced depth players eligible without creating dynasty prices."""
+    week = inputs["week"]
+    if not week:
+        return None
+    players = {}
+    for player_id, row in inputs["players"].items():
+        if not row.get("current_week_open") or row["injury_status"] == "Out":
+            continue
+        pace = empirical_pace(row, week)
+        if pace is not None:
+            players[player_id] = {"team": row["team"], "empiricalPpr": round(pace, 3)}
+    return {"season": inputs["season"], "week": week, "forwardShare": FORWARD_SHARE, "players": players}
 
 
 def assemble(inputs):
@@ -54,6 +70,7 @@ def assemble(inputs):
         "season": inputs["season"], "throughWeek": inputs.get("throughWeek", inputs["seasonWeek"] - 1),
         "names": names, "sf": sf, "players": details,
         "meta": {"referenceTeams": 12, "scoring": "full PPR", "superflex": True, "price": diagnostics,
+                 "weekly": weekly_inputs(inputs),
                  "sources": inputs["sources"], "actualSource": inputs["actualSource"], "draftClasses": inputs["draftClasses"],
                  "asOfMeaning": "UTC input retrieval time. Individual Sleeper projections may have earlier update times."},
     }

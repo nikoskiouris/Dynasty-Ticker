@@ -9,6 +9,7 @@ const standalonePages = { "404.html": NotFound, "privacy.html": Privacy, "terms.
 
 export function prerender(page: string) {
   if (page === "index.html") return renderToString(<AppShell />);
+  if (page === "methodology.html") return renderToStaticMarkup(<Masthead />);
   const Screen = standalonePages[page as keyof typeof standalonePages];
   if (!Screen) throw new Error(`Unknown Dynasty Ticker page: ${page}`);
   return renderToStaticMarkup(

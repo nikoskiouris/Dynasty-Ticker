@@ -1,0 +1,16 @@
+.player-analysis {
+  margin: 20px 0 16px;
+  max-width: 72ch;
+  font: 400 14px/1.55 var(--font-ui);
+  color: var(--board-ink);
+  overflow-wrap: anywhere;
+}
+.player-analysis p { margin: 0 0 9px; }
+.player-analysis h2 { margin: 0 0 8px; font-size: 18px; }
+.player-analysis .analysis-source { color: var(--board-muted); font-size: 13px; }
+.player-analysis a {
+  color: var(--board-green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

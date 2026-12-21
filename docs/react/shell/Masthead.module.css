@@ -10,7 +10,7 @@
   padding-inline: var(--shell-left) var(--shell-right);
   display: flex;
   align-items: center;
-  gap: 50px;
+  gap: clamp(16px, 3vw, 32px);
   min-height: 54px;
 }
 .brand {
@@ -28,7 +28,7 @@
 .tools {
   display: flex;
   align-self: stretch;
-  gap: 26px;
+  gap: clamp(14px, 2.3vw, 24px);
 }
 .tools a {
   display: flex;
@@ -59,9 +59,39 @@
 }
 .masthead a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .masthead a:focus-visible { outline: 2px solid #146248; outline-offset: 2px; }
-@media (max-width: 620px) {
-  .inner { display: block; }
+.guide {
+  margin-left: auto;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  color: #146248;
+  font: 600 13px/1.4 var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.short { display: none; }
+@media (max-width: 920px) {
+  .inner { gap: 16px; }
+  .tools { gap: 14px; }
+}
+@media (max-width: 799px) {
+  .inner { display: grid; grid-template-columns: auto 1fr; gap: 0; }
+  .guide { grid-area: 1 / 2; font-size: 12px; }
+  .tools { grid-column: 1 / -1; }
   .brand { min-height: 44px; font-size: 18px; }
-  .tools { min-height: 44px; gap: 23px; }
-  .tools a { font-size: 12px; }
+  .tools {
+    min-height: 44px;
+    max-width: 550px;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .tools a { font-size: 12px; white-space: normal; text-align: center; }
+}
+@media (max-width: 499px) {
+  .full { display: none; }
+  .short { display: inline; }
+}
+@media (max-width: 359px) {
+  .tools { gap: 4px; }
+  .tools a { letter-spacing: -.025em; }
 }

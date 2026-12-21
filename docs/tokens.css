@@ -104,7 +104,24 @@
   --amber: #8f5f00;
   --violet: #2f5bb8;
   --teal: #9c3d50;
+  /* Shared Player Rankings and Trade Calculator board styles. */
+  --board-ink: var(--text);
+  --board-muted: var(--muted);
+  --board-green: var(--green);
+  --board-rule: var(--line);
+  --board-header: #e6ede7;
+  --board-header-ink: #3d5347;
+  --board-tint: #f0f5ee;
+  --board-name-size: 15px;
+  --board-value-size: 18px;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+}
+
+@media (max-width: 620px) {
+  :root {
+    --board-name-size: 14px;
+    --board-value-size: 15px;
+  }
 }
 
 @media (min-width: 900px) {

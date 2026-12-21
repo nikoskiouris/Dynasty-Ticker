@@ -9,6 +9,17 @@ function receiptId(id) {
   return pick ? `pick:${pick.season}:${pick.round}` : id.replace(/^player:/, "");
 }
 
+export function receiptAssetId(id) {
+  if (typeof id !== "string") return "";
+  if (/^[1-9]\d{0,11}$/.test(id)) return `player:${id}`;
+  const pick = /^pick:(20\d{2}):([1-9]\d?)$/.exec(id);
+  return pick ? `pick:${pick[1]}:r${pick[2]}:any` : "";
+}
+
+export function isRecentReceipt(trade, now) {
+  return Number.isFinite(trade?.accepted) && trade.accepted >= now - RECENT_MS && trade.accepted <= now;
+}
+
 // An exact asset can appear twice when a manager owns multiple picks in a round.
 function compareSide(offer, actual) {
   const added = actual.slice();
@@ -63,15 +74,11 @@ function compareTrade(offer, sides, assetKind, price) {
 function recentMatches(sample, offer, players, assetName, values) {
   const now = Date.now();
   const assetKind = id => isPlayer(id) ? players[`player:${id}`]?.position : id.split(":")[2];
-  const price = id => {
-    if (isPlayer(id)) return values[`player:${id}`];
-    const [, year, round] = id.split(":");
-    return values[`pick:${year}:r${round}:any`];
-  };
+  const price = id => values[receiptAssetId(id)];
   const matches = [];
   const playerIds = new Set(offer.flat().filter(isPlayer));
   for (const trade of sample.trades) {
-    if (trade.accepted < now - RECENT_MS || trade.accepted > now) continue;
+    if (!isRecentReceipt(trade, now)) continue;
     if (playerIds.size && !trade.sides.some(side => side.some(id => playerIds.has(id)))) continue;
     if (trade.sides.some(side => side.some(id => !assetName(id)))) continue;
     // Both receipt directions are valid. Keep the closer one for display.
@@ -95,15 +102,19 @@ function differenceNote(diffs, assetName) {
   return `${list(added)} in place of ${list(missing)}.`;
 }
 
+export function receiptSource(trade) {
+  return `/l/${encodeURIComponent(trade.league)}/trades?receipt=1#trade-${encodeURIComponent(trade.transaction)}`;
+}
+
 function receiptRow(match, assetName) {
   const { trade, sides, diffs } = match;
   const date = dateFormat.format(trade.accepted);
-  const url = `/l/${encodeURIComponent(trade.league)}/trades?receipt=1#trade-${encodeURIComponent(trade.transaction)}`;
+  const url = receiptSource(trade);
   const packages = sides.map(side => side.map(assetName).join(" + "));
   return { url, date, packages, note: differenceNote(diffs, assetName) };
 }
 
-function loadSample() {
+export function loadSample() {
   if (!loadingSample) {
     loadingSample = fetch("/data/trade-receipts.json").then(async response => {
       if (!response.ok) throw new Error("Receipts unavailable");

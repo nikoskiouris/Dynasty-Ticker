@@ -1,9 +1,10 @@
+import { SiteFooter } from "./SiteFooter";
 import { useEffect, useRef, useState } from "react";
 import { DeskScreens } from "./DeskScreens";
 import { Masthead } from "./Masthead";
 import styles from "./BootStatus.module.css";
 
-type Provider = "desk" | "espn";
+export type Provider = "desk" | "espn" | "tape";
 type StartApp = (provider: Provider, host: HTMLDivElement, showError: (retry: () => void) => void) => void;
 
 function Workspace({ start }: { start?: StartApp }) {
@@ -13,7 +14,7 @@ function Workspace({ start }: { start?: StartApp }) {
 
   useEffect(() => {
     const espn = /^\/leagues\/?$/.test(location.pathname) && new URLSearchParams(location.search).has("espn");
-    setProvider(espn ? "espn" : "desk");
+    setProvider(/^\/tape\/?$/.test(location.pathname) ? "tape" : espn ? "espn" : "desk");
   }, []);
 
   useEffect(() => {
@@ -24,10 +25,14 @@ function Workspace({ start }: { start?: StartApp }) {
 
   return (
     <main className="workspace" id="workspace" tabIndex={-1}>
-      <h1 id="route-title" className="sr-only">
-        Dynasty Ticker
-      </h1>
-      <header className="workspace-header" id="workspace-header" />
+      {/* The prerendered article owns the initial heading. Mount tool controls
+          when the provider is known, before the start effect reads the DOM. */}
+      {provider && (
+        <h1 id="route-title" className="sr-only" hidden={provider === "tape"}>
+          Dynasty Ticker
+        </h1>
+      )}
+      <header className="workspace-header" id="workspace-header" hidden={provider === "tape"} />
       <div id="league-load-progress" className="status loading hidden" role="status">
         <span className="football-loader" aria-hidden="true"></span>
         Opening league from Sleeper…
@@ -41,6 +46,7 @@ function Workspace({ start }: { start?: StartApp }) {
           Dismiss
         </button>
       </div>
+      <div id="public-preview"></div>
       <div id="boot-status" className={styles.status} role="status">
         <p>
           <span className="football-loader" aria-hidden="true"></span>Opening Dynasty Ticker…
@@ -58,7 +64,7 @@ function Workspace({ start }: { start?: StartApp }) {
         </section>
       )}
       <div id="ui-pages" ref={pages} hidden={Boolean(retry)}>
-        {provider !== "espn" && <DeskScreens />}
+        {provider === "desk" && <DeskScreens />}
       </div>
     </main>
   );
@@ -75,12 +81,7 @@ export function AppShell({ start }: { start?: StartApp }) {
       <div className="app-frame">
         <Workspace start={start} />
       </div>
-      <footer className="site-foot">
-        <nav aria-label="Legal">
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-        </nav>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

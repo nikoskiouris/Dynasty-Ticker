@@ -1,9 +1,12 @@
-// /player/<id>[/<slug>]: index.html with that player's title, description,
+// /player/<id>[/<slug>]: shell.html with that player’s valuation, title, description,
 // canonical and og:/twitter: tags, so link previews (iMessage, Slack, Discord,
 // X) and crawlers that skip JS see the player instead of the home page.
 // The app sets the same title and canonical once it runs.
+import { readingList } from "../../content/manifest.js";
 import { formatNumber as formatValue } from "../../docs/modules/html.js";
-import { isPlayerRouteId, playerSlug } from "../../docs/modules/history-route.js";
+import { playerAnalysis } from "../../docs/modules/player-analysis.js";
+import { valuationStamp } from "../../docs/modules/value-scale.js";
+import { isPlayerRouteId, pathForPlace, playerSlug } from "../../docs/modules/history-route.js";
 import { PAGE_CACHE, PAGE_CSP, SAFE_HEADERS, SITE_ORIGIN, escapeMarkup, loadValues, markNoindex, readSiteFile } from "./trade-share.js";
 
 // The raw id segment: "9488", "player:9488" or a pick ("pick:2027:r1:any").
@@ -35,7 +38,6 @@ export function playerMeta(payload, id) {
   return {
     path: `/player/${id}/${playerSlug(name)}`,
     title: `${name} · Dynasty Ticker`,
-    // Ranks are left to the page: they depend on Sleeper's active-player list.
     description: `${name}${tag ? ` (${tag})` : ""} dynasty value: ${formatValue(value)}/100 in 12-team Superflex PPR. See the rank, why, the trend and similar values.`,
   };
 }
@@ -55,6 +57,34 @@ export function injectPlayerMeta(html, meta, origin = SITE_ORIGIN) {
     .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${escapeMarkup(url)}$2`);
 }
 
+// Supply the public profile before the interactive rankings mount. Both views
+// use the same analysis and the same daily board, without league membership.
+function playerPreview(payload, id) {
+  const players = Object.entries(payload.players || {}).map(([assetId, model]) => ({
+    assetId, playerId: assetId.slice("player:".length), position: model.position, model,
+    name: payload.names[assetId], value: payload.sf[assetId],
+  }));
+  const row = players.find(p => p.assetId === `player:${id}`);
+  if (!row) return "";
+  const replacement = payload.meta?.price?.seasonReplacement?.[row.position];
+  const analysis = playerAnalysis(row, players, replacement, valuationStamp(payload));
+  if (!analysis) return "";
+  const { date, peer, outlook, comparison } = analysis;
+  const peerUrl = peer && pathForPlace({ playerId: peer.playerId, playerName: peer.name });
+  const study = readingList.find(item => item.playerId === id);
+  const e = escapeMarkup;
+  return `<article class="player-analysis">
+    <h1>${e(row.name)}</h1>
+    <p>${e(row.position)} · ${e(row.model.team || "FA")} · 12-team Superflex PPR</p>
+    <p><strong>Dynasty value ${e(formatValue(row.value))} / 100</strong></p>
+    <h2>Where the value comes from</h2>
+    <p>${e(outlook)}</p>
+    ${peer ? `<p>The closest ${e(row.position)} by value is <a href="${e(peerUrl)}">${e(peer.name)}</a> (${e(formatValue(peer.value))}). ${e(comparison)}</p>` : ""}
+    ${study ? `<p>Player study · <a href="${e(study.path)}">${e(study.title)}</a></p>` : ""}
+    <p class="analysis-source">${date ? `<time datetime="${e(date)}">${e(date)}</time> UTC · ` : ""}<a href="/methodology">How we value players</a></p>
+  </article>`;
+}
+
 const htmlHeaders = (cache) => ({
   ...SAFE_HEADERS,
   "content-security-policy": PAGE_CSP,
@@ -67,20 +97,25 @@ export function createPlayerPageHandler(deps = {}) {
   return async (req) => {
     const url = new URL(req.url);
     const origin = deps.origin || SITE_ORIGIN;
-    const html = await (deps.readIndex || (() => readSiteFile("index.html", origin)))();
-    // netlify.toml passes ?id=:id; the local server passes the path.
-    const routeId = url.searchParams.has("id") ? String(url.searchParams.get("id") || "") : routeIdFromPath(url.pathname);
+    const html = await (deps.readIndex || (() => readSiteFile("shell.html", origin)))();
+    // A query string on a public player URL must not override the actual player.
+    const routeId = routeIdFromPath(url.pathname) || url.searchParams.get("id") || "";
     const id = sleeperId(routeId);
     // A pick page (/player/pick:2027:r1:any): the plain page, the app titles it.
-    if (!id && isPlayerRouteId(routeId)) return new Response(html, { status: 200, headers: htmlHeaders("public, max-age=0, must-revalidate") });
+    if (!id && isPlayerRouteId(routeId)) return new Response(markNoindex(html), { status: 200, headers: htmlHeaders("public, max-age=0, must-revalidate") });
     const payload = id ? await (deps.loadValues || loadValues)(deps).catch(() => null) : null;
-    // Prices didn't load: the plain page, uncached. The app retries on its own.
-    if (id && !payload) return new Response(html, { status: 200, headers: htmlHeaders("public, max-age=0, must-revalidate") });
+    // Preserve the in-app retry without indexing an empty profile during a data outage.
+    if (id && !payload) return new Response(html, { status: 503, headers: htmlHeaders("no-store") });
     const meta = id ? playerMeta(payload, id) : null;
     // No price for this id: the app says "We can't find that player". 404 + noindex.
     if (!meta) {
       return new Response(markNoindex(html), { status: 404, headers: { ...htmlHeaders("public, max-age=300"), "x-robots-tag": "noindex" } });
     }
-    return new Response(injectPlayerMeta(html, meta, origin), { status: 200, headers: htmlHeaders(PAGE_CACHE) });
+    const preview = playerPreview(payload, id);
+    const page = injectPlayerMeta(html, meta, origin);
+    const result = preview
+      ? page.replace('<div id="public-preview"></div>', () => `<div id="public-preview">${preview}</div>`)
+      : markNoindex(page);
+    return new Response(result, { status: 200, headers: htmlHeaders(PAGE_CACHE) });
   };
 }

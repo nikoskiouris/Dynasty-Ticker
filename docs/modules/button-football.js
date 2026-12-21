@@ -60,6 +60,6 @@ document.addEventListener("click", event => {
   const alreadyPlayed = event.detail > 0 && button === pointerPassButton;
   pointerPassButton = null;
   if (alreadyPlayed) return;
-  if (!button || button.closest(".market-ticker, .rank-watch, [inert], [aria-disabled=true]") || button.matches(":disabled")) return;
+  if (!button || button.closest(".market-ticker, .rank-watch, [data-trade-tape], [inert], [aria-disabled=true]") || button.matches(":disabled")) return;
   queuePass(button);
 }, true);

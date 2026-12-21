@@ -1,11 +1,24 @@
-import { playerAliasName } from "./player-aliases.js";
+import { editDistance, playerAliasName } from "./player-aliases.js";
 import { tierForValue } from "./value-scale.js";
 import { ordinal } from "./standings.js";
 import { isInactivePlayerAsset, parsePickAssetId, upcomingDraftSeason } from "./values.js";
 import { playerInitials, sleeperPlayerThumbUrl } from "./player-face.js";
 import { playerAgeFromNfl } from "./player-notes.js";
 
-export const RANK_PAGE_SIZE = 10;
+export const RANK_WATCH_PREFIX = "dt:rank-watch:v1:";
+
+export function readRankWatchlist(storage) {
+  const ids = new Set();
+  try {
+    for (let i = 0; i < (storage?.length || 0); i++) {
+      const key = storage.key(i);
+      if (key?.startsWith(RANK_WATCH_PREFIX)) ids.add(key.slice(RANK_WATCH_PREFIX.length));
+    }
+  } catch { /* Rankings still works in memory when storage is blocked. */ }
+  return ids;
+}
+
+export const RANK_PAGE_SIZE = 25;
 export const RANK_POSITIONS = Object.freeze(["ALL", "QB", "RB", "WR", "TE", "PICK"]);
 export const RANK_FORMATS = Object.freeze(["sf"]);
 const SKILL_POSITIONS = new Set(["QB", "RB", "WR", "TE"]);
@@ -240,6 +253,15 @@ function nextFirstRow(rows) {
   return firsts[0] || null;
 }
 
+// Only offer a link on an empty result, with one unambiguous full name one edit away.
+function suggestPlayer(rows, query, position) {
+  const name = foldRankQuery(query);
+  if (name.length < 7 || position === "WATCHLIST" || position === "PICK") return null;
+  const near = rows.filter(row => row.kind === "player" && (position === "ALL" || row.position === position)
+    && editDistance(name, foldRankQuery(row.name), 1) === 1);
+  return near.length === 1 ? near[0] : null;
+}
+
 export function rankView({
   rows = [],
   query = "",
@@ -305,6 +327,7 @@ export function rankView({
     // A /player/<id> link to a player we have no price for.
     missing: Boolean(selectedId) && !selected && rows.length > 0 && !loading,
     emptyLabel,
+    suggestion: !visible.length && !selectedId ? suggestPlayer(rows, query, position) : null,
     leagueOpen: Boolean(leagueOpen),
     leagueId,
     history,

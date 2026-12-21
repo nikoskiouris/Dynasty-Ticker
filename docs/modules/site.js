@@ -17,6 +17,10 @@ export const DEFAULT_DESCRIPTION =
   "Trade Calculator, Player Rankings and tools for your Sleeper league. Values optimized for 12-team Superflex PPR dynasty.";
 
 export const PAGE_META = {
+  "start-sit": {
+    title: PAGE_LABELS["start-sit"],
+    description: "Compare weekly PPR floors and ceilings to choose a starter for your matchup.",
+  },
   leagues: {
     title: PAGE_LABELS.leagues,
     description: "Find your Sleeper league by username or league ID to check lineups, standings, trades and history.",
@@ -102,8 +106,8 @@ export function holdDocumentTitle(doc, title) {
   }
 }
 
-// A page that only exists to say "not found" asks search engines not to index
-// it. Every other route drops the tag again.
+// Only manage the current route’s directive. A direct request may have
+// received it from the server before the first client navigation.
 export function applyNoIndex(doc, noindex) {
   if (!doc?.head) return;
   let tag = doc.head.querySelector('meta[name="robots"]');
@@ -134,13 +138,11 @@ export function applyDocumentMeta(doc, { title, description } = {}) {
   }
 }
 
-// index.html ships one canonical (the home page) for every route, so search
-// engines folded /players, /trade and every /player/<id> page into "/". Point
-// it, and og:url, at the page actually shown. Query strings (?league=…) are
-// per-visitor state, not a different page.
+// Keep the initial canonical and og:url in sync after in-app navigation.
+// Query strings and trailing slashes do not identify separate pages.
 export function applyCanonical(doc, pathname = "/") {
   if (!doc?.head) return;
-  const path = String(pathname || "/").split(/[?#]/)[0] || "/";
+  const path = String(pathname || "/").split(/[?#]/)[0].replace(/\/+$/, "") || "/players";
   const href = `${SITE_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
   let link = doc.head.querySelector('link[rel="canonical"]');
   if (!link) {

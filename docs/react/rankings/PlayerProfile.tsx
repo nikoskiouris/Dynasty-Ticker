@@ -1,7 +1,10 @@
+import { PlayerStudy } from "../shell/AnalysisLinks";
+import { tapeHref } from "../tape/links";
 import { useState, type MouseEvent } from "react";
 import { PlayerComparisonPanel } from "./PlayerComparison";
 import { pathForPlace } from "../../modules/history-route.js";
-import { formatNumber } from "../../modules/html.js";
+import { countLabel, formatNumber } from "../../modules/html.js";
+import { playerAnalysis, pointsPerGame } from "../../modules/player-analysis.js";
 import { playerValueTrend } from "../../modules/value-scale.js";
 import { PlayerFace } from "../PlayerFace";
 import { ValuesFreshness, ValueTrend } from "../PlayerValue";
@@ -27,33 +30,37 @@ function Facts({ title, rows }: { title?: string; rows: Fact[] }) {
   );
 }
 
-function projectionFacts(projection: Projection, replacement?: number) {
-  const { season, remainingGames, gamesPlayed, recentTeamGames } = projection;
-  const forecast: Fact[] = [];
-  const sleeper: Fact[] = [];
+function projectionFacts(projection: Projection, team: string) {
+  const { season, remainingGames, gamesPlayed, recentTeamGames, week } = projection;
+  const perGame: Fact[] = [];
+  const totals: Fact[] = [];
   if (season) {
-    const games = (n: number) => `${formatNumber(n)} ${n === 1 ? "game" : "games"}`;
-    forecast.push([
-      Number.isInteger(remainingGames) ? `Next ${games(remainingGames!)}` : "Rest of season",
-      projection.remainingPpr,
-    ]);
-    forecast.push([
-      "Replacement starter, rest of season",
-      replacement == null ? undefined : Math.round(replacement * 10) / 10,
-    ]);
-    sleeper.push([
-      `${season} scored${Number.isFinite(gamesPlayed) ? ` · ${games(gamesPlayed!)}` : ""}`,
-      projection.actualPpr,
-    ]);
-    if (recentTeamGames && recentTeamGames > 0)
-      sleeper.push([
-        `Last ${recentTeamGames} team ${recentTeamGames === 1 ? "game" : "games"}`,
-        projection.recentPpr,
+    const games = (n: number) => countLabel(n, `${team || "team"} game`);
+    if (gamesPlayed) {
+      perGame.push([
+        `Sleeper · Scored in ${countLabel(gamesPlayed, "appearance")}`,
+        pointsPerGame(projection.actualPpr, gamesPlayed),
       ]);
-    if (projection.week) sleeper.push([`Week ${projection.week} projection`, projection.weekPpr]);
-    sleeper.push([`${season} full-season projection`, projection.seasonPpr]);
+    }
+    totals.push(["Sleeper · Scored", projection.actualPpr]);
+    if (recentTeamGames) {
+      perGame.push([
+        `Sleeper · Last ${games(recentTeamGames)}`,
+        pointsPerGame(projection.recentPpr, recentTeamGames),
+      ]);
+      totals.push([`Sleeper · Last ${games(recentTeamGames)}`, projection.recentPpr]);
+    }
+    if (week) perGame.push([`Sleeper · Week ${week} forecast`, projection.weekPpr]);
+    if (remainingGames) {
+      perGame.push([
+        `Dynasty Ticker · Next ${games(remainingGames)}`,
+        pointsPerGame(projection.remainingPpr, remainingGames),
+      ]);
+      totals.push(["Dynasty Ticker · Remaining", projection.remainingPpr]);
+    }
+    totals.push(["Sleeper · Full-season input", projection.seasonPpr]);
   }
-  return { forecast, sleeper };
+  return { perGame, totals };
 }
 
 function ValueBreakdown({ row, view }: { row: PlayerCard; view: RankView }) {
@@ -61,26 +68,25 @@ function ValueBreakdown({ row, view }: { row: PlayerCard; view: RankView }) {
   if (row.value <= 0 || model?.priceBasis !== "football" || !Number.isFinite(model.footballScore))
     return null;
   const rate = view.priceModel?.ratingReference?.pprPerPoint;
+  const draft = model.factors?.draft;
   return (
     <details data-player-section="value">
       <summary>Value breakdown</summary>
-      <p>
-        The model estimates points above a replacement starter through the next two seasons.
-        {Number.isFinite(rate) &&
-          ` One value point represents ${formatNumber(rate)} discounted PPR points above replacement, up to a value of 100.`}{" "}
-        <a href="https://github.com/nikoskiouris/Dynasty-Ticker/tree/develop/player-values">
-          Data sources and methodology
-        </a>
-      </p>
       <Facts
-        title="Points toward value"
+        title="Dynasty value points"
         rows={[
-          ["Rest-of-season production", model.factors?.lineup],
-          ["Future production", model.factors?.future],
-          ["Draft capital", model.factors?.draft],
+          ["Rest of this season", model.factors?.lineup],
+          ["Next two seasons · Production", model.factors?.future],
+          ["Next two seasons · Draft position", draft || undefined],
         ]}
       />
-      <Facts rows={[["Discounted PPR points above replacement", model.footballSurplus]]} />
+      {Boolean(draft) && <p>Draft position carries less weight with each appearance.</p>}
+      {Number.isFinite(model.footballSurplus) && (
+        <p>
+          {formatNumber(model.footballSurplus)} discounted PPR points above replacement.
+          {rate && Number.isFinite(rate) ? ` Divide by ${rate} to get dynasty value, capped at 100.` : ""}
+        </p>
+      )}
     </details>
   );
 }
@@ -104,23 +110,44 @@ function StatsAndProjections({ row, view }: { row: PlayerCard; view: RankView })
         ? "Rookie"
         : `${years} ${Number(years) === 1 ? "year" : "years"} of experience`;
   const production = row.production?.lastLine || row.note;
-  const { forecast, sleeper } = projectionFacts(
-    model.projection || {},
-    view.priceModel?.seasonReplacement?.[row.position]
-  );
-  if (
-    !production &&
-    !career &&
-    !draftLine &&
-    ![...forecast, ...sleeper].some(([, value]) => Number.isFinite(value))
-  )
+  const projection = model.projection || {};
+  const { teamGames, gamesPlayed } = projection;
+  const team = model.team || row.team;
+  const { perGame, totals } = projectionFacts(projection, team);
+  if (projection.remainingGames && projection.remainingGames > 0) {
+    totals.push([`${row.position} replacement · Remaining`, view.priceModel?.seasonReplacement?.[row.position]]);
+  }
+  const hasTotals = totals.some(([, value]) => Number.isFinite(value));
+  if (!production && !career && !draftLine && !hasTotals && !perGame.some(([, value]) => Number.isFinite(value)))
     return null;
   return (
     <details data-player-section="production">
       <summary>Stats &amp; projections</summary>
+      <Facts title={`${season} · PPR points per game`} rows={perGame} />
+      {gamesPlayed != null && teamGames != null && gamesPlayed > teamGames && (
+        <p>
+          Appearances count across teams. {team || "His current team"} has played {countLabel(teamGames, "game")}.
+          Changing teams can mean missing a bye.
+        </p>
+      )}
+      {hasTotals && (
+        <details>
+          <summary>Totals &amp; sources</summary>
+          <Facts title={`${season} · PPR totals`} rows={totals} />
+          {view.updated?.absolute && <p>Inputs retrieved {view.updated.absolute}.</p>}
+          {Number.isFinite(projection.seasonPpr) && (
+            <p>
+              Sleeper’s full-season forecast is a separate model input. It can trail actual scoring.
+              The feed omits its original date.
+            </p>
+          )}
+          <p>
+            Dynasty Ticker estimates points left using scoring pace and available weekly projections.
+            Team games include missed starts and exclude byes.
+          </p>
+        </details>
+      )}
       {production && <p>{production}</p>}
-      <Facts title="Model forecast · PPR points" rows={forecast} />
-      <Facts title="Sleeper · PPR points" rows={sleeper} />
       {(career || draftLine) && <p>{[career, draftLine].filter(Boolean).join(" · ")}</p>}
     </details>
   );
@@ -163,6 +190,13 @@ export function PlayerProfile({
     .join(" · ");
   const priced = row.value > 0;
   const comparison = pickComparison(row);
+  const analysis = playerAnalysis(
+    row,
+    view.comparisonPlayers || [],
+    view.priceModel?.seasonReplacement?.[row.position],
+    view.updated?.iso,
+  );
+  const peer = analysis?.peer;
   const firsts =
     priced && row.pickRef?.spread?.map((slot) => `${slot.label} ${formatNumber(slot.value)}`).join(" · ");
   const comparables = row.neighbors.filter((n) => n.kind === "player" && n.value > 0);
@@ -258,9 +292,33 @@ export function PlayerProfile({
         >
           Compare players
         </button>
+        <a className="rank-tape-link" href={tapeHref(row.assetId)}>View real trades →</a>
         <p className="player-share-status" role="status" aria-live="polite" />
       </div>
       <PlayerComparisonPanel open={comparing} row={row} view={view} actions={actions} />
+      {analysis && (
+        <section className="player-analysis">
+          <h2>Where the value comes from</h2>
+          <p>{analysis.outlook}</p>
+          {peer && (
+            <p>
+              Closest {row.position} by value ·{" "}
+              <a
+                href={pathForPlace({ playerId: peer.playerId, playerName: peer.name, leagueId: view.leagueId })}
+                onClick={(event) => openRankLink(event, peer, actions)}
+              >
+                {peer.name}
+              </a>{" "}
+              ({formatNumber(peer.value)}). {analysis.comparison}
+            </p>
+          )}
+          <PlayerStudy id={row.playerId} />
+          <p className="analysis-source">
+            {analysis.date && <><time dateTime={analysis.date}>{analysis.date}</time> UTC · </>}
+            <a href="/methodology">How we value players</a>
+          </p>
+        </section>
+      )}
       <div className="player-evidence">
         <ValueBreakdown row={row} view={view} />
         <StatsAndProjections row={row} view={view} />

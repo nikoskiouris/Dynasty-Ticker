@@ -17,10 +17,11 @@ VALUES = REPO / "docs" / "data" / "player_values.json"
 OUTPUT = REPO / "docs" / "sitemap.xml"
 ORIGIN = "https://dynastyticker.com"
 FIXED = [
-    ("/", "weekly", "1.0"),
     ("/trade", "daily", None),
-    ("/players", "daily", None),
-    ("/leagues", "weekly", None),
+    ("/players", "daily", "1.0"),
+    ("/methodology", "monthly", None),
+    ("/tape", "daily", None),
+    ("/start-sit", "weekly", None),
 ]
 
 
