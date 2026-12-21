@@ -546,6 +546,7 @@ export function Standings({
   }
 
   function renderOddsRow(row: Odds, sim: Sim) {
+    const record = model.teams.get(row.rosterId)?.recordLabel;
     const flags = [];
     if (row.clinched)
       flags.push(
@@ -568,7 +569,7 @@ export function Standings({
     return (
       <div key={row.rosterId} className={`odds-row ${String(row.rosterId) === myRosterId ? "you" : ""}`}>
         <div className="odds-team">
-          {renderTeamIdentity(row.rosterId, { showTeamName: false })}
+          {renderTeamIdentity(row.rosterId, { showTeamName: false, extra: record ? `Record ${record}` : "" })}
           <span className="standings-badges">{flags}</span>
         </div>
         <div className="odds-meter">
