@@ -87,7 +87,9 @@
   cursor: pointer;
 }
 .options li[aria-selected="true"], .options li:hover { background: var(--green-soft); }
-.options small { flex: none; font-size: 12px; color: var(--muted); }
+.options small { font-size: 12px; color: var(--muted); }
+.options li > small { text-align: right; max-width: 48%; }
+.options li > strong { white-space: nowrap; color: var(--green); font-variant-numeric: tabular-nums; }
 .options span small { display: block; font-weight: 400; }
 .screen .change {
   width: auto;
@@ -190,6 +192,18 @@
 .points dd { margin: 0; font: 650 var(--fs-num-lg)/1.25 var(--font-ui); font-variant-numeric: tabular-nums; }
 .points > div:last-child dd { color: var(--green); }
 .notice { margin: 0; color: var(--muted-strong); }
+.headline .change, .warning .change { margin-left: auto; }
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 3px 12px 10px;
+  border-left: 3px solid var(--amber);
+  background: var(--panel-tint);
+}
+.warning p { flex-basis: 100%; margin: 0; font-size: 13px; }
+.warning p + p { margin-top: 5px; font-size: 12px; color: var(--muted); }
+.cardHeading + section { margin-top: 8px; }
 .method { padding-top: 4px; border-top: 1px solid var(--line); }
 .method summary {
   width: fit-content;
@@ -204,7 +218,7 @@
   .cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .controls .caption { font-size: 13px; }
   .inputWrap input, .spots select { padding-inline: 8px; }
-  .inputWrap .options, .inputWrap .noMatch { right: calc(-1 * (var(--spots-width) + 8px)); }
+  .controls .options, .controls .noMatch { right: calc(-1 * (var(--spots-width) + 8px)); }
   .controls { gap: 8px; --spots-width: 80px; grid-template-columns: minmax(0, 1fr) var(--spots-width); }
   .strategies { gap: 4px; }
   .strategy span { min-height: 44px; padding: 5px 6px; align-content: center; }

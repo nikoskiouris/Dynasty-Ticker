@@ -117,7 +117,7 @@ export const trades = [
     modelVersion: "dynasty-football-v1",
     sources: [
       { label: "November 29 archive of completed Sleeper trades", href: archive + "/docs/data/trade-receipts.json" },
-      { label: "How Trade Tape records the pick year and round", href: archive + "/player-values/research/sleeper_exchanges.py" },
+      { label: "How the archive records the pick year and round", href: archive + "/player-values/research/sleeper_exchanges.py" },
       board,
       adjustment,
     ],
@@ -125,13 +125,13 @@ export const trades = [
       { label: "Price the recorded deal in the live calculator", href: "/trade?give=12514,pick:2027:r1:any&get=6794" },
       { label: "Try it with a late first", href: "/trade?give=12514,pick:2027:r1:late&get=6794" },
       { label: "Try the counteroffer with a second coming back", href: "/trade?give=12514,pick:2027:r1:any&get=6794,pick:2027:r2:any" },
-      { label: "Look up recent Jefferson trades on Tape", href: "/tape?asset=player%3A6794" },
+      { label: "Look up recent Jefferson trades", href: "/tape?asset=player%3A6794" },
     ],
     sections: [
       {
         heading: "What would you pay for the upgrade?",
         paragraphs: [
-          "On November 25, 2026, a Sleeper manager gave up Emeka Egbuka and a 2027 first for Justin Jefferson. Trade Tape recorded the deal as transaction 1431350172067074048. We know the round. The archive leaves out whose record determines the slot, a detail that could change the price of this trade by more than the gap between the receivers.",
+          "On November 25, 2026, a Sleeper manager gave up Emeka Egbuka and a 2027 first for Justin Jefferson. The archive lists the deal as transaction 1431350172067074048. We know the round. The archive leaves out whose record determines the slot, a detail that could change the price of this trade by more than the gap between the receivers.",
           "Consider the offer again on the December 16 board. Jefferson projects for 71.2 PPR points over four remaining games, Egbuka for 40.6. That’s a potential gain of 30.6 if you would start either receiver every week. If Egbuka is on your bench, compare Jefferson with the starter he would displace before deciding to spend a first.",
         ],
       },
@@ -165,7 +165,7 @@ export const trades = [
   {
     slug: "jeremiyah-love-for-a-2027-first",
     type: "Worked trade",
-    title: "Jeremiyah Love for a 2027 first, as recorded on Trade Tape",
+    title: "Jeremiyah Love for a 2027 first, as recorded in Real Trades",
     description: "A completed Sleeper deal looks Even with the draft slot unknown. The early and late scenarios each grade Lopsided, in opposite directions.",
     snapshot: "2026-12-16",
     modelVersion: "dynasty-football-v1",
@@ -185,7 +185,7 @@ export const trades = [
       {
         heading: "What actually changed hands",
         paragraphs: [
-          "On October 10, 2026, a Sleeper league recorded Jeremiyah Love for a 2027 first, with no other assets in the exchange. You can find transaction 1414732169464582144 in the November 29 Trade Tape archive. Older trades drop out of the live feed after 60 days.",
+          "On October 10, 2026, a Sleeper league recorded Jeremiyah Love for a 2027 first, with no other assets in the exchange. You can find transaction 1414732169464582144 in the November 29 Real Trades archive. Older trades drop out of the live feed after 60 days.",
           "The record preserves the year and round. It leaves out the original roster behind the pick, so we can’t recover the expected draft slot from this receipt. Here’s what the same offer would have looked like on December 16. These later estimates tell us nothing about the prices the managers saw in October.",
         ],
       },

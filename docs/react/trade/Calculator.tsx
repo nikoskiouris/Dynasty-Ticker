@@ -84,7 +84,6 @@ interface ScreenProps {
   canShare: boolean;
   comparison: Comparison | null;
   incompleteMessage: string;
-  awaitingSide: string;
   explanation: string;
   verdictLabel: string;
   scale: { stop: number; label: string } | null;
@@ -147,7 +146,7 @@ function DraftPane({
 }: Pane & { added?: Set<string>; search: ScreenProps["search"] }) {
   const received = tokens.some(item => added?.has(item.uid));
   return (
-    <section className={`calc-pane ${side === "left" ? "team-a" : "team-b"}`} data-draft-side={side}>
+    <section className={`calc-pane ${side === "left" ? "team-a" : "team-b"}`} data-draft-side={side} aria-label={`${team} receives`}>
       <header className="calc-pane-head">
         <div className="draft-pane-title">
           <h3>{team} receives</h3>
@@ -195,7 +194,7 @@ function DraftPane({
               data-action="value-remove"
               data-side={side}
               data-uid={item.uid}
-              aria-label={item.name || item.fallback ? `Remove ${item.name || item.fallback}` : "Remove"}
+              aria-label={`Remove ${item.name || item.fallback || "asset"} from ${team}`}
             >
               <span aria-hidden="true">×</span>
             </button>
@@ -227,7 +226,7 @@ function TalkLog({ turn, connected, hasAssets }: Pick<ScreenProps, "turn" | "con
         <strong>{hasAssets ? "Preview · Applying replaces your current trade" : "Trade preview"}</strong>
         <div className="shared-packages">
           {turn.preview.map(({ side, assets }) => (
-            <div key={side} className="shared-package">
+            <div key={side} className="shared-package" data-side={side}>
               <h3 className="shared-package-label">{teamName(side)} receives</h3>
               <ul className="shared-assets">
                 {assets.map((name, i) => <li key={i} className="shared-asset">{name}</li>)}
@@ -392,7 +391,7 @@ function Scale({ scale }: { scale: NonNullable<ScreenProps["scale"]> }) {
 function SharedBreakdown({ comparison, credit }: Pick<ScreenProps, "comparison" | "credit">) {
   return comparison?.packages.map((pkg) => (
     <section key={pkg.side} className="shared-math">
-      <h3>{pkg.label}</h3>
+      <h3>{teamName(pkg.side)} receives</h3>
       <ul>
         {pkg.rows.map((row, i) => (
           <li key={i}>
@@ -519,13 +518,13 @@ function VerdictSummary({
   const Heading = shared ? "h1" : "h3";
   return (
     <>
-      <p className="shared-model-label">{shared?.dated ? "Current DT trade value" : "DT trade value"}</p>
+      {shared && <p className="shared-model-label">{shared.dated ? "Current DT trade value" : "DT trade value"}</p>}
       <Heading id={shared ? "shared-trade-title" : undefined} className={styles.verdictTitle}>
         {comparison.incomplete ? (
           comparison.headline
         ) : (
           <>
-            {label} trade.<span className={styles.margin}> {comparison.headline}.</span>
+            {label} trade <span className={styles.margin}>{comparison.headline}</span>
           </>
         )}
       </Heading>
@@ -535,11 +534,11 @@ function VerdictSummary({
           const adjustment = !comparison.incomplete && credit?.side === pkg.side ? credit.amount : 0;
           return (
             <div key={pkg.side} data-side={pkg.side}>
-              <dt>{teamName(pkg.side)} total</dt>
+              <dt>{teamName(pkg.side)} receives</dt>
               <dd className={styles.points}>{missing ? "Unavailable" : formatNumber(pkg.total)}</dd>
               <dd className={styles.sideLabel}>{pkg.label}</dd>
               {adjustment > 0 && (
-                <dd className={styles.credit}>Includes +{formatNumber(adjustment)} roster-space credit</dd>
+                <dd className={styles.credit}>Incl. +{formatNumber(adjustment)} roster-space credit</dd>
               )}
             </div>
           );
@@ -559,6 +558,7 @@ export function Calculator(props: ScreenProps) {
     return () => window.clearTimeout(timer);
   }, [addition]);
   const added = addition && addition.expiresAt > expiredAt ? addition.uids : undefined;
+  const emptyPane = props.panes.find(pane => !pane.tokens.length);
   if (shared && comparison) {
     const max = Math.max(...comparison.packages.map((pkg) => pkg.total));
     return (
@@ -584,7 +584,7 @@ export function Calculator(props: ScreenProps) {
               className="shared-package"
               data-side={pkg.side}
               data-leading={pkg.side === comparison.leading}
-              aria-label={pkg.label}
+              aria-label={`${teamName(pkg.side)} receives ${pkg.label}`}
             >
               <h2 className="shared-package-label">{teamName(pkg.side)} receives</h2>
               <ul className="shared-assets">
@@ -624,10 +624,10 @@ export function Calculator(props: ScreenProps) {
   return (
     <>
       <div className="panel-heading calc-heading">
-        <h2>Trade calculator</h2>
+        <h2>Trade Calculator</h2>
         <div className="draft-basis" id="draft-basis">
           <div className="draft-basis-row">
-            <p className="draft-format-fixed">12-team Superflex · Full PPR · 0–100 per asset</p>
+            <p className="draft-format-fixed">12-team Superflex · Full PPR</p>
             {props.legacy && (
               <p className="muted">1QB link · Repriced with the current Superflex football model.</p>
             )}
@@ -648,18 +648,21 @@ export function Calculator(props: ScreenProps) {
           </>
         ) : (
           props.incompleteMessage ||
-          (props.hasAssets && (
-            <span className="sr-only" role="status">
-              Add a player or pick to {props.awaitingSide} for a verdict.
-            </span>
+          (props.hasAssets && emptyPane && (
+            <div role="status">
+              <button type="button" className={styles.complete}
+                onClick={() => document.getElementById(`trade-search-${emptyPane.side}`)?.focus()}>
+                Add to {emptyPane.team} for a verdict ↓
+              </button>
+            </div>
           ))
         )}
       </div>
       <details className="shared-detail quick-offer">
-        <summary>Type a trade in one line</summary>
+        <summary>Type a trade</summary>
         <form className="talk-form" data-trade-talk="">
           <label id="trade-talk-label" htmlFor="trade-talk-input">
-            In “Gibbs for Nabers”, Team 1 gets Nabers. Type “undo” to reverse a typed change.
+            “Gibbs for Nabers” sends Nabers to Team 1. Type “undo” to go back.
           </label>
           <div className="talk-row">
             <input
@@ -709,7 +712,7 @@ export function Calculator(props: ScreenProps) {
       <details className="shared-trade-about">
         <summary>How values work</summary>
         <p>
-          Player values estimate production above a replacement starter through the next two seasons. Rookie
+          Each asset is worth up to 100 points. Player values estimate production above a replacement starter through the next two seasons. Rookie
           pick values estimate the return from past draft classes with a discount for waiting.{" "}
           <a href={methodology}>Data sources and methodology</a>
         </p>

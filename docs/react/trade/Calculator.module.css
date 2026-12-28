@@ -27,6 +27,18 @@
   font: 500 15px/1.35 var(--font-ui);
   letter-spacing: -.01em;
 }
+:global(#calculator-shell) .complete {
+  padding: 0;
+  min-height: 44px;
+  color: var(--board-green);
+  background: none;
+  border: none;
+  box-shadow: none;
+  font: 600 14px/1.35 var(--font-ui);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .totals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -38,15 +50,15 @@
 .totals > div {
   min-width: 0;
   padding: 7px 0 6px;
-  border-top: 1px solid var(--board-rule);
+  border-top: 2px solid var(--team-ink);
 }
 .totals dt {
   font: 600 13px/1.35 var(--font-ui);
-  color: var(--muted);
+  color: var(--team-ink);
 }
 .totals dd { margin: 0; }
 .points {
-  color: var(--board-green);
+  color: var(--team-ink);
   font: 700 clamp(20px, 3vw, 25px)/1.25 var(--font-ui);
   overflow-wrap: anywhere;
 }

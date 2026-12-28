@@ -106,6 +106,8 @@
 .exchange { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 11px 15px; gap: 16px; }
 .exchange > svg { color: #778c80; }
 .side { min-width: 0; --face-size: 28px; }
+.receiver { display: block; color: var(--team-one); font-size: 12px; margin: 3px 0; }
+.side:last-child .receiver { color: var(--team-two); }
 .piece.piece { padding: 3px 0; font-size: 14px; font-weight: 600; min-height: 36px; }
 .piece span { overflow-wrap: anywhere; }
 .piece small, .sum { font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -153,9 +155,6 @@ button.more { min-height: 44px; color: var(--action); width: 100%; border-radius
   .exchange { padding: 8px 11px; grid-template-columns: 1fr; gap: 0; }
   .exchange > svg { display: none; }
   .side + svg + .side { border-top: 1px dashed var(--rule); margin-top: 7px; padding-top: 7px; }
-  .side:first-child::before, .side:last-child::before { display: block; font-size: 11px; color: var(--muted); font-weight: 500; margin: 3px 0; }
-  .side:first-child::before { content: "Team 1 received"; }
-  .side:last-child::before { content: "Team 2 received"; }
   .piece.piece { min-height: 40px; font-size: 14px; gap: 9px; }
 }
 @media (max-width: 380px) {

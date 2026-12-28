@@ -120,7 +120,7 @@ export const guides = [
   {
     slug: "reading-trade-tape",
     type: "Guide",
-    title: "How to read Trade Tape without guessing acceptance odds",
+    title: "How to read Real Trades without guessing acceptance odds",
     description: "Follow a 2027 third through Jacoby Brissett’s completed trades. See why some deals disappear from the chart and what a tied return actually tells you.",
     snapshot: "2026-12-16",
     modelVersion: "dynasty-football-v1",
@@ -131,14 +131,14 @@ export const guides = [
       { label: "Solo trades and offer comparisons", href: revision + "/docs/react/tape/Market.tsx" },
     ],
     related: [
-      { label: "Compare a 2027 third on Brissett’s Tape", href: "/tape?asset=player:3257&offer=pick:2027:r3:any" },
+      { label: "Compare a 2027 third for Brissett", href: "/tape?asset=player:3257&offer=pick:2027:r3:any" },
       { label: "Price Brissett against the pick", href: "/trade?give=pick:2027:r3:any&get=3257" },
     ],
     sections: [
       {
         heading: "Start with the offer you might actually send",
         paragraphs: [
-          "Would a 2027 third buy Jacoby Brissett? The useful first question is whether anyone has traded that exact package. Open Brissett in Trade Tape and compare the pick. Select a bar near the offer to bring its trade to the top of the list. Check the date, each asset and which side included the quarterback.",
+          "Would a 2027 third buy Jacoby Brissett? The useful first question is whether anyone has traded that exact package. Open Brissett in Real Trades and compare the pick. Select a bar near the offer to bring its trade to the top of the list. Check the date, each asset and which side included the quarterback.",
           "We used the 60-day window ending at the December 16, 2026 board refresh. The saved Sleeper sample stopped on November 29, so it tells us nothing about deals completed after that date. The 24 Brissett trades in the window came from 24 leagues and ran from October 21 through November 26. Live counts change as older trades expire.",
         ],
       },

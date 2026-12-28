@@ -48,7 +48,7 @@ export function Receipts({ offer, basis, players }: ReceiptProps) {
         <div className="receipt-evidence">
           {offerLinks(offer, basis.nameMap).map(({ name, href }) => (
             <a key={href} className="receipt-tape-link" href={href}>
-              Compare this offer with real returns for {name} →
+              Real Trades for {name} →
             </a>
           ))}
           {!result ? (
@@ -80,10 +80,9 @@ export function Receipts({ offer, basis, players }: ReceiptProps) {
                   >
                     {row.date} ↗
                   </a>
-                  <p>
-                    <strong>{row.packages[0]}</strong> <span className="muted">for</span>{" "}
-                    <strong>{row.packages[1]}</strong>
-                  </p>
+                  {/* Matches follow the draft's give/get order. Team 1 receives get. */}
+                  <p>Team 1 received <strong>{row.packages[1]}</strong></p>
+                  <p>Team 2 received <strong>{row.packages[0]}</strong></p>
                   <p className="receipt-note">{row.note}</p>
                 </article>
               ))}

@@ -26,7 +26,7 @@
   border-bottom: 1px solid var(--board-rule);
   text-align: left;
 }
-@media (min-width: 800px) {
+@media (min-width: 900px) {
   #ranks-section .ranks-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
@@ -239,6 +239,18 @@
 #ranks-section .player-detail-value .player-pick-ref { margin-top: 4px; color: var(--board-ink); font-weight: 600; }
 #ranks-section .player-detail-value .player-pick-spread { flex-basis: 100%; margin: 0; color: var(--board-muted); font-size: 12px; }
 #ranks-section .player-detail-actions { margin-top: 12px; }
+#ranks-section .player-detail-value + section { margin-top: 14px; }
+#ranks-section .player-tool-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 620px) {
+  #ranks-section .player-detail-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 6px;
+  }
+  #ranks-section .player-detail-actions button { min-height: 44px; padding: 4px; }
+  #ranks-section .player-detail-actions :is(.player-tool-links, .player-share-status) { grid-column: 1 / -1; }
+  #ranks-section .player-detail-actions .rank-tape-link { margin: 0; }
+}
 #ranks-section .player-detail-value > strong small { color: var(--board-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
 #ranks-section .player-price-meta { display: flex; align-items: baseline; flex: 1 0 100%; gap: 2px 12px; flex-wrap: wrap; color: var(--board-muted); font-size: 12px; }
 #ranks-section .player-price-meta .values-updated { margin: 0; font-size: inherit; }
@@ -256,6 +268,7 @@
 }
 #ranks-section .player-evidence h3 { margin: 8px 0 4px; font-size: 14px; }
 #ranks-section .player-evidence p { margin: 7px 0 12px; color: var(--board-muted); }
+#ranks-section .player-evidence a { color: var(--board-green); text-underline-offset: 3px; }
 #ranks-section .player-evidence dl { margin: 4px 0 14px; max-width: 46rem; }
 #ranks-section .player-evidence dd { max-width: 56%; }
 #ranks-section .player-detail h2 { font-size: 18px; margin: 0 0 8px; }
@@ -314,9 +327,11 @@
   white-space: normal;
   overflow-wrap: anywhere;
   background: var(--board-tint);
-  color: var(--board-green);
+  color: var(--team-one);
   border: 1px solid var(--board-rule);
+  border-left: 3px solid currentColor;
 }
+#rank-asset-dialog .rank-side-choice[data-side="left"] { color: var(--team-two); background: #e8eef5; }
 #rank-asset-dialog .rank-side-choice small { display: block; color: var(--board-muted); font-weight: 400; }
 
 #ranks-section .rank-tape-link {

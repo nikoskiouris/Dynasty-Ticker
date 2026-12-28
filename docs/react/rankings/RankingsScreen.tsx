@@ -460,9 +460,10 @@ function AssetDialogContent({ row, view }: { row: RankRow; view: DialogView }) {
           key={side}
           type="button"
           className="rank-side-choice"
+          data-side={side}
           onClick={(event) => view.add(side, event.detail === 0)}
         >
-          {team} receives<small>{names.join(" + ") || "Empty side"}</small>
+          {team} receives<small>{names.join(" + ") || "No assets yet"}</small>
         </button>
       ))}
     </div>

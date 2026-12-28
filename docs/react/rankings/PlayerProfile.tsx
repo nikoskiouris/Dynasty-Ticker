@@ -4,11 +4,12 @@ import { useState, type MouseEvent } from "react";
 import { PlayerComparisonPanel } from "./PlayerComparison";
 import { pathForPlace } from "../../modules/history-route.js";
 import { countLabel, formatNumber } from "../../modules/html.js";
-import { playerAnalysis, pointsPerGame } from "../../modules/player-analysis.js";
+import { playerAnalysis } from "../../modules/player-analysis.js";
 import { playerValueTrend } from "../../modules/value-scale.js";
+import { archivedWeek, ScoringRates } from "../ScoringRates";
 import { PlayerFace } from "../PlayerFace";
 import { ValuesFreshness, ValueTrend } from "../PlayerValue";
-import type { PlayerCard, Projection, RankRow, RankView, RankingActions } from "./types";
+import type { PlayerCard, RankRow, RankView, RankingActions } from "./types";
 
 type Fact = readonly [string, number | undefined];
 
@@ -28,39 +29,6 @@ function Facts({ title, rows }: { title?: string; rows: Fact[] }) {
       </dl>
     </>
   );
-}
-
-function projectionFacts(projection: Projection, team: string) {
-  const { season, remainingGames, gamesPlayed, recentTeamGames, week } = projection;
-  const perGame: Fact[] = [];
-  const totals: Fact[] = [];
-  if (season) {
-    const games = (n: number) => countLabel(n, `${team || "team"} game`);
-    if (gamesPlayed) {
-      perGame.push([
-        `Sleeper · Scored in ${countLabel(gamesPlayed, "appearance")}`,
-        pointsPerGame(projection.actualPpr, gamesPlayed),
-      ]);
-    }
-    totals.push(["Sleeper · Scored", projection.actualPpr]);
-    if (recentTeamGames) {
-      perGame.push([
-        `Sleeper · Last ${games(recentTeamGames)}`,
-        pointsPerGame(projection.recentPpr, recentTeamGames),
-      ]);
-      totals.push([`Sleeper · Last ${games(recentTeamGames)}`, projection.recentPpr]);
-    }
-    if (week) perGame.push([`Sleeper · Week ${week} forecast`, projection.weekPpr]);
-    if (remainingGames) {
-      perGame.push([
-        `Dynasty Ticker · Next ${games(remainingGames)}`,
-        pointsPerGame(projection.remainingPpr, remainingGames),
-      ]);
-      totals.push(["Dynasty Ticker · Remaining", projection.remainingPpr]);
-    }
-    totals.push(["Sleeper · Full-season input", projection.seasonPpr]);
-  }
-  return { perGame, totals };
 }
 
 function ValueBreakdown({ row, view }: { row: PlayerCard; view: RankView }) {
@@ -91,7 +59,7 @@ function ValueBreakdown({ row, view }: { row: PlayerCard; view: RankView }) {
   );
 }
 
-function StatsAndProjections({ row, view }: { row: PlayerCard; view: RankView }) {
+function ScoringSources({ row, view }: { row: PlayerCard; view: RankView }) {
   const model = row.model || {};
   const years = model.experience ?? row.raw?.years_exp;
   const season = Number(model.projection?.season);
@@ -113,39 +81,40 @@ function StatsAndProjections({ row, view }: { row: PlayerCard; view: RankView })
   const projection = model.projection || {};
   const { teamGames, gamesPlayed } = projection;
   const team = model.team || row.team;
-  const { perGame, totals } = projectionFacts(projection, team);
+  const totals: Fact[] = [
+    ["Sleeper · Scored", projection.actualPpr],
+    [`Sleeper · Last ${countLabel(projection.recentTeamGames, "team game")}`, projection.recentPpr],
+    ["Dynasty Ticker · Remaining", projection.remainingPpr],
+    ["Sleeper · Full-season input", projection.seasonPpr],
+  ];
   if (projection.remainingGames && projection.remainingGames > 0) {
     totals.push([`${row.position} replacement · Remaining`, view.priceModel?.seasonReplacement?.[row.position]]);
   }
   const hasTotals = totals.some(([, value]) => Number.isFinite(value));
-  if (!production && !career && !draftLine && !hasTotals && !perGame.some(([, value]) => Number.isFinite(value)))
+  if (!production && !career && !draftLine && !hasTotals)
     return null;
   return (
     <details data-player-section="production">
-      <summary>Stats &amp; projections</summary>
-      <Facts title={`${season} · PPR points per game`} rows={perGame} />
-      {gamesPlayed != null && teamGames != null && gamesPlayed > teamGames && (
-        <p>
-          Appearances count across teams. {team || "His current team"} has played {countLabel(teamGames, "game")}.
-          Changing teams can mean missing a bye.
-        </p>
-      )}
-      {hasTotals && (
-        <details>
-          <summary>Totals &amp; sources</summary>
-          <Facts title={`${season} · PPR totals`} rows={totals} />
-          {view.updated?.absolute && <p>Inputs retrieved {view.updated.absolute}.</p>}
-          {Number.isFinite(projection.seasonPpr) && (
-            <p>
-              Sleeper’s full-season forecast is a separate model input. It can trail actual scoring.
-              The feed omits its original date.
-            </p>
-          )}
-          <p>
-            Dynasty Ticker estimates points left using scoring pace and available weekly projections.
-            Team games include missed starts and exclude byes.
-          </p>
-        </details>
+      <summary>Totals &amp; projection sources</summary>
+      {hasTotals && <Facts title={`${season} · PPR totals`} rows={totals} />}
+      {view.updated?.absolute && <p>Inputs retrieved {view.updated.absolute}.</p>}
+      {view.actualSource && <p>Scoring · {view.actualSource}.</p>}
+      {archivedWeek(projection, row.playerId, team, view.weekly) &&
+        <p>Sleeper’s Week {projection.week} forecast was on file, but this player was outside the board’s lineup options at collection. Check Start/Sit for game status.</p>}
+      <p>
+        Season averages count appearances across teams. Recent and remaining averages count team games,
+        including missed starts and excluding byes.
+        {gamesPlayed != null && teamGames != null && gamesPlayed > teamGames &&
+          ` He played ${gamesPlayed} games while ${team || "his current team"} played ${teamGames}. A trade can mean missing a bye.`}
+      </p>
+      {Boolean(projection.remainingGames) && <p>
+        Dynasty Ticker uses scoring pace and any available Sleeper weekly projections.
+        {Number.isInteger(projection.forwardGames) &&
+          ` Sleeper covered ${projection.forwardGames} of ${projection.remainingGames} remaining team games at collection.`}
+        {" "}<a href="/methodology#players">How we handle missing weeks and injuries</a>
+      </p>}
+      {Number.isFinite(projection.seasonPpr) && (
+        <p>Sleeper’s full-season input has no issue date and can trail points already scored.</p>
       )}
       {production && <p>{production}</p>}
       {(career || draftLine) && <p>{[career, draftLine].filter(Boolean).join(" · ")}</p>}
@@ -261,6 +230,8 @@ export function PlayerProfile({
           <ValuesFreshness status={view.updated} />
         </div>
       </section>
+      {row.model?.projection && <ScoringRates projection={row.model.projection} team={row.model.team || row.team}
+        id={row.playerId} weekly={view.weekly} asOf={view.updated?.iso} />}
       <div className="player-detail-actions">
         {priced && (
           <>
@@ -279,7 +250,7 @@ export function PlayerProfile({
               data-name={row.name}
               data-value={formatNumber(row.value)}
             >
-              Share player
+              Share
             </button>
           </>
         )}
@@ -290,12 +261,21 @@ export function PlayerProfile({
           aria-controls="player-comparison"
           onClick={() => setComparing((open) => !open)}
         >
-          Compare players
+          Compare
         </button>
-        <a className="rank-tape-link" href={tapeHref(row.assetId)}>View real trades →</a>
+        <div className="player-tool-links">
+          <button type="button" className="link-btn rank-tape-link" onClick={() => actions.addToStartSit(row.playerId)}>
+            Add to Start/Sit →
+          </button>
+          <a className="rank-tape-link" href={tapeHref(row.assetId)}>Real Trades →</a>
+        </div>
         <p className="player-share-status" role="status" aria-live="polite" />
       </div>
       <PlayerComparisonPanel open={comparing} row={row} view={view} actions={actions} />
+      <div className="player-evidence">
+        <ScoringSources row={row} view={view} />
+        <ValueBreakdown row={row} view={view} />
+      </div>
       {analysis && (
         <section className="player-analysis">
           <h2>Where the value comes from</h2>
@@ -319,10 +299,6 @@ export function PlayerProfile({
           </p>
         </section>
       )}
-      <div className="player-evidence">
-        <ValueBreakdown row={row} view={view} />
-        <StatsAndProjections row={row} view={view} />
-      </div>
       {priced && comparables.length > 0 && (
         <section>
           <h2>Similar values</h2>

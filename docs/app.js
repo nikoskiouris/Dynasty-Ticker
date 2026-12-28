@@ -1,5 +1,5 @@
 import { createElement, Fragment } from "react";
-import { StartSitScreen } from "./react/start-sit/StartSitScreen";
+import { StartSitScreen, addStartSitPlayers } from "./react/start-sit/StartSitScreen";
 import { renderInto, unmountFrom } from "./react/render";
 import { TeamHeader, PowerDashboard, TeamHighlights, RosterDirectory, RosterSheet } from "./react/league/Team";
 import { LeagueBack, LeaguePicker, ManagerOptions } from "./react/league/LeaguePicker";
@@ -817,7 +817,10 @@ function openRoom(page, room, { history = "push", scroll = "top" } = {}) {
   const place = resolveDeskPlace({ tab: nextPage, view: room || "" });
   const aliased = place.page === nextPage ? place.room : "";
   const nextRoom = clampRoom(nextPage, isRoomOf(nextPage, room) ? room : (aliased || defaultRoomFor(nextPage)));
-  const samePlace = state.activePage === nextPage && getRoom(nextPage) === nextRoom && !state.selectedTradeId;
+  // A failed league load hides every page without changing the last active
+  // page. Reopen it even when the user returns to that same tool.
+  const pageVisible = state.activePage === nextPage && !el.pages[nextPage]?.hidden;
+  const samePlace = pageVisible && getRoom(nextPage) === nextRoom && !state.selectedTradeId;
   if (samePlace && history === "push") {
     const href = pathForPlace({
       page: nextPage,
@@ -835,7 +838,7 @@ function openRoom(page, room, { history = "push", scroll = "top" } = {}) {
   // Room navigation always lands on the room itself, never on an open trade file.
   state.selectedTradeId = "";
   state.selectedTradeManagerKey = "";
-  if (state.activePage !== nextPage) {
+  if (!pageVisible) {
     setActivePage(nextPage, { history, scroll, prepared: true });
     return;
   }
@@ -1436,6 +1439,8 @@ function rankViewModel() {
     updated: valuesFreshness(),
   });
   if (view.card?.kind === "player") {
+    view.actualSource = state.valueBundles?.meta?.actualSource;
+    view.weekly = state.valueBundles?.meta?.weekly;
     view.comparisonPlayers = cachedRankRows().filter(row => row.kind === "player");
     const { playerId, raw } = view.card;
     const directoryEntry = slimDirectory?.[playerId];
@@ -1509,6 +1514,11 @@ function renderRankHost(host) {
       },
       openTradeDialog: openRankAssetDialog,
       startComparisonTrade,
+      addToStartSit: (...ids) => {
+        addStartSitPlayers(ids);
+        navigateTool("/start-sit");
+        focusWhenShown("#start-sit-heading", { heading: true });
+      },
       returnToRankings: () => {
         const depth = history.state?.rankingsDepth;
         if (Number.isInteger(depth) && depth > 0) history.go(-depth);
@@ -1663,7 +1673,7 @@ function restoreLeagueManager(leagueId, requestedRosterId) {
   state.pendingLensRosterId = requestedRosterId || null;
 }
 
-// Trade Tape and Analysis are separate documents. Keep the list in this
+// Real Trades and Analysis are separate documents. Keep the list in this
 // tab only, without putting a search or the watchlist in a shared link.
 function restoreRankList() {
   if (!document.referrer.startsWith(location.origin + "/")) return;
@@ -2256,6 +2266,7 @@ function applyDeskPopState(historyState) {
     state.leagueSwitching = false;
     stopLeagueLoadingUi();
   }
+  hideSleeperUnreachable();
   if (route.badLeague) {
     if (state.leagueId) unloadLeague();
     showLeagueNotFound();
@@ -4830,7 +4841,7 @@ function paintTradeDraft() {
   if (comparison && !comparison.incomplete) noteTradeChecked(view.draft);
   const verdict = view.model.verdict;
   const evenUp = comparison?.leading && !comparison.incomplete ? findEvenUpOptions(view) : null;
-  const labels = { Give: `${draftSideLabel("left", view)} receives`, Get: `${draftSideLabel("right", view)} receives` };
+  const labels = { Give: `${draftReceivingTeam("left", view)} receives`, Get: `${draftReceivingTeam("right", view)} receives` };
   const freshness = valuesFreshness();
   const archive = entry && sharedVerdictFor(view);
   const incompleteMessage = view.missingPrices ? missingDraftPrices(view) : "";
@@ -4860,10 +4871,9 @@ function paintTradeDraft() {
     search: { empty: isDraftEmpty(view.draft), suggest: query => smartTradeMatches(query, view), onAdd: pickSmartTradeAsset },
     offer: { maxLength: TRADE_TALK_MAX, onTyping: clearTradeReply },
     scale: explanation ? tradeFairness(verdict) : null, verdictLabel: verdictCopy(verdict).label,
-    awaitingSide: draftReceivingTeam(view.draft.right.length ? "left" : "right", view),
     slots: comparison ? draftPickSlots(view) : [],
     adjustment: !entry && evenUp ? tradeAdjustment(view, evenUp) : null,
-    counter: evenUp ? evenUpOptionsCopy(evenUp, draftSideLabel(verdict.gap > 0 ? "left" : "right", view), labels) : "",
+    counter: evenUp ? evenUpOptionsCopy(evenUp, draftReceivingTeam(verdict.gap > 0 ? "left" : "right", view), labels) : "",
     receipts: { offer: [view.draft.left, view.draft.right].map(side => side.map(item => item.assetId)),
       basis: view.basis, players: state.valueBundles.players },
   }));
@@ -5335,7 +5345,7 @@ function tradeAdviceSections(view) {
   const fair = more != null && more <= EVEN_UP_OFFER_ABOVE;
   const options = fair ? null : findEvenUpOptions(view);
   const choice = tradeAdjustment(view, options);
-  const short = draftSideLabel(verdict.gap > 0 ? "left" : "right", view);
+  const short = draftReceivingTeam(verdict.gap > 0 ? "left" : "right", view);
   const evenUp = choice ? {
     side: choice.side, sideLabel: short, assetId: choice.assetId, name: choice.name,
     outcome: verdictLineNamed(choice.verdict, teamNames),
@@ -5381,21 +5391,6 @@ function draftReceivingTeam(side, view) {
   if (activeSharedTrade(view.draft)) return side === "right" ? "Team 1" : "Team 2";
   const roster = side === "right" ? view.me : view.partner;
   return roster?.manager?.teamName || roster?.manager?.displayName || (side === "right" ? "Team 1" : "Team 2");
-}
-
-// Use a named asset that distinguishes this side, including in a shared trade.
-function draftSideLead(side, view) {
-  const other = side === "right" ? "left" : "right";
-  const nameOf = item => draftItemDisplayName(item, view.basis.nameMap);
-  const otherNames = new Set(view.draft[other].map(nameOf));
-  const candidates = view.draft[side].filter(item => nameOf(item) && !otherNames.has(nameOf(item)));
-  const best = candidates.sort((a, b) => view.priceOf(b) - view.priceOf(a))[0];
-  return best ? nameOf(best) : "";
-}
-
-function draftSideLabel(side, view) {
-  const lead = draftSideLead(side, view);
-  return lead ? `the ${lead} side` : `${draftReceivingTeam(side, view)}’s side`;
 }
 
 // A routed or shared draft is built from ids before names load. Resolve the

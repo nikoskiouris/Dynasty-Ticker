@@ -1,0 +1,25 @@
+.scoring {
+  color: var(--text);
+  font: 500 13px/1.4 var(--font-ui);
+}
+.heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+.heading time { color: var(--muted); font-size: 12px; }
+.rates {
+  margin: 6px 0 0;
+  padding: 9px 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-block: 1px solid var(--line);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rates > div + div { border-left: 1px solid var(--line); }
+.rates dt, .rates dd { margin: 0; }
+.rates dt { font-size: 12px; }
+.rates dd:first-of-type { font-size: clamp(17px, 4.8vw, 22px); font-weight: 700; }
+.rates [data-forecast="true"] dd:first-of-type { color: var(--green); }
+.rates dd:last-child { color: var(--muted); font-size: 11px; }
+@media (max-width: 369px) {
+  .rates dd:last-child { letter-spacing: -.02em; }
+}
