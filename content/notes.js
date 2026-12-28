@@ -1,4 +1,4 @@
-// Keep the data and the code interpreting it pinned even as the live board and Tape roll forward.
+// Keep the data and the code interpreting it pinned even as the live board and Real Trades roll forward.
 const repo = "https://github.com/nikoskiouris/Dynasty-Ticker/blob";
 const dec6 = `${repo}/95a8f1c655fec02f15f7560d4543925ec995be2d`;
 const dec13 = `${repo}/b5059476b3e0d331a79add9224661587536a51c4`;
@@ -63,9 +63,9 @@ export const notes = [
     snapshot: "2026-11-29",
     modelVersion: "dynasty-football-v1",
     sources: [
-      { label: "November 29 Trade Tape receipts", href: `${nov29}/docs/data/trade-receipts.json` },
+      { label: "November 29 Real Trades receipts", href: `${nov29}/docs/data/trade-receipts.json` },
       { label: "November 29 names and values at 19:58 UTC", href: `${nov29}/docs/data/player_values.json` },
-      { label: "Trade Tape collection window", href: `${nov29}/scripts/refresh_trade_receipts.py` },
+      { label: "Real Trades collection window", href: `${nov29}/scripts/refresh_trade_receipts.py` },
       { label: "Sleeper league and trade selection rules", href: `${nov29}/player-values/research/sleeper_exchanges.py` },
     ],
     related: [
@@ -100,7 +100,7 @@ export const notes = [
       {
         heading: "How to check the sample",
         paragraphs: [
-          "Start with the 1,587 completed Sleeper trades in the archive from September 30 through November 29, 2026. The 60-day window closed at 21:14 UTC. These are 12-team Superflex PPR dynasty leagues. Keep only deals with one asset on each side, a 2027 first and a single player. This leaves 42 transactions across 37 leagues. Trade Tape’s live Solo filter also allows packages coming back for the pick, so it covers a wider set.",
+          "Start with the 1,587 completed Sleeper trades in the archive from September 30 through November 29, 2026. The 60-day window closed at 21:14 UTC. These are 12-team Superflex PPR dynasty leagues. Keep only deals with one asset on each side, a 2027 first and a single player. This leaves 42 transactions across 37 leagues. The Solo filter in Real Trades also allows packages coming back for the pick, so it covers a wider set.",
           "Match each player ID to the November 29 board at 19:58 UTC, then sort those values. All 42 had a price. Counting each player only once leaves 35 players and moves the median down to 28.78. Repeat trades alone can’t explain the gap.",
           "These leagues may differ from yours, and the board includes information that arrived after these trades. This comparison tells us what the returns were worth on November 29. It can’t grade each decision at the time or tell us how many managers turned down similar offers.",
         ],

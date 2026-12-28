@@ -26,9 +26,10 @@ function orient(deals: Deal[], asset: RankRow) {
   });
 }
 
-function Side({ rows, asset, select, assets }: { rows: RankRow[]; assets: Tape["assets"]; asset: RankRow; select: Select }) {
+function Side({ rows, team, asset, select, assets }: { rows: RankRow[]; team: 1 | 2; assets: Tape["assets"]; asset: RankRow; select: Select }) {
   const value = total(rows);
   return <div className={s.side}>
+    <strong className={s.receiver}>Team {team} received</strong>
     {rows.map((row, i) => {
       const content = <><Portrait row={row}/><span>{row.name}</span><small>{row.value > 0 ? formatNumber(row.value) : "—"}</small></>;
       return row.assetId === asset.assetId || !assets.has(row.assetId)
@@ -39,21 +40,24 @@ function Side({ rows, asset, select, assets }: { rows: RankRow[]; assets: Tape["
   </div>;
 }
 
-function Receipt({ deal, asset, select, tape, pinned }: Pick<Props, "asset" | "select" | "tape"> & { deal: Deal; pinned: boolean }) {
+function Receipt({ deal, asset, select, tape, team, pinned }: Pick<Props, "asset" | "select" | "tape" | "team"> & { deal: Deal; pinned: boolean }) {
+  // Keep the selected asset first for chart math, but match the incoming offer in both the receipt and calculator.
+  const sides: Deal["sides"] = team === 2 ? [deal.sides[1], deal.sides[0]] : deal.sides;
+  const href = team === 2 ? dealHref(sides) : deal.href;
   return <article className={s.receipt} data-pinned={pinned}>
     <header>
       <a href={deal.source} target="_blank" rel="noopener noreferrer" title="View original league trade">
         {date.format(deal.accepted)} · Sleeper ↗
       </a>
-      {deal.href ? <a className={s.price} href={deal.href} target="_blank" rel="noopener noreferrer">Price trade ↗</a>
+      {href ? <a className={s.price} href={href} target="_blank" rel="noopener noreferrer">Open calculator ↗</a>
         : <span>Missing DT value</span>}
     </header>
     <div className={s.exchange}>
-      <Side rows={deal.sides[0]} select={select} asset={asset} assets={tape.assets}/>
+      <Side rows={sides[0]} team={1} select={select} asset={asset} assets={tape.assets}/>
       <svg aria-label="in exchange for" role="img" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7">
         <path d="M2 8h19l-5-5m6 13H3l5 5"/>
       </svg>
-      <Side rows={deal.sides[1]} select={select} asset={asset} assets={tape.assets}/>
+      <Side rows={sides[1]} team={2} select={select} asset={asset} assets={tape.assets}/>
     </div>
   </article>;
 }
@@ -192,7 +196,7 @@ export function Market({ asset, tape, team, offer, select, updateOffer }: Props)
       </div>
       {!shown.length && <p>No trades match these filters. <button onClick={() => change("All", "")}>Clear filters</button></p>}
       {shown.slice(0, limit).map(deal =>
-        <Receipt key={deal.id} deal={deal} asset={asset} tape={tape} select={select} pinned={deal === pinned}/>)}
+        <Receipt key={deal.id} deal={deal} asset={asset} team={team} tape={tape} select={select} pinned={deal === pinned}/>)}
       {limit < shown.length && <button className={s.more} onClick={() => setLimit(limit + 10)}>Show more trades ({shown.length - limit} left)</button>}
     </>}
   </>;

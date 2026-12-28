@@ -114,9 +114,8 @@
   white-space: normal;
   flex-wrap: wrap;
 }
-.trade {
-  margin-top: 12px;
-}
+.trade { margin-right: 8px; }
+.panel > button { min-height: 44px; margin-top: 6px; }
 @media (max-width: 620px) {
   .panel {
     padding: 12px 9px;

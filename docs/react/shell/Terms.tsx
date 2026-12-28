@@ -20,7 +20,7 @@ export function Terms() {
         <h2>Football data and attribution</h2>
         <p>
           We use <a href="https://docs.sleeper.com/">Sleeper</a> for projections, player information,
-          scores, league records and the completed transactions shown on <a href="/tape">Trade Tape</a>.
+          scores, league records and the completed transactions shown on <a href="/tape">Real Trades</a>.
           ESPN supplies league information for its fantasy leagues.
         </p>
         <p>

@@ -186,7 +186,7 @@ function LeagueDirectory() {
             My <em>Leagues</em>
           </h1>
           <p className="almanac-cover-deck">
-            See rosters, matchups and standings. Use <a href="/start-sit">Start/Sit</a> without a league.
+            No league? <a href="/start-sit">Try Start/Sit</a>
           </p>
         </div>
       </header>

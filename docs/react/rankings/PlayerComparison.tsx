@@ -4,6 +4,7 @@ import { pointsPerGame } from "../../modules/player-analysis.js";
 import { filterRankRows } from "../../modules/ranks.js";
 import { playerValueTrend } from "../../modules/value-scale.js";
 import { PlayerFace } from "../PlayerFace";
+import { archivedWeek, BoardDate } from "../ScoringRates";
 import { ValueTrend } from "../PlayerValue";
 import type { ComparisonPlayer, PlayerCard, RankView, RankingActions } from "./types";
 import styles from "./PlayerComparison.module.css";
@@ -37,11 +38,13 @@ function Matchup({
   second,
   view,
   startTrade,
+  addToStartSit,
 }: {
   first: ComparisonPlayer;
   second: ComparisonPlayer;
   view: RankView;
   startTrade: RankingActions["startComparisonTrade"];
+  addToStartSit: RankingActions["addToStartSit"];
 }) {
   const players = [first, second];
   // Compare the same season and week when rows are missing or dates differ.
@@ -70,10 +73,12 @@ function Matchup({
     );
     for (const week of weeks) {
       metrics.push({
-        label: `Week ${week} projected PPR${seasons.length > 1 ? ` (${season})` : ""}`,
+        label: `Week ${week} · Sleeper proj.${seasons.length > 1 ? ` (${season})` : ""}`,
         read: (player) => {
           const p = player.model?.projection;
-          return numberCell(p?.season === season && p.week === week ? p.weekPpr : null);
+          if (p?.season !== season || p.week !== week) return <Missing />;
+          return <>{numberCell(p.weekPpr)}{archivedWeek(p, player.playerId, player.model?.team || player.team, view.weekly)
+            && <small> Archived</small>}</>;
         },
       });
     }
@@ -121,7 +126,7 @@ function Matchup({
       </table>
       <p className={styles.note}>
         {seasons.length
-          ? "Sleeper supplies scoring and weekly projections. Dynasty Ticker forecasts the remaining games."
+          ? <>Sleeper scoring and weekly projections. DT forecasts remaining games. <BoardDate asOf={view.updated?.iso} /></>
           : "Scoring and projections are unavailable for both players."}
       </p>
       <button
@@ -130,7 +135,10 @@ function Matchup({
         disabled={!canTrade}
         onClick={() => startTrade(first.assetId, second.assetId)}
       >
-        Use this matchup in a trade
+        Trade these players
+      </button>
+      <button type="button" className="ghost-btn" onClick={() => addToStartSit(first.playerId, second.playerId)}>
+        Add both to Start/Sit
       </button>
       {!canTrade && <p className={styles.note}>Both players need a published value to price this trade.</p>}
     </>
@@ -201,7 +209,7 @@ export function PlayerComparisonPanel({
         )}
       </div>
       {selected && (
-        <Matchup first={row} second={selected} view={view} startTrade={actions.startComparisonTrade} />
+        <Matchup first={row} second={selected} view={view} startTrade={actions.startComparisonTrade} addToStartSit={actions.addToStartSit} />
       )}
     </section>
   );

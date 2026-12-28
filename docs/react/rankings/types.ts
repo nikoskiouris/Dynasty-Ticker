@@ -12,6 +12,14 @@ export interface Projection {
   teamGames?: number;
   recentPpr?: number;
   recentTeamGames?: number;
+  forwardGames?: number;
+}
+
+export interface WeeklyInputs {
+  season: number;
+  week: number;
+  forwardShare: number;
+  players: Record<string, { team: string; empiricalPpr: number }>;
 }
 
 interface PlayerModel {
@@ -83,6 +91,8 @@ export interface RankView {
   history: unknown;
   comparisonPlayers?: ComparisonPlayer[];
   updated?: ValueUpdate | null;
+  actualSource?: string;
+  weekly?: WeeklyInputs;
 }
 
 export interface RankingActions {
@@ -94,6 +104,7 @@ export interface RankingActions {
   openPlayer(assetId: string, link: HTMLAnchorElement): void;
   openTradeDialog(assetId: string, inspectPick?: boolean): void;
   startComparisonTrade(teamOnePlayerId: string, teamTwoPlayerId: string): void;
+  addToStartSit(...ids: string[]): void;
   returnToRankings(): void;
   sharePlayer(button: HTMLButtonElement): void;
 }

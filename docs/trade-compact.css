@@ -125,8 +125,13 @@
   padding: 6px 10px;
   border-block: 1px solid var(--board-rule);
   background: var(--board-header);
-  color: var(--board-header-ink);
+  color: var(--team-ink);
+  box-shadow: inset 3px 0 var(--team-ink);
 }
+#calculator-shell :is([data-draft-side="right"], [data-side="right"]) { --team-ink: var(--team-one); }
+#calculator-shell :is([data-draft-side="left"], [data-side="left"]) { --team-ink: var(--team-two); }
+#calculator-shell [data-draft-side="left"] .calc-pane-head,
+#calculator-shell [data-side="left"] .shared-package-label { background: #e8eef5; }
 #calculator-shell .draft-pane-title h3 { margin: 0; color: inherit; font: 700 14px/1.25 var(--font-ui); }
 #calculator-shell .draft-value-label {
   font: 600 11px/1.25 var(--font-ui);
@@ -164,14 +169,14 @@
   text-align: left;
 }
 #calculator-shell .selected-token button.player-name-text:hover { text-decoration: underline; }
-#calculator-shell .selected-token .selected-token-price { grid-column: 3; color: var(--board-green); font: 700 var(--board-value-size)/1.2 var(--font-ui); }
+#calculator-shell .selected-token .selected-token-price { grid-column: 3; color: var(--team-ink); font: 700 var(--board-value-size)/1.2 var(--font-ui); }
 #calculator-shell .selected-token .selected-token-remove { grid-column: 4; width: 28px; height: 28px; color: var(--muted); }
 #calculator-shell .calc-pane-total { display: block; width: 100%; justify-items: stretch; margin: 0; padding: 0 10px; }
 #calculator-shell .calc-pane-total p { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; }
 #calculator-shell .calc-pane-total p { padding-right: 39px; }
 #calculator-shell .trade-adjustment { padding: 3px 0 7px; color: var(--muted); font-size: 14px; }
 #calculator-shell .trade-total { border-top: 1px solid var(--line); padding: 7px 0; font-size: 15px; font-weight: 600; }
-#calculator-shell .trade-total strong { color: var(--board-green); font: 700 var(--board-value-size)/1.2 var(--font-ui); }
+#calculator-shell .trade-total strong { color: var(--team-ink); font: 700 var(--board-value-size)/1.2 var(--font-ui); }
 #calculator-shell .calc-pane [data-added] {
   background-color: var(--green-soft);
 }
@@ -307,7 +312,7 @@
   margin: 0;
   padding: 8px 10px;
   background: var(--board-header);
-  color: var(--board-header-ink);
+  color: var(--team-ink);
   font: 600 13px/1.3 var(--font-ui);
 }
 .shared-assets {
@@ -330,7 +335,7 @@
 .shared-price-notes:empty { display: none; }
 .shared-meter { height: 4px; margin-top: auto; overflow: hidden; background: var(--board-rule); }
 .shared-meter > span { display: block; height: 100%; background: var(--line-strong); }
-.shared-package[data-leading="true"] .shared-meter > span { background: var(--board-green); }
+.shared-package[data-leading="true"] .shared-meter > span { background: var(--team-ink); }
 #calculator-shell[data-shared-view="1"] .calc-actions {
   display: flex;
   flex-wrap: wrap;

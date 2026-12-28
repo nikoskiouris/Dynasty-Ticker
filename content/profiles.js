@@ -74,7 +74,7 @@ export const profiles = [
     related: [
       { label: "Josh Jacobs in Rankings", href: "/player/5850/josh-jacobs" },
       { label: "Compare Achane and Jacobs at current prices", href: "/trade?give=9226&get=5850" },
-      { label: "See recent Jacobs trades on Tape", href: "/tape?asset=player%3A5850" },
+      { label: "See recent Jacobs trades", href: "/tape?asset=player%3A5850" },
     ],
     sections: [
       {
@@ -116,13 +116,13 @@ export const profiles = [
     description: "A completed Sleeper deal offers a way to weigh Tate’s recent scoring against Jeanty’s longer-term edge. Start with the two lineup spots that change.",
     sources: [
       board,
-      { label: "November 29 Trade Tape archive · transaction 1430269235719847936", href: revision + "/docs/data/trade-receipts.json" },
+      { label: "November 29 Real Trades archive · transaction 1430269235719847936", href: revision + "/docs/data/trade-receipts.json" },
       { label: "How the most recent four team games enter the projection", href: revision + "/player-values/research/inseason-forecast.md" },
     ],
     related: [
       { label: "Carnell Tate in Rankings", href: "/player/13279/carnell-tate" },
       { label: "Price Tate for Jeanty today", href: "/trade?give=13279&get=12527" },
-      { label: "Compare recent Tate returns on Tape", href: "/tape?asset=player%3A13279" },
+      { label: "Compare recent Tate returns", href: "/tape?asset=player%3A13279" },
     ],
     sections: [
       {
@@ -133,7 +133,7 @@ export const profiles = [
         ],
       },
       {
-        heading: "A straight swap from Trade Tape",
+        heading: "A straight swap from Real Trades",
         paragraphs: [
           "On November 22, 2026, a Sleeper manager exchanged Tate for Jeanty straight up. Reprice those players on December 16 and Tate leads by 1.57 value points for the rest of the season. Jeanty’s 9.30-point advantage over the next two years puts him ahead by 7.73 overall. These figures describe the later board. The trade record tells us only what changed hands.",
           "Both future estimates include a contribution from NFL draft position. Draft history explains 7.68 of Tate’s 24.02 future points, compared with 2.06 of Jeanty’s 33.32. Tate has more of his price riding on how receivers drafted in his round have historically developed.",
@@ -171,7 +171,7 @@ export const profiles = [
     related: [
       { label: "Jeremiyah Love in Rankings", href: "/player/13287/jeremiyah-love" },
       { label: "Compare Love and Warren at current prices", href: "/trade?give=13287&get=8228" },
-      { label: "See recent Love trades on Tape", href: "/tape?asset=player%3A13287" },
+      { label: "See recent Love trades", href: "/tape?asset=player%3A13287" },
     ],
     sections: [
       {

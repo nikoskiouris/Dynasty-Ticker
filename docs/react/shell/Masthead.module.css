@@ -57,7 +57,7 @@
     animation: masthead-underline-in 160ms ease-out;
   }
 }
-.masthead a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.masthead a:not([aria-current]):hover { text-decoration: underline; text-underline-offset: 4px; }
 .masthead a:focus-visible { outline: 2px solid #146248; outline-offset: 2px; }
 .guide {
   margin-left: auto;
@@ -74,24 +74,34 @@
   .inner { gap: 16px; }
   .tools { gap: 14px; }
 }
-@media (max-width: 799px) {
-  .inner { display: grid; grid-template-columns: auto 1fr; gap: 0; }
+@media (max-width: 839px) {
+  .inner { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0; }
   .guide { grid-area: 1 / 2; font-size: 12px; }
-  .tools { grid-column: 1 / -1; }
   .brand { min-height: 44px; font-size: 18px; }
   .tools {
+    grid-column: 1 / -1;
     min-height: 44px;
-    max-width: 550px;
-    gap: 8px;
+    gap: 4px;
     justify-content: space-between;
   }
-  .tools a { font-size: 12px; white-space: normal; text-align: center; }
+  .tools a { justify-content: center; text-align: center; }
 }
 @media (max-width: 499px) {
+  .tools { margin-inline: -6px; gap: 0; }
+  .tools a {
+    flex: 1 0 min-content;
+    min-width: 44px;
+    white-space: normal;
+    font-size: 12px;
+    line-height: 1.15;
+  }
+  .tools a span { width: min-content; }
+  .tools a[data-tool="start-sit"] { white-space: nowrap; }
+}
+@media (max-width: 369px) {
   .full { display: none; }
   .short { display: inline; }
 }
 @media (max-width: 359px) {
-  .tools { gap: 4px; }
   .tools a { letter-spacing: -.025em; }
 }

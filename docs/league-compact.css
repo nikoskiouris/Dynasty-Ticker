@@ -258,6 +258,7 @@ body:has(#leagues-page:not([hidden]):not(.hidden)) { background-color: #f8f5eb; 
 }
 .almanac-cover h1 em { display: block; font-weight: 400; color: #efd088; }
 .almanac-cover-deck { max-width: 31ch; margin: 18px 0 0; font: 400 15px/1.45 var(--font-ui); color: #f4f1de; }
+.almanac-cover-deck a { color: #efd088; text-underline-offset: 3px; }
 .almanac-entry {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);

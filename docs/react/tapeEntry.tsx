@@ -4,7 +4,7 @@ import { renderInto } from "./render";
 import { TradeTape } from "./tape/TradeTape";
 
 export function openTradeTape(host: HTMLDivElement) {
-  document.title = "Trade Tape | Dynasty Ticker";
+  document.title = "Real Trades | Dynasty Ticker";
   setAnalyticsAdapter(createBeaconAdapter());
   pageview("/tape");
   void mountMarketTicker();

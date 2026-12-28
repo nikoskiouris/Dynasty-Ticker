@@ -42,7 +42,7 @@ const sitePages = [
         heading: "What we measure",
         paragraphs: [
           "The rankings and calculator share one estimate of what a player can add above a replacement starter. We use a 12-team Superflex league with one point per reception. If your rules put more quarterbacks or tight ends into starting lineups, check how scarce those positions are in your league before using our prices.",
-          "We build the board from football production, projections and historical outcomes. Trade Tape answers a different question. It shows what changed hands in completed Sleeper trades. A return on Tape can disagree with the model, and either side of that deal might have made sense for a particular roster.",
+          "We build the board from football production, projections and historical outcomes. In Real Trades, you can see what changed hands in completed Sleeper trades. A return in Real Trades can disagree with the model, and either side of that deal might have made sense for a particular roster.",
         ],
       },
       {

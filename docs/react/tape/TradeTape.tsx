@@ -115,7 +115,7 @@ function Explorer({ tape }: { tape: Tape }) {
     return () => window.removeEventListener("popstate", back);
   }, []);
   useEffect(() => {
-    document.title = [selected?.name, "Trade Tape", "Dynasty Ticker"].filter(Boolean).join(" · ");
+    document.title = [selected?.name, "Real Trades", "Dynasty Ticker"].filter(Boolean).join(" · ");
   }, [selected]);
   function select(row: RankRow) {
     const path = tapeHref(row.assetId);
@@ -132,7 +132,7 @@ function Explorer({ tape }: { tape: Tape }) {
   return <>
     <header className={s.heading}>
       <div>
-        <h1>Trade Tape</h1>
+        <h1>Real Trades</h1>
         <p>{formatNumber(tape.trades.length)} completed Sleeper trades · 12-team Superflex PPR</p>
       </div>
       <div>

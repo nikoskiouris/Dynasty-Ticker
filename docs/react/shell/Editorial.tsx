@@ -118,7 +118,8 @@ function Body({ entry, story }: { entry: Entry; story: boolean }) {
         <nav className="jump" aria-label="Research tools">
           <a href="/players">Rankings</a>
           <a href="/trade">Trade Calculator</a>
-          <a href="/tape">Trade Tape</a>
+          <a href="/start-sit">Start/Sit</a>
+          <a href="/tape">Real Trades</a>
           <a href="/methodology">Methodology</a>
         </nav>
       )}

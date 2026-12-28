@@ -72,7 +72,7 @@ export function startSitForecast(row, model, slate, weekly) {
   if (!Number.isFinite(pace) || pace < 0 || !Number.isFinite(forwardShare) || forwardShare < 0 || forwardShare >= 1) {
     return { reason: "DT scoring pace unavailable" };
   }
-  return { projection: (1 - forwardShare) * pace + forwardShare * row.points };
+  return { pace, projection: (1 - forwardShare) * pace + forwardShare * row.points };
 }
 
 const STRATEGIES = {
@@ -104,10 +104,10 @@ function explainCutoff(start, sit, outcome, label) {
   const edge = diff("projection");
   if (start[outcome] == null || sit[outcome] == null) {
     if (start[outcome] == null && sit[outcome] == null) {
-      return `DT projects ${start.name} ${edge.toFixed(1)} points ahead of ${sit.name}. Neither has enough recent scores to adjust for risk.`;
+      return `DT projects ${start.name} ${edge.toFixed(1)} points ahead of ${sit.name}. No recent adjustment.`;
     }
     const thin = start[outcome] == null ? start : sit;
-    return `${start.name} leads ${sit.name} by ${diff("score").toFixed(1)} on matchup score. Only the DT projection is available for ${thin.name}.`;
+    return `${start.name} leads ${sit.name} by ${diff("score").toFixed(1)} on matchup score. DT projection only for ${thin.name}.`;
   }
   const recent = diff(outcome);
   if (edge < 0 && recent > 0) {
@@ -117,10 +117,10 @@ function explainCutoff(start, sit, outcome, label) {
     return `${start.name}’s ${edge.toFixed(1)}-point DT projection edge outweighs ${sit.name}’s higher recent ${label}.`;
   }
   if (recent > 0) {
-    return `${start.name} leads ${sit.name} by ${recent.toFixed(1)} on recent ${label}` +
-      (edge > 0 ? " and has the higher DT projection." : ". The DT projections are even.");
+    return `${start.name}’s recent ${label} is ${recent.toFixed(1)} points above ${sit.name}’s. ` +
+      (edge > 0 ? `DT projects a ${edge.toFixed(1)}-point edge.` : "DT projections are even.");
   }
-  return `Their recent ${label} is even. DT projects ${start.name} ${edge.toFixed(1)} points ahead of ${sit.name}.`;
+  return `Same recent ${label}. DT projects ${start.name} ${edge.toFixed(1)} points ahead of ${sit.name}.`;
 }
 
 // Rank options for interchangeable spots. Missing evidence is separate from

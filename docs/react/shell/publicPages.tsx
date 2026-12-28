@@ -35,10 +35,10 @@ export function publicPages() {
     },
     {
       path: "/tape",
-      title: "Trade Tape | Dynasty Ticker",
+      title: "Real Trades | Dynasty Ticker",
       description: "Look up completed Sleeper trades and compare the returns for a player or rookie pick at current dynasty values.",
       content: <>
-        <h1>How to read Trade Tape</h1>
+        <h1>Real Trades</h1>
         <p>Look for completed Sleeper trades involving the same player or pick. Compare what the other side received and when the deal happened. A recent injury or a change in the starting lineup can make an older deal hard to repeat.</p>
         <p>Open the return in the <a href="/trade">calculator</a> to compare it at <a href="/methodology">today’s values</a>. The sample only covers some leagues, so use it to find offers worth discussing.</p>
         <AnalysisLink slug="reading-trade-tape">How to compare an offer with past returns</AnalysisLink>
